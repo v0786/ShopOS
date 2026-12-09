@@ -239,6 +239,8 @@ Preserve the existing atomic organization/first-store creation RPC where practic
 - Cash, UPI, card, bank transfer, and enabled customer credit.
 - Integrate payment providers only through trusted verification and idempotent server-side handling.
 - WhatsApp invoice sharing, notifications, and payment reminders are integration capabilities, not claims of current implementation.
+- Candidate providers include Razorpay or Cashfree for payment collection, WhatsApp Business Cloud API for messaging, and an appropriate Indian SMS/OTP provider. These are options for evaluation; no provider is selected by this PRD.
+- Maps and location services are optional and should be added only if a confirmed workflow needs them.
 
 ### Printing and exports
 
@@ -268,7 +270,7 @@ The PWA supports only explicitly approved offline workflows. For the POS workflo
 
 ## 15. Technical requirements
 
-Retain the existing compatible stack:
+Use a modular monolith: one application and one PostgreSQL database with explicit module boundaries. Do not introduce microservices unless measured product or operational needs justify them. Retain the existing compatible stack:
 
 | Layer | Technology |
 |---|---|
@@ -283,9 +285,24 @@ Retain the existing compatible stack:
 | Testing | Vitest / PGlite |
 | Offline storage | IndexedDB for approved workflows |
 
-The current repository does not use Next.js, Prisma, or a separate application server. Continue using existing Supabase/PostgREST/RPC patterns unless the audit establishes a specific need for another boundary. Add dependencies only when they materially support an approved requirement.
+The current repository uses React, TypeScript, Vite, Tailwind CSS, Supabase, PostgreSQL, and Vitest/PGlite. It does not use Next.js, Prisma, or a separate application server. PostgreSQL is the source of truth for business data; browser storage must not be treated as permanent transaction storage. Continue using existing Supabase/PostgREST/RPC patterns unless the audit establishes a specific need for another trusted boundary.
 
-Maintain clear separation between core platform, shared business services, industry modules, UI components, database access/migrations, and integrations. Keep modules typed, lazy-loadable where useful, and independently testable.
+Proposed additions are conditional, not required for Phase 1: React Router if current navigation needs a dedicated routing layer; TanStack Query for server-state caching/synchronization; React Hook Form and Zod for validated forms; Dexie.js for maintainable IndexedDB workflows; Vite PWA tooling for installability and service-worker management; Playwright for end-to-end coverage; Sentry for error monitoring; i18next for language management; and shadcn/ui/Radix only where they fit the current component system. Add each only when an approved feature needs it and after checking existing equivalents and compatibility. PDF generation, queues, scheduled jobs, and Edge Functions likewise require a concrete use case and a documented design. Do not install this list wholesale.
+
+Organize new work toward clear boundaries between the app shell, core platform, shared engines, industry modules, integrations, shared UI, and services. A possible target layout is:
+
+```text
+src/
+  app/          # router, providers, layouts
+  core/         # auth, tenants, branches, permissions, configuration
+  modules/      # billing, inventory, customers, suppliers, finance, reports
+  industries/   # grocery, grain, mobile-shop, salon, clinic, restaurant, etc.
+  integrations/ # payments, messaging, printing, accounting
+  shared/       # components, hooks, utilities, types
+  services/     # Supabase, offline storage, synchronization
+```
+
+This is a boundary guide for incremental development, not a requirement to move existing files in a large refactor. Keep modules typed, lazy-loadable where useful, and independently testable. Use Supabase Storage only for authorized files with appropriate tenant-scoped access. Use Edge Functions, database functions/RPC, or queues only where a trusted server-side boundary or asynchronous processing is needed; never trust a client-side payment status.
 
 ## 16. SaaS plans and trials
 
@@ -343,6 +360,8 @@ Resolve these before implementing dependent workflows:
 - User-facing brand: ShopOS, Universal Business OS, or both.
 - Pricing, limits, add-ons, and how the prior ₹499 annual-billing proposal maps to the four tiers.
 - Subscription payment route, settlement destination, manual confirmation authority, and renewal rules.
+- Payment, messaging, OTP, hosting, PDF, PWA, and monitoring providers; evaluate Razorpay, Cashfree, and direct UPI against the approved subscription and transaction requirements before selection.
+- Which optional client libraries provide enough value to add, based on the current repository and approved feature work.
 - Industry/module launch order where dependencies or regulatory requirements require reprioritization.
 - Clinic/pharmacy regulatory scope, consent requirements, data retention, and role model.
 - GST invoice/tax behaviors, costing and profit definitions, returns/refund allocation, customer credit rules, and branch-specific tax/invoice policy.
