@@ -23,7 +23,7 @@
 - `src/App.tsx`: Foundation setup status screen with interactive navigation to Phase 1 Dashboard and AuthScreen.
 - `src/data/database.test.ts`: 15 integration tests running in Vitest against real PostgreSQL with RLS, proving tenant isolation, store assignment scoping, deactivated membership denial, composite constraint enforcement, and platform admin separation.
 - `src/components/Dashboard.test.tsx` and `src/components/AuthScreen.test.tsx`: Component tests verifying UI rendering and interactions.
-- Maintained documentation in `docs/`: `PRD.md`, `ARCHITECTURE.md`, `database.md`, `security.md`, `rules.md`, `implementation-plan.md`, `tasks.md`, `context.md`, `memory.md`.
+- Maintained documentation in `docs/`: `PRD.md`, `ARCHITECTURE.md`, `database.md`, `security.md`, `RULES.md`, `implementation-plan.md`, `tasks.md`, `context.md`, `memory.md`.
 
 ## Latest implementation verification
 
