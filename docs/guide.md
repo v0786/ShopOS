@@ -1,6 +1,6 @@
 # ShopOS MVP implementation guide
 
-**Purpose:** Give implementation work a safe, ordered path from the current frontend foundation to a usable first release. This guide follows [PRD.md](PRD.md), [architecture.md](architecture.md), and [rules.md](rules.md). It does not approve unresolved tax, accounting, or legal policy.
+**Purpose:** Give implementation work a safe, ordered path from the current frontend foundation to a usable first release. This guide follows [PRD.md](PRD.md), [ARCHITECTURE.md](ARCHITECTURE.md), and [rules.md](rules.md). It does not approve unresolved tax, accounting, or legal policy.
 
 **Status:** Planning guide. The current application is still a setup screen. No step below is complete unless the [implementation checklist](implementation-plan.md) records evidence.
 

@@ -5,7 +5,7 @@ Mobile-first shop management for Indian mobile retailers and repair teams. This 
 ## Documentation
 
 - [Product requirements (PRD)](docs/PRD.md)
-- [Architecture](docs/architecture.md)
+- [Architecture](docs/ARCHITECTURE.md)
 - [Engineering rules](docs/rules.md)
 - [Product and interaction design](docs/design.md)
 - [MVP implementation guide](docs/guide.md)
