@@ -19,6 +19,7 @@ import {
 import type { Organization, Store, OrgRole, Profile } from '../types/database'
 import MobileShopSection, { type ShopBusinessProfile } from './MobileShopSection'
 import { indianStates } from './mobileShopData'
+import { subscriptionService, type OrganizationSubscription } from '../features/billing/subscriptionService'
 import './mobile-shop.css'
 
 type ShopSection = 'Dashboard' | 'Inventory' | 'Stock In' | 'Stock Out' | 'Billing' | 'Invoices' | 'Customers' | 'Reports' | 'Finance Partners' | 'Settings' | 'Help'
@@ -50,8 +51,8 @@ const descriptions: Record<ShopSection, string> = {
   Settings: 'Your profile and shop invoice details.',
   Help: 'Guidance for managing your mobile shop.',
 }
-const defaultShopProfile: ShopBusinessProfile = { shopName: 'Mobile Shop', legalName: '', gstin: '', address: '', phone: '', email: '', state: '', stateCode: '', invoicePrefix: 'MS' }
-const defaultStaffProfile: StaffProfile = { name: 'Shop Manager', email: 'manager@shopos.local', role: 'Shop Owner', mobile: '', staffId: '', aadhaar: '', pan: '' }
+const defaultShopProfile: ShopBusinessProfile = { shopName: '', legalName: '', gstin: '', address: '', phone: '', email: '', state: '', stateCode: '', invoicePrefix: '' }
+const defaultStaffProfile: StaffProfile = { name: '', email: '', role: '', mobile: '', staffId: '', aadhaar: '', pan: '' }
 const slug = (section: string) => section.toLowerCase().replaceAll(' ', '-')
 
 function readSaved<T>(key: string, fallback: T): T {
@@ -85,14 +86,26 @@ function ProfileSettings({ profile, onSave }: { profile: StaffProfile; onSave: (
 }
 
 function ShopDetailsSettings({ shopProfile, onSave }: { shopProfile: ShopBusinessProfile; onSave: (value: ShopBusinessProfile) => void }) {
+  const [logoUrl, setLogoUrl] = useState(shopProfile.logoUrl || '')
+  const [logoError, setLogoError] = useState('')
   return <form className="shop-settings-form" onSubmit={event => {
     event.preventDefault()
     const values = new FormData(event.currentTarget)
     const stateCode = String(values.get('stateCode'))
-    onSave({ shopName: String(values.get('shopName')), legalName: String(values.get('legalName')), gstin: String(values.get('gstin')).trim().toUpperCase(), address: String(values.get('address')), phone: String(values.get('phone')), email: String(values.get('email')), state: indianStates.find(([, code]) => code === stateCode)?.[0] || '', stateCode, invoicePrefix: String(values.get('invoicePrefix')).trim().toUpperCase() || 'MS' })
+    onSave({ shopName: String(values.get('shopName')), legalName: String(values.get('legalName')), gstin: String(values.get('gstin')).trim().toUpperCase(), address: String(values.get('address')), phone: String(values.get('phone')), email: String(values.get('email')), state: indianStates.find(([, code]) => code === stateCode)?.[0] || '', stateCode, invoicePrefix: String(values.get('invoicePrefix')).trim().toUpperCase() || 'MS', logoUrl })
   }} key={JSON.stringify(shopProfile)}>
     <div className="profile-title"><span className="shop-profile-avatar"><ShoppingBag size={20} /></span><div><h2>Shop details</h2><p>These details appear on printed sales receipts and invoices.</p></div></div>
     <div className="shop-settings-grid">
+      <label className="full">Shop logo<input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" onChange={event => {
+        const file = event.currentTarget.files?.[0]
+        setLogoError('')
+        if (!file) return
+        if (file.size > 1024 * 1024) { setLogoError('Choose an image smaller than 1 MB.'); event.currentTarget.value = ''; return }
+        const reader = new FileReader()
+        reader.onload = () => setLogoUrl(String(reader.result || ''))
+        reader.onerror = () => setLogoError('This image could not be loaded.')
+        reader.readAsDataURL(file)
+      }} />{logoUrl && <img src={logoUrl} alt="Shop logo preview" style={{ width: 76, height: 76, objectFit: 'contain', borderRadius: 12, background: '#fff', padding: 6 }} />}{logoUrl && <button type="button" className="text-button" onClick={() => setLogoUrl('')}>Remove logo</button>}{logoError && <span role="alert">{logoError}</span>}</label>
       <label>Shop display name<input name="shopName" required defaultValue={shopProfile.shopName} /></label>
       <label>Registered legal name<input name="legalName" defaultValue={shopProfile.legalName} placeholder="As shown on GST registration" /></label>
       <label>GSTIN <span>(leave blank if unregistered)</span><input name="gstin" autoComplete="off" maxLength={15} pattern="[0-9]{2}[A-Za-z0-9]{13}" title="Enter a 15-character GSTIN or leave blank" defaultValue={shopProfile.gstin} placeholder="15-character GSTIN" /></label>
@@ -130,6 +143,16 @@ export const Dashboard: React.FC<DashboardProps> = ({ userProfile, userRole = 'o
   const [settingsTab, setSettingsTab] = useState<'Profile' | 'Shop details'>('Profile')
   const [shopProfile, setShopProfile] = useState<ShopBusinessProfile>(() => readSaved('shopos-shop-profile', defaultShopProfile))
   const [staffProfile, setStaffProfile] = useState<StaffProfile>(() => readSaved('shopos-staff-profile', defaultStaffProfile))
+  const [subscription, setSubscription] = useState<OrganizationSubscription | null>(null)
+
+  useEffect(() => {
+    let active = true
+    if (!activeOrganization?.id) { setSubscription(null); return }
+    void subscriptionService.getForOrganization(activeOrganization.id)
+      .then(value => { if (active) setSubscription(value) })
+      .catch(() => { if (active) setSubscription(null) })
+    return () => { active = false }
+  }, [activeOrganization?.id])
 
   useEffect(() => {
     try {
@@ -159,7 +182,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ userProfile, userRole = 'o
   return <div className="shopos-app">
     <a className="shopos-skip" href="#shopos-content">Skip to content</a>
     <aside className={`shopos-sidebar ${mobileNavOpen ? 'open' : ''}`} id="workspace-navigation" aria-label="Shop navigation">
-      <a className="shopos-brand" href="#dashboard" onClick={() => navigate('Dashboard')}><span className="shopos-brand-mark"><Smartphone size={21} /></span><span>{shopProfile.shopName || activeOrganization?.name || 'Mobile Shop'}<small>ShopOS</small></span></a>
+      <a className="shopos-brand" href="#dashboard" onClick={() => navigate('Dashboard')}><span className="shopos-brand-mark">{shopProfile.logoUrl ? <img src={shopProfile.logoUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain', borderRadius: 9 }} /> : <Smartphone size={21} />}</span><span>{shopProfile.shopName || activeOrganization?.name || 'ShopOS'}<small>ShopOS</small></span></a>
       <div className="shopos-nav-label">MENU</div>
       <nav aria-label="Primary navigation">{sections.slice(0, 9).map(({ name, icon: Icon }) => <button type="button" key={name} className={section === name ? 'active' : ''} aria-current={section === name ? 'page' : undefined} onClick={() => navigate(name)}><Icon size={19} />{name}</button>)}</nav>
       <div className="shopos-nav-label general-label">GENERAL</div>
@@ -179,14 +202,21 @@ export const Dashboard: React.FC<DashboardProps> = ({ userProfile, userRole = 'o
         </div>
       </header>
       <main id="shopos-content" className="shopos-main">
+        {subscription && <div className={`shop-trial-banner ${subscription.status === 'active' ? 'paid' : ''}`} role="status">
+          {subscription.status === 'active'
+            ? `Plan active through ${new Date(subscription.paid_through || '').toLocaleDateString('en-IN')}.`
+            : subscription.status === 'pending_review'
+              ? 'Payment submitted. Your access will be activated after confirmation.'
+              : (() => { const daysLeft = Math.max(0, Math.ceil((new Date(subscription.trial_ends_at).getTime() - Date.now()) / 86400000)); return daysLeft ? `Free trial · ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} remaining` : 'Your 7-day free trial has ended. Choose a plan to continue using ShopOS.' })()}
+        </div>}
         <div className="shopos-page-heading"><div><span>{section === 'Dashboard' ? 'MOBILE RETAIL WORKSPACE' : 'SHOPOS · ' + section.toUpperCase()}</span><h1 id="welcome-heading">{section === 'Dashboard' ? activeOrganization?.name || 'Shop Workspace' : section}</h1><p>{section === 'Dashboard' ? `${selectedDescription} Branch: ${activeStore?.name || 'No store assigned'} (${activeStore?.code || '—'}).` : selectedDescription}</p></div></div>
         {sections.slice(0, 9).some(item => item.name === section) && <MobileShopSection section={section} onNavigate={(name) => navigate(name as ShopSection)} searchText={search} onSearchChange={setSearch} shopProfile={shopProfile} />}
         {section === 'Settings' && <div className="shop-settings-layout"><div className="card shop-settings-nav" role="tablist" aria-label="Settings sections"><button role="tab" aria-selected={settingsTab === 'Profile'} className={settingsTab === 'Profile' ? 'selected' : ''} onClick={() => setSettingsTab('Profile')}><UsersRound size={18} />Staff profile</button><button role="tab" aria-selected={settingsTab === 'Shop details'} className={settingsTab === 'Shop details' ? 'selected' : ''} onClick={() => setSettingsTab('Shop details')}><ShoppingBag size={18} />Shop details</button></div><article className="card shop-settings-content">{settingsTab === 'Profile' ? <ProfileSettings profile={staffProfile} onSave={saveStaffProfile} /> : <ShopDetailsSettings shopProfile={shopProfile} onSave={saveShopProfile} />}</article></div>}
         {section === 'Help' && <div className="shop-help-layout"><article className="card"><h2>Shop help and quick guides</h2><p>Get started with phones, stock, billing and customer care.</p>{[
           ['How do I add a phone to inventory?', 'Open Inventory and record brand, model, storage, color, purchase cost and IMEI.'],
           ['How do I receive a supplier delivery?', 'Open Stock In, enter the purchase reference and supplier, then check the device and IMEI.'],
-          ['How do I complete a customer bill?', 'Open Billing, add products, enter customer details and select the payment method. This demo does not collect payment.'],
-          ['Where is shop data saved?', 'Demo sales, stock, invoices and partner details stay in this browser. They are not yet backed by ShopOS database workflows.'],
+          ['How do I complete a customer bill?', 'Open Billing, add products, enter customer details and select a payment method. Payments are not processed in this workspace.'],
+          ['Where is shop data saved?', 'Sales, stock, invoices and partner details entered here are saved in this browser. They are not synced to another device.'],
         ].map(([question, answer]) => <details key={question}><summary>{question}</summary><p>{answer}</p></details>)}</article><article className="card shop-help-shortcuts"><h2>Shop shortcuts</h2><p>Use Inventory, Stock In, Stock Out, Billing, Invoices, Customers and Reports to manage daily shop work.</p><button type="button" className="primary" onClick={() => navigate('Dashboard')}>Back to shop overview</button></article></div>}
         {section === 'Dashboard' && <section className="card shop-branches" aria-labelledby="stores-heading"><div className="card-heading"><h2 id="stores-heading">Shop locations ({stores.length})</h2><span>{userRole}</span></div><div className="shop-branches-grid">{stores.map(store => <article className={store.id === activeStore?.id ? 'active' : ''} key={store.id}><span className="shop-branch-icon"><Smartphone size={18} /></span><div><strong>{store.name}</strong><small>{store.code} · {store.address || 'Address not set'}</small></div>{store.id !== activeStore?.id && <button className="shop-table-action" onClick={() => onSelectStore(store.id)}>Switch store</button>}</article>)}</div></section>}
       </main>

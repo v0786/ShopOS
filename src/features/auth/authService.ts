@@ -8,6 +8,15 @@ export interface SignUpParams {
 }
 
 export const authService = {
+  async signInWithOAuth(provider: 'google' | 'facebook', redirectTo = window.location.origin) {
+    const { data, error } = await supabase.auth.signInWithOAuth({
+      provider,
+      options: { redirectTo },
+    })
+    if (error) throw error
+    return data
+  },
+
   async signUp({ email, password, fullName, phone }: SignUpParams) {
     const { data, error } = await supabase.auth.signUp({
       email,

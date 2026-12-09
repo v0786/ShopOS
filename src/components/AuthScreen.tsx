@@ -1,4 +1,8 @@
 import React, { useState } from 'react'
+import { ArrowLeft, ArrowRight, ShieldCheck, Store } from 'lucide-react'
+import './auth-screen.css'
+
+export type OAuthProvider = 'google' | 'facebook'
 
 export interface AuthScreenProps {
   onSignIn: (email: string, password: string) => Promise<void>
@@ -11,14 +15,18 @@ export interface AuthScreenProps {
     storeName: string
     storeCode: string
   }) => Promise<void>
+  onOAuthSignIn?: (provider: OAuthProvider, intent: 'signin' | 'signup') => Promise<void>
   onCancel?: () => void
 }
 
-export const AuthScreen: React.FC<AuthScreenProps> = ({
-  onSignIn,
-  onSignUpAndOnboard,
-  onCancel,
-}) => {
+function ProviderMark({ provider }: { provider: OAuthProvider }) {
+  if (provider === 'google') {
+    return <svg aria-hidden="true" viewBox="0 0 24 24" className="provider-mark"><path fill="#4285F4" d="M21.6 12.23c0-.71-.06-1.39-.18-2.05H12v3.88h5.38a4.6 4.6 0 0 1-2 3.02v2.52h3.24c1.9-1.75 2.98-4.33 2.98-7.37Z"/><path fill="#34A853" d="M12 22c2.7 0 4.97-.9 6.62-2.4l-3.24-2.52c-.9.6-2.04.96-3.38.96-2.6 0-4.8-1.76-5.58-4.12H3.08v2.6A10 10 0 0 0 12 22Z"/><path fill="#FBBC05" d="M6.42 13.92A6 6 0 0 1 6.1 12c0-.67.12-1.32.32-1.92v-2.6H3.08A10 10 0 0 0 2 12c0 1.62.39 3.16 1.08 4.52l3.34-2.6Z"/><path fill="#EA4335" d="M12 5.96c1.47 0 2.79.5 3.82 1.5l2.86-2.86C16.97 2.99 14.7 2 12 2a10 10 0 0 0-8.92 5.48l3.34 2.6C7.2 7.72 9.4 5.96 12 5.96Z"/></svg>
+  }
+  return <span aria-hidden="true" className="facebook-mark">f</span>
+}
+
+export const AuthScreen: React.FC<AuthScreenProps> = ({ onSignIn, onSignUpAndOnboard, onOAuthSignIn, onCancel }) => {
   const [tab, setTab] = useState<'signin' | 'signup'>('signin')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -26,229 +34,92 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   const [orgName, setOrgName] = useState('')
   const [storeName, setStoreName] = useState('')
   const [storeCode, setStoreCode] = useState('')
-
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
+  const handleOAuth = async (provider: OAuthProvider) => {
     setError(null)
     setLoading(true)
-
     try {
+      if (!onOAuthSignIn) throw new Error('Social sign-in is not configured yet.')
+      await onOAuthSignIn(provider, tab)
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Could not start social sign-in.')
+      setLoading(false)
+    }
+  }
+
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault()
+    setError(null)
+    setLoading(true)
+    try {
+      if (!email.trim() || !password) throw new Error('Please enter both email and password.')
       if (tab === 'signin') {
-        if (!email.trim() || !password) {
-          throw new Error('Please enter both email and password.')
-        }
         await onSignIn(email.trim(), password)
-      } else {
-        if (!email.trim() || !password) {
-          throw new Error('Please enter email and password.')
-        }
-        if (password.length < 6) {
-          throw new Error('Password must be at least 6 characters.')
-        }
-        if (!fullName.trim()) {
-          throw new Error('Please enter your full name.')
-        }
-        if (!orgName.trim()) {
-          throw new Error('Please enter your organization or shop name.')
-        }
-        if (!storeName.trim() || !storeCode.trim()) {
-          throw new Error('Please specify your first store branch name and code.')
-        }
-
-        const orgSlug = orgName
-          .toLowerCase()
-          .trim()
-          .replace(/[^a-z0-9]+/g, '-')
-          .replace(/(^-|-$)+/g, '')
-
-        await onSignUpAndOnboard({
-          email: email.trim(),
-          password,
-          fullName: fullName.trim(),
-          orgName: orgName.trim(),
-          orgSlug: orgSlug || 'my-shop',
-          storeName: storeName.trim(),
-          storeCode: storeCode.trim().toUpperCase(),
-        })
+        return
       }
-    } catch (err: any) {
-      setError(err?.message || 'Authentication error')
+      if (password.length < 8) throw new Error('Use a password with at least 8 characters.')
+      if (!fullName.trim()) throw new Error('Please enter your full name.')
+      if (!orgName.trim()) throw new Error('Please enter your organization or shop name.')
+      if (!storeName.trim() || !storeCode.trim()) throw new Error('Enter your first store branch name and code.')
+      const orgSlug = orgName.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '')
+      await onSignUpAndOnboard({
+        email: email.trim(), password, fullName: fullName.trim(), orgName: orgName.trim(),
+        orgSlug: orgSlug || 'my-shop', storeName: storeName.trim(), storeCode: storeCode.trim().toUpperCase(),
+      })
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Authentication error')
     } finally {
       setLoading(false)
     }
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col justify-center items-center p-4">
-      <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-6 sm:p-8 shadow-xl">
-        <div className="text-center mb-6">
-          <div className="inline-flex h-12 w-12 rounded-xl bg-emerald-500 text-slate-950 font-bold items-center justify-center text-xl shadow mb-3">
-            S
+    <main className="auth-screen">
+      <div className="auth-wash auth-wash-a" aria-hidden="true" />
+      <div className="auth-wash auth-wash-b" aria-hidden="true" />
+      <header className="auth-header">
+        <a className="auth-brand" href="#home" onClick={(event) => { event.preventDefault(); onCancel?.() }}>
+          <span><Store size={18} /></span>ShopOS
+        </a>
+        {onCancel && <button type="button" className="auth-back" onClick={onCancel}><ArrowLeft size={15} /> Back to home</button>}
+      </header>
+      <div className="auth-layout">
+        <section className="auth-intro">
+          <span className="auth-intro-chip"><i /> SHOP MANAGEMENT, MADE CLEAR</span>
+          <h1>Your shop day,<br /><em>in better order.</em></h1>
+          <p>Sign in to pick up where you left off, or create a workspace for your shop.</p>
+          <div className="auth-benefits">
+            <span><i><ShieldCheck size={15} /></i> One workspace for your store team</span>
+            <span><i><Store size={15} /></i> Built around mobile retail</span>
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-white">ShopOS Access</h1>
-          <p className="text-xs text-slate-400 mt-1">Multi-tenant retail and repair platform</p>
-        </div>
-
-        {/* Tabs */}
-        <div className="flex border-b border-slate-800 mb-6" role="tablist">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'signin'}
-            onClick={() => {
-              setTab('signin')
-              setError(null)
-            }}
-            className={`flex-1 py-2 text-sm font-medium border-b-2 transition-colors ${
-              tab === 'signin'
-                ? 'border-emerald-500 text-emerald-400'
-                : 'border-transparent text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            Sign In
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'signup'}
-            onClick={() => {
-              setTab('signup')
-              setError(null)
-            }}
-            className={`flex-1 py-2 text-sm font-medium border-b-2 transition-colors ${
-              tab === 'signup'
-                ? 'border-emerald-500 text-emerald-400'
-                : 'border-transparent text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            Register & Onboard
-          </button>
-        </div>
-
-        {error && (
-          <div role="alert" className="p-3 mb-5 rounded-lg bg-rose-950/60 border border-rose-800 text-rose-300 text-xs">
-            {error}
+        </section>
+        <section className="auth-panel" aria-labelledby="auth-title">
+          <div className="auth-panel-heading"><p className="auth-kicker">WELCOME TO SHOPOS</p><h2 id="auth-title">{tab === 'signin' ? 'Welcome back' : 'Create your workspace'}</h2><p>{tab === 'signin' ? 'Sign in to manage your shop.' : 'Start with your account and first store.'}</p></div>
+          <div className="auth-tabs" role="tablist" aria-label="Account access">
+            <button type="button" role="tab" aria-selected={tab === 'signin'} className={tab === 'signin' ? 'active' : ''} onClick={() => { setTab('signin'); setError(null) }}>Sign in</button>
+            <button type="button" role="tab" aria-selected={tab === 'signup'} className={tab === 'signup' ? 'active' : ''} onClick={() => { setTab('signup'); setError(null) }}>Register</button>
           </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label htmlFor="auth-email" className="block text-xs font-medium text-slate-300 mb-1">
-              Email Address
-            </label>
-            <input
-              id="auth-email"
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="retailer@example.com"
-              className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white placeholder-slate-500 focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-            />
+          {error && <div role="alert" className="auth-error">{error}</div>}
+          <div className="auth-socials">
+            <button type="button" disabled={loading} onClick={() => void handleOAuth('google')}><ProviderMark provider="google" />Continue with Google</button>
+            <button type="button" disabled={loading} onClick={() => void handleOAuth('facebook')}><ProviderMark provider="facebook" />Continue with Facebook</button>
           </div>
-
-          <div>
-            <label htmlFor="auth-password" className="block text-xs font-medium text-slate-300 mb-1">
-              Password
-            </label>
-            <input
-              id="auth-password"
-              type="password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-              className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white placeholder-slate-500 focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-            />
-          </div>
-
-          {tab === 'signup' && (
-            <>
-              <div>
-                <label htmlFor="auth-fullname" className="block text-xs font-medium text-slate-300 mb-1">
-                  Owner Full Name
-                </label>
-                <input
-                  id="auth-fullname"
-                  type="text"
-                  required
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  placeholder="e.g. Ramesh Patel"
-                  className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white placeholder-slate-500 focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="auth-orgname" className="block text-xs font-medium text-slate-300 mb-1">
-                  Organization / Shop Name
-                </label>
-                <input
-                  id="auth-orgname"
-                  type="text"
-                  required
-                  value={orgName}
-                  onChange={(e) => setOrgName(e.target.value)}
-                  placeholder="e.g. Om Telecom"
-                  className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white placeholder-slate-500 focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label htmlFor="auth-storename" className="block text-xs font-medium text-slate-300 mb-1">
-                    First Store Branch
-                  </label>
-                  <input
-                    id="auth-storename"
-                    type="text"
-                    required
-                    value={storeName}
-                    onChange={(e) => setStoreName(e.target.value)}
-                    placeholder="e.g. Main Market"
-                    className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white placeholder-slate-500 focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="auth-storecode" className="block text-xs font-medium text-slate-300 mb-1">
-                    Store Code
-                  </label>
-                  <input
-                    id="auth-storecode"
-                    type="text"
-                    required
-                    value={storeCode}
-                    onChange={(e) => setStoreCode(e.target.value)}
-                    placeholder="e.g. MAIN"
-                    className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white placeholder-slate-500 focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-                  />
-                </div>
-              </div>
-            </>
-          )}
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full mt-4 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-semibold py-2.5 rounded-lg text-sm transition-colors shadow-sm focus:ring-2 focus:ring-emerald-300 focus:outline-none"
-          >
-            {loading ? 'Processing...' : tab === 'signin' ? 'Sign In to ShopOS' : 'Create Organization & First Store'}
-          </button>
-
-          {onCancel && (
-            <button
-              type="button"
-              onClick={onCancel}
-              className="w-full text-xs text-slate-400 hover:text-slate-300 py-1.5 transition-colors"
-            >
-              Cancel
-            </button>
-          )}
-        </form>
+          <div className="auth-divider"><span>or continue with email</span></div>
+          <form onSubmit={handleSubmit} className="auth-form">
+            {tab === 'signup' && <label>Owner full name<input type="text" required autoComplete="name" value={fullName} onChange={(event) => setFullName(event.target.value)} placeholder="e.g. Ramesh Patel" /></label>}
+            <label>Email address<input type="email" required autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@yourshop.in" /></label>
+            <label>Password<input type="password" required minLength={tab === 'signup' ? 8 : undefined} autoComplete={tab === 'signin' ? 'current-password' : 'new-password'} value={password} onChange={(event) => setPassword(event.target.value)} placeholder={tab === 'signin' ? 'Enter your password' : 'At least 8 characters'} /></label>
+            {tab === 'signup' && <>
+              <label>Organization or shop name<input type="text" required autoComplete="organization" value={orgName} onChange={(event) => setOrgName(event.target.value)} placeholder="e.g. City Mobile Hub" /></label>
+              <div className="auth-fields-row"><label>First store branch<input type="text" required value={storeName} onChange={(event) => setStoreName(event.target.value)} placeholder="Main Market" /></label><label>Store code<input type="text" required value={storeCode} onChange={(event) => setStoreCode(event.target.value)} placeholder="MAIN" /></label></div>
+            </>}
+            <button type="submit" disabled={loading} className="auth-submit">{loading ? 'Please wait…' : tab === 'signin' ? 'Sign in to ShopOS' : 'Create account & store'}<ArrowRight size={16} /></button>
+          </form>
+          <p className="auth-privacy"><ShieldCheck size={13} /> Your account details are protected by ShopOS authentication.</p>
+        </section>
       </div>
-    </div>
+    </main>
   )
 }
