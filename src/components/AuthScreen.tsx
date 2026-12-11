@@ -15,6 +15,8 @@ export interface AuthScreenProps {
     storeName: string
     storeCode: string
   }) => Promise<'confirmation_pending' | void>
+  emailConfirmationComplete?: boolean
+  onContinueAfterEmailConfirmation?: () => Promise<void>
   onOAuthSignIn?: (provider: OAuthProvider, intent: 'signin' | 'signup') => Promise<void>
   onCancel?: () => void
 }
@@ -36,7 +38,7 @@ function getErrorMessage(error: unknown, fallback: string): string {
   return fallback
 }
 
-export const AuthScreen: React.FC<AuthScreenProps> = ({ onSignIn, onSignUpAndOnboard, onOAuthSignIn, onCancel }) => {
+export const AuthScreen: React.FC<AuthScreenProps> = ({ onSignIn, onSignUpAndOnboard, onOAuthSignIn, emailConfirmationComplete = false, onContinueAfterEmailConfirmation, onCancel }) => {
   const [tab, setTab] = useState<'signin' | 'signup'>('signin')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -89,6 +91,48 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onSignIn, onSignUpAndOnb
     }
   }
 
+  const handleContinueAfterConfirmation = async () => {
+    if (!onContinueAfterEmailConfirmation) return
+    setLoading(true)
+    setError(null)
+    try {
+      await onContinueAfterEmailConfirmation()
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, 'Your email is confirmed, but we could not load your workspace. Please try again.'))
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  if (emailConfirmationComplete) {
+    return (
+      <main className="auth-screen">
+        <div className="auth-wash auth-wash-a" aria-hidden="true" />
+        <div className="auth-wash auth-wash-b" aria-hidden="true" />
+        <header className="auth-header">
+          <a className="auth-brand" href="#home" onClick={(event) => { event.preventDefault(); onCancel?.() }}>
+            <span><Store size={18} /></span>ShopOS
+          </a>
+        </header>
+        <div className="auth-confirmation-page">
+          <section className="auth-panel" aria-labelledby="confirmation-title">
+            <p className="auth-kicker">ACCOUNT VERIFIED</p>
+            <h1 id="confirmation-title">Email confirmed</h1>
+            <div className="auth-confirmation" role="status">
+              <span className="auth-confirmation-check" aria-hidden="true">✓</span>
+              <span>Your account is created and your email address is confirmed.</span>
+            </div>
+            <p className="auth-confirmation-copy">Continue to finish setting up your ShopOS workspace.</p>
+            {error && <div role="alert" className="auth-error">{error}</div>}
+            <button type="button" disabled={loading} className="auth-submit" onClick={() => void handleContinueAfterConfirmation()}>
+              {loading ? 'Please wait…' : 'Continue to workspace'}<ArrowRight size={16} />
+            </button>
+          </section>
+        </div>
+      </main>
+    )
+  }
+
   return (
     <main className="auth-screen">
       <div className="auth-wash auth-wash-a" aria-hidden="true" />
@@ -116,7 +160,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onSignIn, onSignUpAndOnb
             <button type="button" role="tab" aria-selected={tab === 'signup'} className={tab === 'signup' ? 'active' : ''} onClick={() => { setTab('signup'); setError(null) }}>Register</button>
           </div>
           {error && <div role="alert" className="auth-error">{error}</div>}
-          {confirmationPending && <div role="status" className="auth-success">Account created. Check your email to confirm it, then sign in to finish setting up your workspace.</div>}
+          {confirmationPending && <div role="status" className="auth-success">Account created. Check your email for the confirmation link. After confirming, return here to finish setting up your workspace.</div>}
           <div className="auth-socials">
             <button type="button" disabled={loading} onClick={() => void handleOAuth('google')}><ProviderMark provider="google" />Continue with Google</button>
             <button type="button" disabled={loading} onClick={() => void handleOAuth('facebook')}><ProviderMark provider="facebook" />Continue with Facebook</button>

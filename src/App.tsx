@@ -23,14 +23,27 @@ function App({ initialView = 'setup' }: AppProps) {
   const [activeStoreId, setActiveStoreId] = useState<string>('')
   const [role, setRole] = useState<OrgRole>('owner')
   const [socialOnboardingPending, setSocialOnboardingPending] = useState(false)
+  const [emailConfirmationComplete, setEmailConfirmationComplete] = useState(false)
 
   useEffect(() => {
     const oauthIntent = localStorage.getItem('shopos-oauth-intent')
+    const confirmationRedirect = new URLSearchParams(window.location.search).get('shopos_auth') === 'confirmed'
     let active = true
     const restoreAuthSession = async () => {
       try {
         const session = await authService.getSession()
         if (!session || !active) return
+        const confirmationPending = localStorage.getItem('shopos-email-confirmation-pending') === 'true'
+        if (confirmationPending || confirmationRedirect) {
+          localStorage.removeItem('shopos-email-confirmation-pending')
+          setEmailConfirmationComplete(true)
+          setView('auth')
+          const url = new URL(window.location.href)
+          url.searchParams.delete('shopos_auth')
+          url.hash = ''
+          window.history.replaceState(null, '', url.toString())
+          return
+        }
         const myOrganizations = await organizationService.getMyOrganizations()
         if (!active) return
         if (!myOrganizations.length) {
@@ -75,6 +88,17 @@ function App({ initialView = 'setup' }: AppProps) {
 
   const handleSignIn = async (email: string, pass: string) => {
     await authService.signIn(email, pass)
+    const user = await authService.getCurrentUser()
+    if (user) {
+      const name = String(user.user_metadata?.full_name || user.email?.split('@')[0] || 'Shop owner')
+      await authService.ensureProfile(user.id, name, String(user.user_metadata?.phone || '') || undefined)
+    }
+    if (localStorage.getItem('shopos-email-confirmation-pending') === 'true') {
+      localStorage.removeItem('shopos-email-confirmation-pending')
+      setEmailConfirmationComplete(true)
+      setView('auth')
+      return
+    }
     const myOrganizations = await organizationService.getMyOrganizations()
     if (!myOrganizations.length) {
       setSocialOnboardingPending(true)
@@ -102,8 +126,12 @@ function App({ initialView = 'setup' }: AppProps) {
 
     // Confirmation-required signups have no authenticated session yet. Defer
     // the workspace RPC until the user returns with a verified session.
-    if (!signUp.session) return 'confirmation_pending'
+    if (!signUp.session) {
+      localStorage.setItem('shopos-email-confirmation-pending', 'true')
+      return 'confirmation_pending'
+    }
     if (!signUp.user) throw new Error('Supabase did not return the new account. Please retry sign-in.')
+    await authService.ensureProfile(signUp.user.id, params.fullName)
 
     const result = await organizationService.createOrganizationWithStore({
       orgName: params.orgName,
@@ -166,6 +194,32 @@ function App({ initialView = 'setup' }: AppProps) {
     setView('dashboard')
   }
 
+  const handleContinueAfterEmailConfirmation = async () => {
+    const user = await authService.getCurrentUser()
+    if (user) {
+      const name = String(user.user_metadata?.full_name || user.email?.split('@')[0] || 'Shop owner')
+      await authService.ensureProfile(user.id, name, String(user.user_metadata?.phone || '') || undefined)
+    }
+    const myOrganizations = await organizationService.getMyOrganizations()
+    if (!myOrganizations.length) {
+      setSocialOnboardingPending(true)
+      setEmailConfirmationComplete(false)
+      setView('onboarding')
+      return
+    }
+
+    const firstOrganization = myOrganizations[0]
+    const myStores = await storeService.getStoresForOrganization(firstOrganization.id)
+    DEFAULT_STORES[firstOrganization.id] = myStores
+    setOrganizations(myOrganizations)
+    setActiveOrgId(firstOrganization.id)
+    setActiveStoreId(myStores[0]?.id || '')
+    setSocialOnboardingPending(false)
+    setEmailConfirmationComplete(false)
+    setView('dashboard')
+    localStorage.setItem('shopos-onboarding-complete', 'true')
+  }
+
   if (view === 'onboarding') {
     return <ShopOnboarding initialShopName={socialOnboardingPending ? '' : activeOrg?.name || ''} requireFirstStore={socialOnboardingPending} onComplete={handleShopOnboardingComplete} />
   }
@@ -189,6 +243,8 @@ function App({ initialView = 'setup' }: AppProps) {
   if (view === 'auth') {
     return (
       <AuthScreen
+        emailConfirmationComplete={emailConfirmationComplete}
+        onContinueAfterEmailConfirmation={handleContinueAfterEmailConfirmation}
         onSignIn={handleSignIn}
         onSignUpAndOnboard={handleSignUpAndOnboard}
         onOAuthSignIn={async (provider: OAuthProvider, intent) => {

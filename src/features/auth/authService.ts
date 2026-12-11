@@ -22,7 +22,7 @@ export const authService = {
       email,
       password,
       options: {
-        emailRedirectTo: window.location.origin,
+        emailRedirectTo: `${window.location.origin}/?shopos_auth=confirmed`,
         data: {
           full_name: fullName,
           phone,
@@ -31,19 +31,16 @@ export const authService = {
     })
     if (error) throw error
 
-    // Create profile entry if user was created
-    if (data.user) {
-      const { error: profileError } = await supabase.from('profiles').upsert({
-        id: data.user.id,
-        full_name: fullName,
-        phone: phone || null,
-      })
-      if (profileError) {
-        console.warn('Profile creation error during signup:', profileError)
-      }
-    }
-
     return data
+  },
+
+  async ensureProfile(userId: string, fullName: string, phone?: string) {
+    const { error } = await supabase.from('profiles').upsert({
+      id: userId,
+      full_name: fullName.trim(),
+      phone: phone?.trim() || null,
+    })
+    if (error) throw error
   },
 
   async signIn(email: string, password: string) {

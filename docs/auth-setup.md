@@ -8,7 +8,7 @@ For this project, configure each provider with the Supabase callback URL:
 
 `https://twispldzctiqsgdgycik.supabase.co/auth/v1/callback`
 
-Add the local Vite origins (`http://localhost:5173` and `http://localhost:5174`) under Supabase Authentication → URL Configuration → Redirect URLs. Add the production site origin there before deploying. Email confirmation redirects to the origin where signup started, so include the stable Vercel domain and any preview origin used for signup.
+Add the local Vite origins (`http://localhost:5173` and `http://localhost:5174`) under Supabase Authentication → URL Configuration → Redirect URLs. Keep the stable production domain as the Site URL. Add the production origin and Vercel preview URLs to Redirect URLs; Vercel previews can use `https://*-v0786s-projects.vercel.app/**`. Email confirmation redirects to the origin where signup started and includes `?shopos_auth=confirmed` so ShopOS can show the confirmation page.
 
 When email confirmation is enabled, ShopOS waits to create the workspace until the user has a session. After confirming the email and returning to the app, the user signs in (if needed) and completes workspace onboarding. Do not disable email confirmation to work around signup failures.
 

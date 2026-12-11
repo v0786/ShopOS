@@ -43,6 +43,13 @@
 .auth-submit:hover:not(:disabled) { transform:translateY(-1px); background:#29344c }
 .auth-submit:disabled { opacity:.55; cursor:wait }
 .auth-error { margin-top:12px; padding:10px 12px; border:1px solid #f5c6c1; border-radius:9px; background:#fff1ef; color:#9c3932; font-size:10px; line-height:1.5 }
+.auth-success { display:flex; align-items:center; gap:8px; margin-top:12px; padding:12px; border:1px solid #b8e5cf; border-radius:10px; background:#effaf4; color:#1b7049; font-size:11px; line-height:1.5 }
+.auth-confirmation-page { display:flex; width:min(520px,100%); flex:1; align-items:center; justify-content:center; margin:0 auto; padding:30px 0 60px }
+.auth-confirmation-page .auth-panel { padding:clamp(26px,6vw,44px) }
+.auth-confirmation-page h1 { margin:0; color:#182235; font-family:var(--font-display); font-size:clamp(30px,7vw,42px); font-weight:500; letter-spacing:-.04em }
+.auth-confirmation { display:flex; align-items:center; gap:11px; margin:18px 0 0; padding:15px; border:1px solid #b8e5cf; border-radius:12px; background:#effaf4; color:#1b7049; font-size:12px; line-height:1.5 }
+.auth-confirmation-check { display:grid; width:28px; height:28px; flex:none; place-items:center; border-radius:50%; background:#d6f2e2; color:#168552; font-size:16px; font-weight:800 }
+.auth-confirmation-copy { margin:12px 0 16px; color:#7a8290; font-size:12px; line-height:1.6 }
 .auth-privacy { display:flex; align-items:center; justify-content:center; gap:5px; margin:15px 0 0; color:#939aa5; font-size:8px }
 .auth-privacy svg { color:#7a70c9 }
 .auth-screen button:focus-visible,.auth-screen a:focus-visible { outline:3px solid rgb(91 75 255 / 42%); outline-offset:3px }
