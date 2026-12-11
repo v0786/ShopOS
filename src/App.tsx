@@ -25,9 +25,9 @@ function App({ initialView = 'setup' }: AppProps) {
   const [socialOnboardingPending, setSocialOnboardingPending] = useState(false)
 
   useEffect(() => {
-    if (!localStorage.getItem('shopos-oauth-intent')) return
+    const oauthIntent = localStorage.getItem('shopos-oauth-intent')
     let active = true
-    const restoreOAuthSession = async () => {
+    const restoreAuthSession = async () => {
       try {
         const session = await authService.getSession()
         if (!session || !active) return
@@ -48,12 +48,12 @@ function App({ initialView = 'setup' }: AppProps) {
         setView('dashboard')
         localStorage.setItem('shopos-onboarding-complete', 'true')
       } catch {
-        if (active) setView('auth')
+        if (active && oauthIntent) setView('auth')
       } finally {
-        localStorage.removeItem('shopos-oauth-intent')
+        if (oauthIntent) localStorage.removeItem('shopos-oauth-intent')
       }
     }
-    void restoreOAuthSession()
+    void restoreAuthSession()
     return () => { active = false }
   }, [])
 
@@ -75,6 +75,13 @@ function App({ initialView = 'setup' }: AppProps) {
 
   const handleSignIn = async (email: string, pass: string) => {
     await authService.signIn(email, pass)
+    const myOrganizations = await organizationService.getMyOrganizations()
+    if (!myOrganizations.length) {
+      setSocialOnboardingPending(true)
+      setView('onboarding')
+      return
+    }
+    setSocialOnboardingPending(false)
     setView(localStorage.getItem('shopos-onboarding-complete') === 'true' ? 'dashboard' : 'onboarding')
   }
 
@@ -87,11 +94,16 @@ function App({ initialView = 'setup' }: AppProps) {
     storeName: string
     storeCode: string
   }) => {
-    await authService.signUp({
+    const signUp = await authService.signUp({
       email: params.email,
       password: params.password,
       fullName: params.fullName,
     })
+
+    // Confirmation-required signups have no authenticated session yet. Defer
+    // the workspace RPC until the user returns with a verified session.
+    if (!signUp.session) return 'confirmation_pending'
+    if (!signUp.user) throw new Error('Supabase did not return the new account. Please retry sign-in.')
 
     const result = await organizationService.createOrganizationWithStore({
       orgName: params.orgName,

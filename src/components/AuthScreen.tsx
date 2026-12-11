@@ -14,7 +14,7 @@ export interface AuthScreenProps {
     orgSlug: string
     storeName: string
     storeCode: string
-  }) => Promise<void>
+  }) => Promise<'confirmation_pending' | void>
   onOAuthSignIn?: (provider: OAuthProvider, intent: 'signin' | 'signup') => Promise<void>
   onCancel?: () => void
 }
@@ -24,6 +24,16 @@ function ProviderMark({ provider }: { provider: OAuthProvider }) {
     return <svg aria-hidden="true" viewBox="0 0 24 24" className="provider-mark"><path fill="#4285F4" d="M21.6 12.23c0-.71-.06-1.39-.18-2.05H12v3.88h5.38a4.6 4.6 0 0 1-2 3.02v2.52h3.24c1.9-1.75 2.98-4.33 2.98-7.37Z"/><path fill="#34A853" d="M12 22c2.7 0 4.97-.9 6.62-2.4l-3.24-2.52c-.9.6-2.04.96-3.38.96-2.6 0-4.8-1.76-5.58-4.12H3.08v2.6A10 10 0 0 0 12 22Z"/><path fill="#FBBC05" d="M6.42 13.92A6 6 0 0 1 6.1 12c0-.67.12-1.32.32-1.92v-2.6H3.08A10 10 0 0 0 2 12c0 1.62.39 3.16 1.08 4.52l3.34-2.6Z"/><path fill="#EA4335" d="M12 5.96c1.47 0 2.79.5 3.82 1.5l2.86-2.86C16.97 2.99 14.7 2 12 2a10 10 0 0 0-8.92 5.48l3.34 2.6C7.2 7.72 9.4 5.96 12 5.96Z"/></svg>
   }
   return <span aria-hidden="true" className="facebook-mark">f</span>
+}
+
+function getErrorMessage(error: unknown, fallback: string): string {
+  if (error instanceof Error && error.message) return error.message
+  if (typeof error === 'string' && error.trim()) return error
+  if (typeof error === 'object' && error !== null && 'message' in error) {
+    const message = error.message
+    if (typeof message === 'string' && message.trim()) return message
+  }
+  return fallback
 }
 
 export const AuthScreen: React.FC<AuthScreenProps> = ({ onSignIn, onSignUpAndOnboard, onOAuthSignIn, onCancel }) => {
@@ -36,15 +46,17 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onSignIn, onSignUpAndOnb
   const [storeCode, setStoreCode] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [confirmationPending, setConfirmationPending] = useState(false)
 
   const handleOAuth = async (provider: OAuthProvider) => {
     setError(null)
+    setConfirmationPending(false)
     setLoading(true)
     try {
       if (!onOAuthSignIn) throw new Error('Social sign-in is not configured yet.')
       await onOAuthSignIn(provider, tab)
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Could not start social sign-in.')
+      setError(getErrorMessage(err, 'Could not start social sign-in.'))
       setLoading(false)
     }
   }
@@ -52,6 +64,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onSignIn, onSignUpAndOnb
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
     setError(null)
+    setConfirmationPending(false)
     setLoading(true)
     try {
       if (!email.trim() || !password) throw new Error('Please enter both email and password.')
@@ -64,12 +77,13 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onSignIn, onSignUpAndOnb
       if (!orgName.trim()) throw new Error('Please enter your organization or shop name.')
       if (!storeName.trim() || !storeCode.trim()) throw new Error('Enter your first store branch name and code.')
       const orgSlug = orgName.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '')
-      await onSignUpAndOnboard({
+      const result = await onSignUpAndOnboard({
         email: email.trim(), password, fullName: fullName.trim(), orgName: orgName.trim(),
         orgSlug: orgSlug || 'my-shop', storeName: storeName.trim(), storeCode: storeCode.trim().toUpperCase(),
       })
+      if (result === 'confirmation_pending') setConfirmationPending(true)
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Authentication error')
+      setError(getErrorMessage(err, 'Authentication error'))
     } finally {
       setLoading(false)
     }
@@ -102,6 +116,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onSignIn, onSignUpAndOnb
             <button type="button" role="tab" aria-selected={tab === 'signup'} className={tab === 'signup' ? 'active' : ''} onClick={() => { setTab('signup'); setError(null) }}>Register</button>
           </div>
           {error && <div role="alert" className="auth-error">{error}</div>}
+          {confirmationPending && <div role="status" className="auth-success">Account created. Check your email to confirm it, then sign in to finish setting up your workspace.</div>}
           <div className="auth-socials">
             <button type="button" disabled={loading} onClick={() => void handleOAuth('google')}><ProviderMark provider="google" />Continue with Google</button>
             <button type="button" disabled={loading} onClick={() => void handleOAuth('facebook')}><ProviderMark provider="facebook" />Continue with Facebook</button>
