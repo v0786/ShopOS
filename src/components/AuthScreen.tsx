@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, BadgeCheck, Layers3, ShieldCheck, Store } from 'lucide-react'
 import './auth-screen.css'
 
@@ -75,6 +75,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onSignIn, onSignUpAndOnb
   const [error, setError] = useState<string | null>(null)
   const [confirmationPending, setConfirmationPending] = useState(false)
   const [resetSent, setResetSent] = useState(false)
+  const isSubmitting = useRef(false)
 
   const continueAfterEmailVerification = async () => {
     setError(null)
@@ -112,8 +113,11 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onSignIn, onSignUpAndOnb
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
+    if (isSubmitting.current) return
+    isSubmitting.current = true
     setError(null)
     setResetSent(false)
+    setConfirmationPending(false)
     setLoading(true)
     try {
       if (tab === 'reset') {
@@ -148,6 +152,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onSignIn, onSignUpAndOnb
     } catch (err: unknown) {
       setError(getAuthErrorMessage(err, 'We could not complete that request. Check your details and try again.'))
     } finally {
+      isSubmitting.current = false
       setLoading(false)
     }
   }
@@ -199,11 +204,11 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onSignIn, onSignUpAndOnb
         <section className="auth-panel" aria-labelledby="auth-title">
           <div className="auth-panel-heading"><p className="auth-kicker">{tab === 'reset' || tab === 'new-password' ? 'ACCOUNT RECOVERY' : 'WELCOME TO SHOPOS'}</p><h2 id="auth-title">{tab === 'signin' ? 'Welcome back' : tab === 'signup' ? 'Create your workspace' : tab === 'reset' ? 'Reset your password' : 'Choose a new password'}</h2><p>{tab === 'signin' ? 'Sign in to manage your shop.' : tab === 'signup' ? 'Start with your account and first store.' : tab === 'reset' ? 'We will email a secure password reset link.' : 'Choose a new password for your ShopOS account.'}</p></div>
           {(tab === 'signin' || tab === 'signup') && <div className="auth-tabs" role="tablist" aria-label="Account access">
-            <button type="button" role="tab" aria-selected={tab === 'signin'} className={tab === 'signin' ? 'active' : ''} onClick={() => { setTab('signin'); setError(null); setResetSent(false) }}>Sign in</button>
-            <button type="button" role="tab" aria-selected={tab === 'signup'} className={tab === 'signup' ? 'active' : ''} onClick={() => { setTab('signup'); setError(null); setResetSent(false) }}>Register</button>
+            <button type="button" role="tab" aria-selected={tab === 'signin'} className={tab === 'signin' ? 'active' : ''} onClick={() => { setTab('signin'); setError(null); setResetSent(false); setConfirmationPending(false) }}>Sign in</button>
+            <button type="button" role="tab" aria-selected={tab === 'signup'} className={tab === 'signup' ? 'active' : ''} onClick={() => { setTab('signup'); setError(null); setResetSent(false); setConfirmationPending(false) }}>Register</button>
           </div>}
           {error && <div role="alert" className="auth-error">{error}</div>}
-          {confirmationPending && <div role="status" className="auth-success">Account created. Check your email to confirm it, then sign in to finish setting up your workspace.</div>}
+          {confirmationPending && <div role="status" className="auth-success">If this email can be registered, a confirmation link is on its way. Check your inbox and spam folder. After confirming, sign in to finish setting up your workspace. <button type="button" className="auth-link" onClick={() => { setTab('signin'); setConfirmationPending(false); setError(null) }}>Go to sign in</button></div>}
           {resetSent && <div role="status" className="auth-success">If an account exists for that email, a password reset link has been sent.</div>}
           {(tab === 'signin' || tab === 'signup') && <><div className="auth-socials">
             <button type="button" disabled={loading} onClick={() => void handleOAuth('google')}><ProviderMark provider="google" />Continue with Google</button>
@@ -221,7 +226,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onSignIn, onSignUpAndOnb
             </>}
             {tab === 'signin' && <button type="button" className="auth-link" onClick={() => { setTab('reset'); setError(null); setResetSent(false); }}>Forgot password?</button>}
             {tab === 'reset' && <button type="button" className="auth-link" onClick={() => { setTab('signin'); setError(null); setResetSent(false); }}>Back to sign in</button>}
-            <button type="submit" disabled={loading} className="auth-submit">{loading ? 'Please wait…' : tab === 'signin' ? 'Sign in to ShopOS' : tab === 'signup' ? 'Create account & store' : tab === 'reset' ? 'Send reset link' : 'Update password'}<ArrowRight size={16} /></button>
+            <button type="submit" disabled={loading || (confirmationPending && tab === 'signup')} className="auth-submit">{loading ? 'Please wait…' : confirmationPending && tab === 'signup' ? 'Check your inbox' : tab === 'signin' ? 'Sign in to ShopOS' : tab === 'signup' ? 'Create account & store' : tab === 'reset' ? 'Send reset link' : 'Update password'}{!confirmationPending && <ArrowRight size={16} />}</button>
           </form>
           <p className="auth-privacy"><ShieldCheck size={13} /> Your account details are protected by ShopOS authentication.</p>
         </section>
