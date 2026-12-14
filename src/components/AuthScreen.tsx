@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { ArrowLeft, ArrowRight, BadgeCheck, ShieldCheck, Store } from 'lucide-react'
+import { ArrowLeft, ArrowRight, BadgeCheck, Layers3, ShieldCheck, Store } from 'lucide-react'
 import './auth-screen.css'
 
 export type OAuthProvider = 'google' | 'facebook'
@@ -145,7 +145,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onSignIn, onSignUpAndOnb
       <div className="auth-wash auth-wash-b" aria-hidden="true" />
       <header className="auth-header">
         <a className="auth-brand" href="#home" onClick={(event) => { event.preventDefault(); onCancel?.() }}>
-          <span><Store size={18} /></span>ShopOS
+          <span className="auth-brand-mark"><Store size={18} /></span><span className="auth-brand-word">shop<span>os</span></span>
         </a>
         {onCancel && <button type="button" className="auth-back" onClick={onCancel}><ArrowLeft size={15} /> Back to home</button>}
       </header>
@@ -161,26 +161,22 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onSignIn, onSignUpAndOnb
         <p className="auth-privacy"><ShieldCheck size={13} /> Your account is protected by ShopOS authentication.</p>
       </section> : <div className={`auth-layout${tab === 'reset' || tab === 'new-password' ? ' auth-recovery-layout' : ''}`}>
         <section className="auth-intro">
-          <span className="auth-intro-chip"><i /> SHOP MANAGEMENT, MADE CLEAR</span>
+          <p className="auth-intro-chip"><span aria-hidden="true">✳</span> A LITTLE MORE ROOM TO RUN YOUR SHOP</p>
           <h1>Your shop day,<br /><em>in better order.</em></h1>
           <p>Sign in to pick up where you left off, or create a workspace for your shop.</p>
-          <div className="auth-scene" aria-hidden="true">
-            <div className="auth-scene-orbit auth-scene-orbit-one" />
-            <div className="auth-scene-orbit auth-scene-orbit-two" />
-            <div className="auth-scene-platform"><span /><span /><span /></div>
-            <div className="auth-scene-shop">
-              <div className="auth-scene-roof"><i /><i /><i /><i /></div>
-              <div className="auth-scene-awning"><i /><i /><i /><i /><i /></div>
-              <div className="auth-scene-front">
-                <div className="auth-scene-sign"><Store size={15} /><b>YOUR SHOP</b></div>
-                <div className="auth-scene-window"><i /><i /><i /></div>
-                <div className="auth-scene-door" />
+          <div className="auth-workspace-art" aria-hidden="true">
+            <div className="auth-workspace-frame">
+              <div className="auth-workspace-head"><span><Store size={13} /> SHOPOS WORKSPACE</span><b>01 / 04</b></div>
+              <div className="auth-workspace-body">
+                <span className="auth-workspace-kicker">A CLEARER START</span>
+                <h2>Good things<br />start here.</h2>
+                <div className="auth-workspace-progress"><i /><i /><i /><i /></div>
+                <div className="auth-workspace-row"><span className="auth-workspace-icon"><Store size={17} /></span><span><b>Business profile</b><small>A home for your shop</small></span><BadgeCheck size={17} /></div>
+                <div className="auth-workspace-row secondary"><span className="auth-workspace-icon"><Layers3 size={17} /></span><span><b>Choose your tools</b><small>Made for your kind of business</small></span><ArrowRight size={15} /></div>
               </div>
+              <div className="auth-workspace-foot"><span><i /> Your setup, your call</span><b>STEP 01</b></div>
             </div>
-            <div className="auth-scene-float auth-scene-float-sales"><span>↗</span><b>Sales</b><strong>Today</strong></div>
-            <div className="auth-scene-float auth-scene-float-stock"><span>✓</span><b>Stock</b><strong>In sync</strong></div>
-            <div className="auth-scene-spark auth-scene-spark-a">✦</div>
-            <div className="auth-scene-spark auth-scene-spark-b">✧</div>
+            <div className="auth-workspace-sticker">YOUR SHOP<br /><b>YOUR RHYTHM</b></div>
           </div>
           <div className="auth-benefits">
             <span><i><ShieldCheck size={15} /></i> One workspace for your store team</span>
