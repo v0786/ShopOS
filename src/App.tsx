@@ -81,28 +81,45 @@ function App({ initialView = 'setup' }: AppProps) {
 
   useEffect(() => {
     let active = true
+    let workspaceRoutingStarted = false
     if (emailVerificationRedirect) return () => { active = false }
     const hash = window.location.hash
+    const query = new URLSearchParams(window.location.search)
+    const hashParams = new URLSearchParams(hash.replace(/^#/, ''))
+    let oauthCallbackPending = query.has('code') || hashParams.has('access_token')
+    const routeToWorkspace = () => {
+      if (workspaceRoutingStarted) return
+      workspaceRoutingStarted = true
+      window.setTimeout(() => {
+        if (active) void hydrateWorkspace().catch(() => {
+          if (active) setView('auth')
+        })
+      }, 0)
+    }
     if (hash.includes('type=recovery')) {
       setPasswordRecoveryMode(true)
       setView('auth')
     }
-    const subscription = authService.onAuthStateChange((event) => {
+    const subscription = authService.onAuthStateChange((event, session) => {
       if (!active) return
       if (event === 'PASSWORD_RECOVERY') {
         setPasswordRecoveryMode(true)
         setView('auth')
       }
+      if (event === 'SIGNED_IN' && session && oauthCallbackPending) {
+        oauthCallbackPending = false
+        routeToWorkspace()
+      }
     })
     void authService.getSession()
-      .then(async session => {
+      .then(session => {
         if (!active || !session) return
         if (window.location.hash.includes('type=recovery')) {
           setPasswordRecoveryMode(true)
           setView('auth')
           return
         }
-        await hydrateWorkspace()
+        routeToWorkspace()
       })
       .catch(() => {
         // The public Supabase configuration may be absent in a fresh local setup.
