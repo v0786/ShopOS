@@ -20,6 +20,7 @@ import { roleCanConfigureWorkspace } from '../features/workspace-config/types'
 import type { WorkspaceConfigurationData, WorkspaceConfigurationSelection } from '../features/workspace-config/types'
 import { dashboardWidgetAdapters, getDashboardWidgetIds, getNavigationItems, navigationAdapters } from '../features/workspace-config/navigation'
 import type { NavigationAdapter } from '../features/workspace-config/navigation'
+import { RouteStatusPage, type RouteStatus } from './RouteStatusPage'
 import { readTenantJson, scopedStorageKey, writeTenantJson } from '../lib/tenantStorage'
 import './workspace-config.css'
 import './mobile-shop.css'
@@ -115,6 +116,33 @@ export interface DashboardProps {
   onReturnToSetup?: () => void
 }
 
+function resolveRouteStatus(
+  hash: string,
+  visibleSections: ReturnType<typeof getNavigationItems>,
+  workspace: WorkspaceConfigurationData | undefined,
+  role: OrgRole,
+  adapters: readonly NavigationAdapter[],
+): RouteStatus | null {
+  if (!hash || visibleSections.some(section => section.hash === hash)) return null
+
+  const adapter = adapters.find(candidate => candidate.hash === hash)
+  if (!adapter) return 'not-found'
+
+  if (workspace) {
+    const module = workspace.registry.modules.find(candidate => candidate.module_id === adapter.moduleId)
+    const enabled = workspace.configuration.enabled_module_ids.includes(adapter.moduleId)
+    const inIndustry = workspace.registry.industryModules.some(item =>
+      item.industry_id === workspace.configuration.industry_id && item.module_id === adapter.moduleId)
+    if (!module || !enabled || !inIndustry || module.lifecycle === 'planned') return 'not-found'
+    if (workspace.entitled_module_ids && !workspace.entitled_module_ids.includes(adapter.moduleId)) return 'forbidden'
+    return module.required_roles.length && !module.required_roles.includes(role) ? 'forbidden' : 'not-found'
+  }
+
+  return adapter.legacy.requiredRoles?.length && !adapter.legacy.requiredRoles.includes(role)
+    ? 'forbidden'
+    : 'not-found'
+}
+
 export const Dashboard: React.FC<DashboardProps> = ({ userProfile, userRole = 'owner', userId, organizations, activeOrganization, stores, activeStore, workspaceConfigurationState, navigationAdapterRegistry = navigationAdapters, onSaveWorkspaceConfiguration, onRetryWorkspaceConfiguration, onSelectOrganization, onSelectStore, onOpenBilling, onOpenPlatformBilling, onSignOut, onReturnToSetup }) => {
   const useLegacyNavigation = workspaceConfigurationState === undefined
   const workspace = workspaceConfigurationState?.status === 'ready' ? workspaceConfigurationState.data : undefined
@@ -129,11 +157,9 @@ export const Dashboard: React.FC<DashboardProps> = ({ userProfile, userRole = 'o
     ? getDashboardWidgetIds(workspace)
     : useLegacyNavigation ? dashboardWidgetAdapters : [])
   const canManageConfiguration = roleCanConfigureWorkspace(userRole) && enabledModuleIds.has('core.workspace_configuration')
-  const [activeModuleId, setActiveModuleId] = useState(() => {
-    const selected = navigationAdapterRegistry.find(adapter => adapter.hash === window.location.hash.slice(1))
-    return selected?.moduleId || 'core.dashboard'
-  })
-  const selectedNavigation = visibleSections.find(item => item.moduleId === activeModuleId)
+  const [requestedHash, setRequestedHash] = useState(() => window.location.hash.slice(1))
+  const routeStatus = resolveRouteStatus(requestedHash, visibleSections, workspace, userRole, navigationAdapterRegistry)
+  const selectedNavigation = visibleSections.find(item => item.hash === requestedHash)
     || visibleSections.find(item => item.moduleId === 'core.dashboard')
   const selectedModuleId = selectedNavigation?.moduleId || 'core.dashboard'
   const selectedScreen = selectedNavigation?.screen || { kind: 'dashboard' as const }
@@ -170,12 +196,6 @@ export const Dashboard: React.FC<DashboardProps> = ({ userProfile, userRole = 'o
   }, [staffProfileKey])
 
   useEffect(() => {
-    if (!selectedNavigation || selectedNavigation.moduleId !== activeModuleId) {
-      if (window.location.hash !== '#dashboard') window.location.hash = 'dashboard'
-    }
-  }, [activeModuleId, selectedNavigation])
-
-  useEffect(() => {
     if (!canManageConfiguration && settingsTab === 'Industry & modules') setSettingsTab('Profile')
   }, [canManageConfiguration, settingsTab])
 
@@ -190,21 +210,16 @@ export const Dashboard: React.FC<DashboardProps> = ({ userProfile, userRole = 'o
 
   useEffect(() => {
     const sync = () => {
-      const found = visibleSections.find(item => item.hash === window.location.hash.slice(1))
-      if (found) setActiveModuleId(found.moduleId)
-      else if (window.location.hash && window.location.hash !== '#dashboard') {
-        setActiveModuleId('core.dashboard')
-        window.location.hash = 'dashboard'
-      }
+      setRequestedHash(window.location.hash.slice(1))
     }
     window.addEventListener('hashchange', sync)
     return () => window.removeEventListener('hashchange', sync)
-  }, [visibleSections])
+  }, [])
 
   const navigate = (next: string) => {
     const target = visibleSections.find(item => item.name === next || item.screen.kind === 'retail' && item.screen.section === next)
     if (!target) return
-    setActiveModuleId(target.moduleId)
+    setRequestedHash(target.hash)
     setSearch('')
     setMobileNavOpen(false)
     window.location.hash = target.hash
@@ -220,6 +235,9 @@ export const Dashboard: React.FC<DashboardProps> = ({ userProfile, userRole = 'o
   const selectedDescription = section === 'Dashboard' && workspace
     ? `${workspace.registry.industries.find(industry => industry.industry_id === workspace.configuration.industry_id)?.name || 'Business'} workspace overview.`
     : selectedNavigation?.description || ''
+  const headingTitle = routeStatus === 'forbidden' ? 'Access denied' : routeStatus === 'not-found' ? 'Page not found' : section === 'Dashboard' ? activeOrganization?.name || 'Shop Workspace' : section
+  const headingEyebrow = routeStatus ? `SHOPOS · ${routeStatus === 'forbidden' ? 'ACCESS DENIED' : 'NOT FOUND'}` : section === 'Dashboard' ? `${workspace?.registry.industries.find(industry => industry.industry_id === workspace.configuration.industry_id)?.name || 'BUSINESS'} WORKSPACE`.toUpperCase() : `SHOPOS · ${section.toUpperCase()}`
+  const headingDescription = routeStatus ? 'Return to your workspace dashboard to continue.' : section === 'Dashboard' ? `${selectedDescription} Branch: ${activeStore?.name || 'No store assigned'} (${activeStore?.code || '—'}).` : selectedDescription
 
   if (workspaceConfigurationState?.status === 'loading') {
     return <main className="workspace-config-status" role="status">Loading workspace configuration…</main>
@@ -261,6 +279,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ userProfile, userRole = 'o
         </div>
       </header>
       <main id="shopos-content" className="shopos-main">
+        {routeStatus ? <RouteStatusPage status={routeStatus} onGoToDashboard={() => navigate('Dashboard')} /> : <>
         {subscription && <div className={`shop-trial-banner ${subscription.status === 'active' ? 'paid' : ''}`} role="status">
           {subscription.status === 'active'
             ? `Plan active through ${new Date(subscription.paid_through || '').toLocaleDateString('en-IN')}.`
@@ -268,7 +287,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ userProfile, userRole = 'o
               ? 'Payment submitted. Your access will be activated after confirmation.'
               : (() => { const daysLeft = Math.max(0, Math.ceil((new Date(subscription.trial_ends_at).getTime() - Date.now()) / 86400000)); return daysLeft ? `Free trial · ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} remaining` : 'Your 7-day free trial has ended. Choose a plan to continue using ShopOS.' })()}
         </div>}
-        <div className="shopos-page-heading"><div><span>{section === 'Dashboard' ? `${workspace?.registry.industries.find(industry => industry.industry_id === workspace.configuration.industry_id)?.name || 'BUSINESS'} WORKSPACE`.toUpperCase() : 'SHOPOS · ' + section.toUpperCase()}</span><h1 id="welcome-heading">{section === 'Dashboard' ? activeOrganization?.name || 'Shop Workspace' : section}</h1><p>{section === 'Dashboard' ? `${selectedDescription} Branch: ${activeStore?.name || 'No store assigned'} (${activeStore?.code || '—'}).` : selectedDescription}</p></div></div>
+        <div className="shopos-page-heading"><div><span>{headingEyebrow}</span><h1 id="welcome-heading">{headingTitle}</h1><p>{headingDescription}</p></div></div>
         {activeOrganization && (selectedScreen.kind === 'dashboard' || selectedScreen.kind === 'retail') && <MobileShopSection section={selectedScreen.kind === 'dashboard' ? 'Dashboard' : selectedScreen.section} organizationId={activeOrganization.id} storeId={activeStore?.id || ''} onNavigate={navigate} searchText={search} onSearchChange={setSearch} shopProfile={shopProfile} dashboardWidgetIds={[...enabledWidgetIds]} enabledModuleIds={[...enabledModuleIds]} canManageProducts={userRole === 'owner' || userRole === 'admin'} />}
         {activeOrganization && selectedScreen.kind === 'custom' && <selectedScreen.component organizationId={activeOrganization.id} storeId={activeStore?.id || ''} role={userRole} />}
         {selectedScreen.kind === 'settings' && <div className="shop-settings-layout"><div className="card shop-settings-nav" role="tablist" aria-label="Settings sections"><button role="tab" aria-selected={settingsTab === 'Profile'} className={settingsTab === 'Profile' ? 'selected' : ''} onClick={() => setSettingsTab('Profile')}><UsersRound size={18} />Staff profile</button><button role="tab" aria-selected={settingsTab === 'Shop details'} className={settingsTab === 'Shop details' ? 'selected' : ''} onClick={() => setSettingsTab('Shop details')}><ShoppingBag size={18} />Shop details</button>{canManageConfiguration && <button role="tab" aria-selected={settingsTab === 'Industry & modules'} className={settingsTab === 'Industry & modules' ? 'selected' : ''} onClick={() => setSettingsTab('Industry & modules')}><Settings size={18} />Industry &amp; modules</button>}</div><article className="card shop-settings-content">{settingsTab === 'Profile' ? <ProfileSettings profile={staffProfile} onSave={saveStaffProfile} /> : settingsTab === 'Shop details' ? <ShopDetailsSettings shopProfile={shopProfile} onSave={saveShopProfile} /> : workspace && onSaveWorkspaceConfiguration ? <WorkspaceConfigurationPanel registry={workspace.registry} configuration={workspace.configuration} entitledModuleIds={workspace.entitled_module_ids} onSave={onSaveWorkspaceConfiguration} /> : <p className="shop-empty">Workspace configuration is not available.</p>}</article></div>}
@@ -279,6 +298,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ userProfile, userRole = 'o
           ['Where is shop data saved?', 'Sales, stock, invoices and partner details entered here are saved in this browser. They are not synced to another device.'],
         ].map(([question, answer]) => <details key={question}><summary>{question}</summary><p>{answer}</p></details>)}</article><article className="card shop-help-shortcuts"><h2>Shop shortcuts</h2><p>Use Inventory, Stock In, Stock Out, Billing, Invoices, Customers and Reports to manage daily shop work.</p><button type="button" className="primary" onClick={() => navigate('Dashboard')}>Back to shop overview</button></article></div>}
         {section === 'Dashboard' && enabledWidgetIds.has('core.organization_summary') && <section className="card shop-branches" aria-labelledby="stores-heading"><div className="card-heading"><h2 id="stores-heading">Business locations ({stores.length})</h2><span>{userRole}</span></div><div className="shop-branches-grid">{stores.map(store => <article className={store.id === activeStore?.id ? 'active' : ''} key={store.id}><span className="shop-branch-icon"><Smartphone size={18} /></span><div><strong>{store.name}</strong><small>{store.code} · {store.address || 'Address not set'}</small></div>{store.id !== activeStore?.id && <button className="shop-table-action" onClick={() => onSelectStore(store.id)}>Switch store</button>}</article>)}</div></section>}
+        </>}
       </main>
       <footer className="shopos-footer">ShopOS · Phone sales, stock and service in one place{onReturnToSetup && <button onClick={onReturnToSetup}>Project setup</button>}</footer>
     </div>
