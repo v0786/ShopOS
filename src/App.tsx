@@ -1,72 +1,143 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import './App.css'
 import { Dashboard } from './components/Dashboard'
-import { AuthScreen, type OAuthProvider } from './components/AuthScreen'
-import type { Organization, Store, OrgRole } from './types/database'
+import { AuthScreen } from './components/AuthScreen'
+import type { Organization, Store, OrgRole, OrganizationMembership } from './types/database'
 import { authService } from './features/auth/authService'
 import { organizationService } from './features/organizations/organizationService'
+import { configurationService } from './features/workspace-config/configurationService'
+import type { WorkspaceConfigurationData, WorkspaceConfigurationSelection } from './features/workspace-config/types'
 import { ShopOnboarding } from './components/ShopOnboarding'
-import { ArrowRight, BarChart3, Boxes, ClipboardList, ReceiptText, Smartphone, Store as Storefront, UsersRound } from 'lucide-react'
+import { ShopOSLanding } from './components/ShopOSLanding'
 import { storeService } from './features/stores/storeService'
-
-const DEFAULT_STORES: Record<string, Store[]> = {}
+import { clearTenantStorage, scopedStorageKey, writeTenantJson } from './lib/tenantStorage'
+import { PricingPage } from './components/PricingPage'
+import { WorkspaceBilling } from './components/WorkspaceBilling'
 
 export interface AppProps {
   initialView?: 'setup' | 'dashboard' | 'auth' | 'onboarding'
 }
 
 function App({ initialView = 'setup' }: AppProps) {
-  const [view, setView] = useState<'setup' | 'dashboard' | 'auth' | 'onboarding'>(initialView)
+  const emailVerificationRedirect = new URLSearchParams(window.location.search).get('email_verified') === '1'
+  const [view, setView] = useState<'setup' | 'dashboard' | 'auth' | 'onboarding' | 'pricing' | 'workspace-billing'>(emailVerificationRedirect ? 'auth' : initialView)
 
+  const [currentUserId, setCurrentUserId] = useState('')
   const [organizations, setOrganizations] = useState<Organization[]>([])
+  const [memberships, setMemberships] = useState<OrganizationMembership[]>([])
+  const [storesByOrganization, setStoresByOrganization] = useState<Record<string, Store[]>>({})
   const [activeOrgId, setActiveOrgId] = useState<string>('')
   const [activeStoreId, setActiveStoreId] = useState<string>('')
   const [role, setRole] = useState<OrgRole>('owner')
   const [socialOnboardingPending, setSocialOnboardingPending] = useState(false)
+  const [passwordRecoveryMode, setPasswordRecoveryMode] = useState(false)
+  const [emailVerified, setEmailVerified] = useState(emailVerificationRedirect)
+  const [workspaceConfigurationState, setWorkspaceConfigurationState] = useState<
+    | { status: 'idle' | 'loading' }
+    | { status: 'error'; message: string }
+    | { status: 'ready'; data: WorkspaceConfigurationData }
+  >({ status: 'idle' })
+  const [configurationReload, setConfigurationReload] = useState(0)
 
-  useEffect(() => {
-    if (!localStorage.getItem('shopos-oauth-intent')) return
-    let active = true
-    const restoreOAuthSession = async () => {
-      try {
-        const session = await authService.getSession()
-        if (!session || !active) return
-        const myOrganizations = await organizationService.getMyOrganizations()
-        if (!active) return
-        if (!myOrganizations.length) {
-          setSocialOnboardingPending(true)
-          setView('onboarding')
-          return
-        }
-        const firstOrganization = myOrganizations[0]
-        const myStores = await storeService.getStoresForOrganization(firstOrganization.id)
-        if (!active) return
-        DEFAULT_STORES[firstOrganization.id] = myStores
-        setOrganizations(myOrganizations)
-        setActiveOrgId(firstOrganization.id)
-        setActiveStoreId(myStores[0]?.id || '')
-        setView('dashboard')
-        localStorage.setItem('shopos-onboarding-complete', 'true')
-      } catch {
-        if (active) setView('auth')
-      } finally {
-        localStorage.removeItem('shopos-oauth-intent')
-      }
+  const hydrateWorkspace = useCallback(async (): Promise<boolean> => {
+    const [user, myOrganizations, myMemberships] = await Promise.all([
+      authService.getCurrentUser(),
+      organizationService.getMyOrganizations(),
+      organizationService.getMyMemberships(),
+    ])
+    setCurrentUserId(user?.id ?? '')
+    const activeMemberships = myMemberships.filter(membership => membership.status === 'active')
+    const roleByOrganization = Object.fromEntries(activeMemberships.map(membership => [membership.organization_id, membership.role]))
+    const accessibleOrganizations = myOrganizations.filter(organization => Boolean(roleByOrganization[organization.id]))
+
+    setOrganizations(accessibleOrganizations)
+    setMemberships(activeMemberships)
+    setStoresByOrganization({})
+
+    if (!accessibleOrganizations.length) {
+      setActiveOrgId('')
+      setActiveStoreId('')
+      setSocialOnboardingPending(true)
+      setView('onboarding')
+      return false
     }
-    void restoreOAuthSession()
-    return () => { active = false }
+
+    const storeEntries = await Promise.all(accessibleOrganizations.map(async organization => [
+      organization.id,
+      await storeService.getStoresForOrganization(organization.id),
+    ] as const))
+    const nextStoresByOrganization = Object.fromEntries(storeEntries)
+    const firstOrganization = accessibleOrganizations[0]
+    const firstStore = nextStoresByOrganization[firstOrganization.id]?.[0]
+
+    setStoresByOrganization(nextStoresByOrganization)
+    setActiveOrgId(firstOrganization.id)
+    setActiveStoreId(firstStore?.id || '')
+    setRole(roleByOrganization[firstOrganization.id])
+    setSocialOnboardingPending(false)
+    setView('dashboard')
+    return true
   }, [])
 
+  useEffect(() => {
+    let active = true
+    if (emailVerificationRedirect) return () => { active = false }
+    const hash = window.location.hash
+    if (hash.includes('type=recovery')) {
+      setPasswordRecoveryMode(true)
+      setView('auth')
+    }
+    const subscription = authService.onAuthStateChange((event) => {
+      if (!active) return
+      if (event === 'PASSWORD_RECOVERY') {
+        setPasswordRecoveryMode(true)
+        setView('auth')
+      }
+    })
+    void authService.getSession()
+      .then(async session => {
+        if (!active || !session) return
+        if (window.location.hash.includes('type=recovery')) {
+          setPasswordRecoveryMode(true)
+          setView('auth')
+          return
+        }
+        await hydrateWorkspace()
+      })
+      .catch(() => {
+        // The public Supabase configuration may be absent in a fresh local setup.
+      })
+    return () => { active = false; subscription.unsubscribe() }
+  }, [emailVerificationRedirect, hydrateWorkspace])
+
+  useEffect(() => {
+    if (view !== 'dashboard' || !activeOrgId) {
+      setWorkspaceConfigurationState({ status: 'idle' })
+      return
+    }
+    let active = true
+    setWorkspaceConfigurationState({ status: 'loading' })
+    void configurationService.loadForOrganization(activeOrgId)
+      .then(data => {
+        if (active) setWorkspaceConfigurationState({ status: 'ready', data })
+      })
+      .catch(error => {
+        if (active) setWorkspaceConfigurationState({
+          status: 'error',
+          message: error instanceof Error ? error.message : 'Workspace configuration could not be loaded.',
+        })
+      })
+    return () => { active = false }
+  }, [view, activeOrgId, configurationReload])
+
   const activeOrg = organizations.find((o) => o.id === activeOrgId)
-  const currentOrgStores = DEFAULT_STORES[activeOrgId] || []
+  const currentOrgStores = storesByOrganization[activeOrgId] || []
   const activeStore = currentOrgStores.find((s) => s.id === activeStoreId) || currentOrgStores[0]
 
   const handleSelectOrg = (orgId: string) => {
     setActiveOrgId(orgId)
-    const storesForNewOrg = DEFAULT_STORES[orgId] || []
-    if (storesForNewOrg.length > 0) {
-      setActiveStoreId(storesForNewOrg[0].id)
-    }
+    setRole(memberships.find(membership => membership.organization_id === orgId)?.role || 'staff')
+    setActiveStoreId(storesByOrganization[orgId]?.[0]?.id || '')
   }
 
   const handleSelectStore = (storeId: string) => {
@@ -75,7 +146,30 @@ function App({ initialView = 'setup' }: AppProps) {
 
   const handleSignIn = async (email: string, pass: string) => {
     await authService.signIn(email, pass)
-    setView(localStorage.getItem('shopos-onboarding-complete') === 'true' ? 'dashboard' : 'onboarding')
+    const user = await authService.getCurrentUser()
+    if (user) {
+      const name = String(user.user_metadata?.full_name || user.email?.split('@')[0] || 'Shop owner')
+      await authService.ensureProfile(user.id, name, String(user.user_metadata?.phone || '') || undefined)
+    }
+    await hydrateWorkspace()
+  }
+
+  const handleEmailVerifiedContinue = async () => {
+    const session = await authService.getSession()
+    const url = new URL(window.location.href)
+    url.searchParams.delete('email_verified')
+    url.searchParams.delete('code')
+    window.history.replaceState(null, '', `${url.pathname}${url.search}`)
+    if (session) {
+      const user = session.user
+      const name = String(user.user_metadata?.full_name || user.email?.split('@')[0] || 'Shop owner')
+      await authService.ensureProfile(user.id, name, String(user.user_metadata?.phone || '') || undefined)
+      await hydrateWorkspace()
+    } else {
+      setEmailVerified(false)
+      setView('auth')
+    }
+    setEmailVerified(false)
   }
 
   const handleSignUpAndOnboard = async (params: {
@@ -87,11 +181,17 @@ function App({ initialView = 'setup' }: AppProps) {
     storeName: string
     storeCode: string
   }) => {
-    await authService.signUp({
+    const signUp = await authService.signUp({
       email: params.email,
       password: params.password,
       fullName: params.fullName,
     })
+
+    // Supabase returns a user without a session when email confirmation is required.
+    // Defer all organization writes until the user has authenticated.
+    if (!signUp.session) return 'confirmation_pending'
+    if (!signUp.user) throw new Error('Supabase did not return the new account. Please retry sign-in.')
+    await authService.ensureProfile(signUp.user.id, params.fullName)
 
     const result = await organizationService.createOrganizationWithStore({
       orgName: params.orgName,
@@ -121,15 +221,23 @@ function App({ initialView = 'setup' }: AppProps) {
       updated_at: new Date().toISOString(),
     }
 
-    setOrganizations((prev) => [...prev, newOrg])
-    DEFAULT_STORES[newOrg.id] = [newStore]
+    setOrganizations([newOrg])
+    setMemberships([])
+    setStoresByOrganization({ [newOrg.id]: [newStore] })
     setActiveOrgId(newOrg.id)
     setActiveStoreId(newStore.id)
     setRole('owner')
+    setCurrentUserId(signUp.user.id)
     setView('onboarding')
+    return 'workspace_ready'
   }
 
-  const handleShopOnboardingComplete = async (profile: { shopName: string; legalName: string; gstin: string; address: string; phone: string; email: string; state: string; stateCode: string; invoicePrefix: string; ownerPhone: string; businessType: string; city: string; pincode: string; firstStoreName?: string; firstStoreCode?: string }) => {
+  const handleShopOnboardingComplete = async (
+    profile: { shopName: string; legalName: string; gstin: string; address: string; phone: string; email: string; state: string; stateCode: string; invoicePrefix: string; ownerPhone: string; businessType: string; city: string; pincode: string; firstStoreName?: string; firstStoreCode?: string; gstRegistered: boolean; paymentMethods: string[] },
+    selection: WorkspaceConfigurationSelection,
+  ) => {
+    let targetOrganizationId = activeOrgId
+    let targetStoreId = activeStoreId || storesByOrganization[activeOrgId]?.[0]?.id || ''
     if (socialOnboardingPending) {
       const orgSlug = profile.shopName.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '') || 'my-shop'
       const result = await organizationService.createOrganizationWithStore({
@@ -143,15 +251,100 @@ function App({ initialView = 'setup' }: AppProps) {
       const now = new Date().toISOString()
       const newOrg: Organization = { id: result.organization_id, name: result.organization_name, slug: result.organization_slug, created_by: null, created_at: now, updated_at: now }
       const newStore: Store = { id: result.store_id, organization_id: result.organization_id, name: result.store_name, code: result.store_code, address: [profile.address, profile.city, profile.pincode].filter(Boolean).join(', '), phone: profile.ownerPhone, is_active: true, created_at: now, updated_at: now }
-      DEFAULT_STORES[newOrg.id] = [newStore]
       setOrganizations([newOrg])
+      setStoresByOrganization({ [newOrg.id]: [newStore] })
       setActiveOrgId(newOrg.id)
       setActiveStoreId(newStore.id)
+      targetStoreId = newStore.id
+      setRole('owner')
       setSocialOnboardingPending(false)
+      targetOrganizationId = newOrg.id
     }
-    localStorage.setItem('shopos-shop-profile', JSON.stringify({ shopName: profile.shopName, legalName: profile.legalName, gstin: profile.gstin, address: [profile.address, profile.city, profile.pincode].filter(Boolean).join(', '), phone: profile.ownerPhone, email: profile.email, state: profile.state, stateCode: profile.stateCode, invoicePrefix: profile.invoicePrefix }))
-    localStorage.setItem('shopos-onboarding-complete', 'true')
+    if (targetOrganizationId) {
+      if (!targetStoreId) throw new Error('Your first branch could not be found. Refresh and try again.')
+      const currentConfiguration = await configurationService.getForOrganization(targetOrganizationId)
+      await configurationService.update(targetOrganizationId, selection, currentConfiguration.revision)
+      await organizationService.completeBusinessOnboarding({
+        organizationId: targetOrganizationId,
+        storeId: targetStoreId,
+        shopName: profile.shopName,
+        legalName: profile.legalName,
+        email: profile.email,
+        phone: profile.ownerPhone || profile.phone,
+        gstin: profile.gstin,
+        address: profile.address,
+        city: profile.city,
+        pincode: profile.pincode,
+        state: profile.state,
+        stateCode: profile.stateCode,
+        invoicePrefix: profile.invoicePrefix,
+        gstRegistered: profile.gstRegistered,
+        paymentMethods: profile.paymentMethods,
+      })
+      writeTenantJson(scopedStorageKey('shopos-shop-profile', targetOrganizationId), {
+        shopName: profile.shopName,
+        legalName: profile.legalName,
+        gstin: profile.gstin,
+        address: [profile.address, profile.city, profile.pincode].filter(Boolean).join(', '),
+        phone: profile.ownerPhone,
+        email: profile.email,
+        state: profile.state,
+        stateCode: profile.stateCode,
+        invoicePrefix: profile.invoicePrefix,
+        gstRegistered: profile.gstRegistered,
+        paymentMethods: profile.paymentMethods,
+      })
+      setOrganizations(current => current.map(organization => organization.id === targetOrganizationId ? { ...organization, name: profile.shopName } : organization))
+      setStoresByOrganization(current => ({
+        ...current,
+        [targetOrganizationId]: (current[targetOrganizationId] || []).map(store => store.id === targetStoreId ? {
+          ...store,
+          address: [profile.address, profile.city, profile.pincode].filter(Boolean).join(', '),
+          phone: profile.ownerPhone || profile.phone,
+        } : store),
+      }))
+    }
     setView('dashboard')
+  }
+
+  const handleSignOut = async () => {
+    await authService.signOut()
+    clearTenantStorage()
+    setCurrentUserId('')
+    setOrganizations([])
+    setMemberships([])
+    setStoresByOrganization({})
+    setActiveOrgId('')
+    setActiveStoreId('')
+    setWorkspaceConfigurationState({ status: 'idle' })
+    setSocialOnboardingPending(false)
+    setView('setup')
+  }
+
+  const handleSaveWorkspaceConfiguration = async (selection: WorkspaceConfigurationSelection) => {
+    if (workspaceConfigurationState.status !== 'ready' || !activeOrgId) {
+      throw new Error('Workspace configuration is not ready to save.')
+    }
+    const configuration = await configurationService.update(
+      activeOrgId,
+      selection,
+      workspaceConfigurationState.data.configuration.revision,
+    )
+    setWorkspaceConfigurationState({
+      status: 'ready',
+      data: { ...workspaceConfigurationState.data, configuration },
+    })
+  }
+
+  const handleWorkspaceCreated = async (organizationId: string) => {
+    await hydrateWorkspace()
+    setActiveOrgId(organizationId)
+    const [createdOrganizationStores, createdMemberships] = await Promise.all([
+      storeService.getStoresForOrganization(organizationId), organizationService.getMyMemberships(),
+    ])
+    setStoresByOrganization(current => ({ ...current, [organizationId]: createdOrganizationStores }))
+    setActiveStoreId(createdOrganizationStores[0]?.id || '')
+    setRole(createdMemberships.find(membership => membership.organization_id === organizationId)?.role || 'owner')
   }
 
   if (view === 'onboarding') {
@@ -166,12 +359,22 @@ function App({ initialView = 'setup' }: AppProps) {
         stores={currentOrgStores}
         activeStore={activeStore}
         userRole={role}
+        userId={currentUserId}
+        workspaceConfigurationState={workspaceConfigurationState}
+        onSaveWorkspaceConfiguration={handleSaveWorkspaceConfiguration}
+        onRetryWorkspaceConfiguration={() => setConfigurationReload(value => value + 1)}
         onSelectOrganization={handleSelectOrg}
         onSelectStore={handleSelectStore}
-        onSignOut={() => setView('setup')}
+        onOpenBilling={() => setView('workspace-billing')}
+        onOpenPlatformBilling={() => setView('pricing')}
+        onSignOut={handleSignOut}
         onReturnToSetup={() => setView('setup')}
       />
     )
+  }
+
+  if (view === 'workspace-billing' && activeOrg) {
+    return <WorkspaceBilling organizationId={activeOrg.id} organizationName={activeOrg.name} canManage={role === 'owner' || role === 'admin'} onBack={() => setView('dashboard')} onWorkspaceCreated={handleWorkspaceCreated} />
   }
 
   if (view === 'auth') {
@@ -179,109 +382,37 @@ function App({ initialView = 'setup' }: AppProps) {
       <AuthScreen
         onSignIn={handleSignIn}
         onSignUpAndOnboard={handleSignUpAndOnboard}
-        onOAuthSignIn={async (provider: OAuthProvider, intent) => {
-          localStorage.setItem('shopos-oauth-intent', intent)
+        onOAuthSignIn={async (provider) => {
           await authService.signInWithOAuth(provider)
         }}
-        onCancel={() => setView('setup')}
+        onResetPassword={async (email) => {
+          await authService.resetPassword(email, `${window.location.origin}/`)
+        }}
+        onCompletePasswordReset={async (password) => {
+          await authService.updatePassword(password)
+          setPasswordRecoveryMode(false)
+          if (window.location.hash.includes('type=recovery')) {
+            window.history.replaceState(null, '', window.location.pathname + window.location.search)
+          }
+          const hasWorkspace = await hydrateWorkspace().catch(() => false)
+          if (!hasWorkspace) setView('setup')
+        }}
+        emailVerified={emailVerified}
+        onEmailVerifiedContinue={handleEmailVerifiedContinue}
+        recoveryMode={passwordRecoveryMode}
+        onCancel={() => { setPasswordRecoveryMode(false); setView('setup') }}
       />
     )
   }
 
+  if (view === 'pricing') return <PricingPage onBack={() => setView(currentUserId ? 'dashboard' : 'setup')} />
+
   return (
-    <main className="setup-page">
-      <header className="landing-header">
-        <a className="brand" href="#top" aria-label="ShopOS home">
-          <span className="brand-mark" aria-hidden="true"><Storefront size={19} strokeWidth={2.2} /></span>
-          <span>ShopOS</span>
-        </a>
-        <nav className="landing-nav" aria-label="Landing page">
-          <a href="#product">Product</a>
-          <a href="#workflow">For your shop</a>
-        </nav>
-        <a
-          href="#auth"
-          className="landing-signin"
-          onClick={(e) => { e.preventDefault(); setView('auth') }}
-        >
-          Sign in <ArrowRight size={15} />
-        </a>
-      </header>
-
-      <section className="landing-hero" id="top" aria-labelledby="setup-title">
-        <div className="hero-glow hero-glow-one" aria-hidden="true" />
-        <div className="hero-glow hero-glow-two" aria-hidden="true" />
-        <div className="landing-hero-inner">
-          <div className="setup-card">
-            <p className="eyebrow"><span className="eyebrow-spark" aria-hidden="true">✳</span> Retail, repairs, all in one place</p>
-            <h1 id="setup-title">A steadier way to run your mobile shop.</h1>
-            <p className="setup-copy">
-              Keep phones, stock, billing and customer follow-up together in one workspace built for independent mobile retailers.
-            </p>
-
-            <div className="hero-actions">
-              <a href="#auth" className="landing-primary" onClick={(e) => { e.preventDefault(); setView('auth') }}>Create your account <ArrowRight size={17} /></a>
-              <a
-                href="#auth"
-                className="landing-secondary"
-                onClick={(e) => { e.preventDefault(); setView('auth') }}
-              >
-                Access / Sign In
-              </a>
-            </div>
-            <div className="setup-status" role="status">
-              <span className="status-dot" aria-hidden="true" />
-              <span>Mobile retail workspace · shop onboarding after sign-up</span>
-            </div>
-          </div>
-
-          <div className="hero-product" aria-label="Illustration of an empty ShopOS workspace">
-            <div className="product-orbit orbit-a" aria-hidden="true" />
-            <div className="product-orbit orbit-b" aria-hidden="true" />
-            <div className="float-chip stock-chip"><span className="chip-icon chip-lilac"><Boxes size={16} /></span><span><small>Stock overview</small><strong>Handsets &amp; IMEI</strong></span><i className="chip-spark" /></div>
-            <div className="float-chip bill-chip"><span className="chip-icon chip-peach"><ReceiptText size={16} /></span><span><small>At the counter</small><strong>Billing &amp; invoices</strong></span></div>
-            <div className="product-window">
-              <div className="window-top"><div className="window-dots" aria-hidden="true"><i /><i /><i /></div><span className="window-title">ShopOS <b>/</b> Store overview</span><span className="window-avatar"><Storefront size={12} /></span></div>
-              <div className="window-content">
-                <div className="window-heading"><div><span className="window-kicker">MOBILE RETAIL WORKSPACE</span><strong>Today at your shop</strong></div><span className="window-date">TODAY</span></div>
-                <div className="preview-metrics">
-                  <div className="preview-metric"><span>Sales recorded</span><strong>₹0</strong><small><i className="metric-dot mint-dot" />0 invoices</small></div>
-                  <div className="preview-metric"><span>Phones in stock</span><strong>0</strong><small><i className="metric-dot blue-dot" />0 models</small></div>
-                  <div className="preview-metric"><span>Low stock alerts</span><strong>0 <em>models</em></strong><small><i className="metric-dot amber-dot" />No items</small></div>
-                </div>
-                <div className="preview-bottom">
-                  <div className="preview-invoice-card preview-low-stock"><div className="preview-card-head"><span>Reorder soon</span><small>Low stock</small></div><p className="landing-empty">No inventory records.</p></div>
-                  <div className="preview-invoice-card"><div className="preview-card-head"><span>Recent invoices</span><ClipboardList size={15} /></div><p className="landing-empty">Invoices appear here after you record a bill.</p></div>
-                </div>
-              </div>
-            </div>
-            <div className="float-chip activity-chip"><span className="chip-icon chip-mint"><BarChart3 size={16} /></span><span><small>Shop activity</small><strong>Reports &amp; follow-up</strong></span></div>
-          </div>
-        </div>
-        <div className="hero-wave" aria-hidden="true"><svg viewBox="0 0 1440 120" preserveAspectRatio="none"><path d="M0 42 C360 122 1080 122 1440 42 L1440 120 L0 120Z" /></svg></div>
-      </section>
-
-      <section className="landing-features" id="product" aria-labelledby="features-title">
-        <div className="section-heading">
-          <p className="eyebrow">A clearer view of the day</p>
-          <h2 id="features-title">The moving parts of your shop,<br className="desktop-break" /> together in one place.</h2>
-          <p>From a handset arriving at the store to a customer leaving with a bill, keep the details close at hand.</p>
-        </div>
-        <div className="feature-grid" id="workflow">
-          <article className="feature-card feature-card-tall"><span className="feature-icon feature-icon-violet"><Smartphone size={20} /></span><span className="feature-index">01 / CATALOG</span><h3>Know what is on hand.</h3><p>Keep handset models, variants, stock levels and IMEI details easy to review.</p><div className="feature-visual inventory-visual" aria-hidden="true"><span><i className="device-mini device-dark" />Catalog models <b>0</b></span><span><i className="device-mini device-blue" />Handsets <b>0</b></span><span><i className="device-mini device-peach" />Low stock <b>0</b></span></div></article>
-          <article className="feature-card"><span className="feature-icon feature-icon-peach"><ReceiptText size={20} /></span><span className="feature-index">02 / COUNTER</span><h3>Make billing clear.</h3><p>Build a bill, find a product and review invoice and payment details.</p><div className="feature-visual bill-visual" aria-hidden="true"><span>Sales recorded <b>₹0</b></span><span>Invoices <strong>0</strong></span><div className="bill-line" /></div></article>
-          <article className="feature-card"><span className="feature-icon feature-icon-mint"><UsersRound size={20} /></span><span className="feature-index">03 / CUSTOMERS</span><h3>Keep the customer in view.</h3><p>Find customer contact details and follow their purchase history from the shop workspace.</p><div className="feature-visual customer-visual" aria-hidden="true"><span className="customer-avatar"><UsersRound size={14} /></span><span><b>No customer records</b><small>They appear after a bill is saved.</small></span></div></article>
-          <article className="feature-card feature-card-wide"><span className="feature-icon feature-icon-blue"><BarChart3 size={20} /></span><span className="feature-index">04 / OPERATIONS</span><h3>Stay on top of store activity.</h3><p>Review stock received, sales, low-stock alerts and reports in a layout made for quick checks at the counter.</p><div className="feature-visual operations-visual" aria-hidden="true"><span><i className="operation-dot dot-green" />Stock receipts <b>0</b><small>No records yet</small></span><span><i className="operation-dot dot-orange" />Low stock <b>0</b><small>No items</small></span><span><i className="operation-dot dot-purple" />Sales reports <b>0</b><small>No sales yet</small></span></div></article>
-        </div>
-      </section>
-
-      <section className="landing-cta" aria-labelledby="cta-title">
-        <div className="cta-glow" aria-hidden="true" />
-        <div className="cta-copy"><p className="eyebrow">Built for the mobile retail counter</p><h2 id="cta-title">A steadier shop day starts with a clearer view.</h2><p>Create an account, choose a plan and set up your shop.</p></div>
-        <a href="#auth" className="landing-primary" onClick={(e) => { e.preventDefault(); setView('auth') }}>Get started <ArrowRight size={17} /></a>
-      </section>
-      <footer className="landing-footer"><a className="brand" href="#top"><span className="brand-mark" aria-hidden="true"><Storefront size={18} /></span><span>ShopOS</span></a><span>Built for independent mobile retailers and repair teams.</span><a href="#auth" onClick={(e) => { e.preventDefault(); setView('auth') }}>Access / Sign In <ArrowRight size={14} /></a></footer>
-    </main>
+    <ShopOSLanding
+      onGetStarted={() => setView('auth')}
+      onSignIn={() => setView('auth')}
+      onOpenPricing={() => setView('pricing')}
+    />
   )
 }
 

@@ -1,0 +1,23 @@
+.workspace-config-form{display:flex;flex-direction:column;gap:22px}
+.workspace-config-heading,.workspace-config-section-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.workspace-config-heading h2,.workspace-config-section-heading h3{font-size:18px;font-weight:600}
+.workspace-config-heading p,.workspace-config-section-heading p{margin-top:4px;color:var(--muted);font-size:12px}
+.workspace-config-version{flex:none;color:var(--muted);font-size:10px}
+.workspace-config-industry{display:flex;flex-direction:column;gap:7px;font-size:12px;font-weight:600}
+.workspace-config-industry select{min-height:42px;padding:0 12px;border:1px solid var(--border);border-radius:10px;background:var(--card);color:var(--ink)}
+.workspace-config-section{display:flex;flex-direction:column;gap:12px}
+.workspace-config-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.workspace-config-option{min-width:0;min-height:72px;padding:12px;display:flex;align-items:flex-start;gap:10px;border:1px solid var(--border);border-radius:13px;background:var(--card);cursor:pointer}
+.workspace-config-option>input{flex:none;margin:3px 0 0;accent-color:var(--green)}
+.workspace-config-option>span:nth-child(2){min-width:0;flex:1;display:flex;flex-direction:column;gap:4px}
+.workspace-config-option strong{font-size:12px;font-weight:600}
+.workspace-config-option small{color:var(--muted);font-size:10px;line-height:1.45}
+.workspace-config-option.disabled{cursor:default;opacity:.72}
+.workspace-config-badge{flex:none;padding:3px 7px;border-radius:20px;background:#edf1ee;color:#53645a;font-size:9px;font-weight:600;white-space:nowrap}
+.workspace-config-badge.demo{background:#fff4df;color:#8a5a05}
+.workspace-config-badge.planned{background:#f0f1f2;color:#687078}
+.workspace-config-note,.workspace-config-validation,.workspace-config-success{font-size:11px;line-height:1.5}
+.workspace-config-note{padding:11px 13px;border-radius:10px;background:#fff8e9;color:#75591f}
+.workspace-config-validation{color:#8a5a05}
+.workspace-config-success{color:#176b3a}
+@media(max-width:700px){.workspace-config-options{grid-template-columns:1fr}.workspace-config-heading{flex-direction:column}.workspace-config-version{white-space:normal}}

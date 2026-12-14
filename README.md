@@ -1,6 +1,6 @@
 # ShopOS
 
-Mobile-first shop management for Indian mobile retailers and repair teams. This repository contains the React/Vite frontend foundation, Supabase authentication and first-shop onboarding, an initial multi-tenant database migration, and a mobile retailer dashboard foundation. Inventory, billing, repair workflows, and other business operations remain on the implementation roadmap.
+Mobile-first shop management for Indian mobile retailers and repair teams. This repository contains the React/Vite frontend foundation, Supabase authentication and first-shop onboarding, multi-tenant database migrations, a workspace/module registry, and a mobile retailer dashboard. Inventory, billing, and stock-intake screens currently operate on organization-scoped browser storage; server tables and RLS for catalog/inventory/sales exist but are not yet wired to the UI. See [docs/AUDIT.md](docs/AUDIT.md) for verified behavior and gaps.
 
 ## Documentation
 

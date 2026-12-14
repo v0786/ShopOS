@@ -164,11 +164,25 @@ export function mapTallyRows(rows: Record<string, unknown>[], mapping: TallyColu
   let supplier = '';
   let invoiceNumber = '';
   let invoiceDate = '';
+  if (!rows.length) errors.push('The import contains no data rows.');
   rows.forEach((row, rowIndex) => {
     const get = (column: string) => clean(column ? row[column] : '');
-    supplier ||= get(mapping.supplier);
-    invoiceNumber ||= get(mapping.invoiceNumber);
-    invoiceDate ||= normalizeImportDate(get(mapping.invoiceDate));
+    const rowSupplier = get(mapping.supplier);
+    const rowInvoiceNumber = get(mapping.invoiceNumber);
+    const rawDate = get(mapping.invoiceDate);
+    const rowDate = normalizeImportDate(rawDate);
+    if (rowIndex === 0) {
+      supplier = rowSupplier;
+      invoiceNumber = rowInvoiceNumber;
+      invoiceDate = rowDate;
+    } else {
+      if (rowSupplier && identity(rowSupplier) !== identity(supplier)) errors.push(`Row ${rowIndex + 2}: supplier “${rowSupplier}” conflicts with “${supplier}”.`);
+      if (rowInvoiceNumber && identity(rowInvoiceNumber) !== identity(invoiceNumber)) errors.push(`Row ${rowIndex + 2}: invoice number “${rowInvoiceNumber}” conflicts with “${invoiceNumber}”.`);
+      if (rowDate && rowDate !== invoiceDate) errors.push(`Row ${rowIndex + 2}: invoice date “${rowDate}” conflicts with “${invoiceDate}”.`);
+    }
+    if (!rowSupplier) errors.push(`Row ${rowIndex + 2}: supplier is missing.`);
+    if (!rowInvoiceNumber) errors.push(`Row ${rowIndex + 2}: invoice number is missing.`);
+    if (!rowDate) errors.push(`Row ${rowIndex + 2}: invoice date is missing or invalid.`);
     const rawModel = get(mapping.model);
     const rawVariant = get(mapping.variant);
     const product = products.find(item => item.model.toLowerCase() === rawModel.toLowerCase())
@@ -182,11 +196,17 @@ export function mapTallyRows(rows: Record<string, unknown>[], mapping: TallyColu
       errors.push(`Row ${rowIndex + 2}: variant “${variant}” does not match ${product.model} (${product.variant}).`);
       return;
     }
-    const unitCost = Number(get(mapping.unitCost).replace(/[₹,\s]/g, ''));
-    const quantity = Math.max(1, Math.floor(Number(get(mapping.quantity)) || 1));
+    const rawCost = get(mapping.unitCost).replace(/[₹,\s]/g, '');
+    const unitCost = Number(rawCost);
+    const rawQuantity = get(mapping.quantity);
+    const quantity = rawQuantity ? Number(rawQuantity) : 1;
+    if (!Number.isInteger(quantity) || quantity <= 0 || quantity > 1000) {
+      errors.push(`Row ${rowIndex + 2}: quantity must be a whole number between 1 and 1000.`);
+      return;
+    }
     const imeis = get(mapping.imei).split(/[\s,;|]+/).filter(Boolean);
     const serials = get(mapping.serial).split(/[\n,;|]+/).map(value => value.trim()).filter(Boolean);
-    if (!(unitCost > 0)) errors.push(`Row ${rowIndex + 2}: unit cost must be greater than zero.`);
+    if (!Number.isFinite(unitCost) || unitCost <= 0) errors.push(`Row ${rowIndex + 2}: unit cost must be a valid amount greater than zero.`);
     for (let index = 0; index < quantity; index += 1) {
       lines.push({
         id: crypto.randomUUID(), model: product.model, variant: product.variant, quantity: 1, unitCost: Number.isFinite(unitCost) ? unitCost : '',
@@ -196,9 +216,9 @@ export function mapTallyRows(rows: Record<string, unknown>[], mapping: TallyColu
     if (imeis.length !== quantity) errors.push(`Row ${rowIndex + 2}: expected ${quantity} IMEI value(s), found ${imeis.length}.`);
     if (serials.length !== quantity) errors.push(`Row ${rowIndex + 2}: expected ${quantity} serial value(s), found ${serials.length}.`);
   });
-  if (!supplier) errors.push('Map a supplier column or enter the supplier after loading the draft.');
-  if (!invoiceNumber) errors.push('Map a supplier invoice number column or enter it after loading the draft.');
-  if (!invoiceDate) errors.push('Map a valid invoice date column or enter it after loading the draft.');
+  if (!supplier) errors.push('Map a supplier column with a value.');
+  if (!invoiceNumber) errors.push('Map an invoice number column with a value.');
+  if (!invoiceDate) errors.push('Map a valid invoice date column.');
   return { supplier, invoiceNumber, invoiceDate, lines, errors };
 }
 

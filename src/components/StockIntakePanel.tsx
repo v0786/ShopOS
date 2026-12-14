@@ -71,7 +71,7 @@ export default function StockIntakePanel({ products, receipts, onPostReceipt }: 
   };
 
   const importTallyRows = () => {
-    if (!tallyPreview) return;
+    if (!tallyPreview || tallyPreview.errors.length) return;
     setDraft({ supplier: tallyPreview.supplier, invoiceNumber: tallyPreview.invoiceNumber, invoiceDate: tallyPreview.invoiceDate, method: 'tally', lines: tallyPreview.lines.length ? tallyPreview.lines : [createIntakeLine()] });
     setFileError(tallyPreview.errors.length ? `${tallyPreview.errors.length} import issue(s) found. Review the draft and correct missing data before posting.` : '');
   };
@@ -152,7 +152,8 @@ export default function StockIntakePanel({ products, receipts, onPostReceipt }: 
       {tallyFile && <>
         <div className="stock-mapping-grid">{mappingFields.map(field => <label key={field.key}>{field.label}{field.required && <i> required</i>}<span className="stock-select-wrap"><select aria-label={`Map ${field.label}`} value={mapping[field.key]} onChange={event => setMapping(current => ({ ...current, [field.key]: event.target.value }))}><option value="">Choose column</option>{tallyFile.columns.map(column => <option key={column} value={column}>{column}</option>)}</select><ChevronDown size={15} /></span></label>)}</div>
         <div className="stock-import-preview"><strong>{tallyFile.rows.length} voucher rows · preview</strong><div className="shop-table-scroll"><table className="shop-table"><thead><tr>{tallyFile.columns.slice(0, 5).map(column => <th key={column}>{column}</th>)}</tr></thead><tbody>{tallyFile.rows.slice(0, 3).map((row, index) => <tr key={index}>{tallyFile.columns.slice(0, 5).map(column => <td key={column}>{String(row[column] ?? '')}</td>)}</tr>)}</tbody></table></div></div>
-        {tallyPreview && <div className="stock-import-result"><span>{tallyPreview.lines.length} handset lines mapped</span><span className={tallyPreview.errors.length ? 'warning' : 'success'}>{tallyPreview.errors.length ? `${tallyPreview.errors.length} issue(s) to review` : 'Ready to review'}</span><button type="button" className="outline" onClick={importTallyRows}>Load into review</button></div>}
+        {tallyPreview && <div className="stock-import-result"><span>{tallyPreview.lines.length} handset lines mapped</span><span className={tallyPreview.errors.length ? 'warning' : 'success'}>{tallyPreview.errors.length ? `${tallyPreview.errors.length} blocking issue(s)` : 'Ready to review'}</span>{!tallyPreview.errors.length && <button type="button" className="outline" onClick={importTallyRows}>Load into review</button>}</div>}
+        {tallyPreview?.errors.length ? <div className="stock-validation-errors" role="alert"><strong>Import cannot be loaded until these issues are corrected:</strong><ul>{tallyPreview.errors.map((error, index) => <li key={`${index}-${error}`}><CircleAlert size={14} />{error}</li>)}</ul></div> : null}
       </>}
       <div className="stock-connector"><span className="stock-connector-icon"><WifiOff size={18} /></span><div><strong>Live Tally connector · Not connected</strong><p>A secure connector running beside Tally and an authenticated ShopOS service are required. This demo can import exported files; live sync is not enabled here.</p></div></div>
     </div>}

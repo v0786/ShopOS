@@ -18,10 +18,13 @@ export const authService = {
   },
 
   async signUp({ email, password, fullName, phone }: SignUpParams) {
+    const emailRedirectTo = new URL('/', window.location.origin)
+    emailRedirectTo.searchParams.set('email_verified', '1')
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
       options: {
+        emailRedirectTo: emailRedirectTo.toString(),
         data: {
           full_name: fullName,
           phone,
@@ -30,19 +33,16 @@ export const authService = {
     })
     if (error) throw error
 
-    // Create profile entry if user was created
-    if (data.user) {
-      const { error: profileError } = await supabase.from('profiles').upsert({
-        id: data.user.id,
-        full_name: fullName,
-        phone: phone || null,
-      })
-      if (profileError) {
-        console.warn('Profile creation error during signup:', profileError)
-      }
-    }
-
     return data
+  },
+
+  async ensureProfile(userId: string, fullName: string, phone?: string) {
+    const { error } = await supabase.from('profiles').upsert({
+      id: userId,
+      full_name: fullName.trim(),
+      phone: phone?.trim() || null,
+    })
+    if (error) throw error
   },
 
   async signIn(email: string, password: string) {
@@ -50,6 +50,17 @@ export const authService = {
       email,
       password,
     })
+    if (error) throw error
+    return data
+  },
+
+  async resetPassword(email: string, redirectTo = `${window.location.origin}/`) {
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo })
+    if (error) throw error
+  },
+
+  async updatePassword(password: string) {
+    const { data, error } = await supabase.auth.updateUser({ password })
     if (error) throw error
     return data
   },

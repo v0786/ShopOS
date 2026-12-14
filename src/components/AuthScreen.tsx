@@ -1,5 +1,5 @@
-import React, { useState } from 'react'
-import { ArrowLeft, ArrowRight, ShieldCheck, Store } from 'lucide-react'
+import React, { useEffect, useState } from 'react'
+import { ArrowLeft, ArrowRight, BadgeCheck, ShieldCheck, Store } from 'lucide-react'
 import './auth-screen.css'
 
 export type OAuthProvider = 'google' | 'facebook'
@@ -14,8 +14,13 @@ export interface AuthScreenProps {
     orgSlug: string
     storeName: string
     storeCode: string
-  }) => Promise<void>
+  }) => Promise<'confirmation_pending' | 'workspace_ready' | void>
   onOAuthSignIn?: (provider: OAuthProvider, intent: 'signin' | 'signup') => Promise<void>
+  onResetPassword?: (email: string) => Promise<void>
+  onCompletePasswordReset?: (password: string) => Promise<void>
+  emailVerified?: boolean
+  onEmailVerifiedContinue?: () => Promise<void>
+  recoveryMode?: boolean
   onCancel?: () => void
 }
 
@@ -26,25 +31,68 @@ function ProviderMark({ provider }: { provider: OAuthProvider }) {
   return <span aria-hidden="true" className="facebook-mark">f</span>
 }
 
-export const AuthScreen: React.FC<AuthScreenProps> = ({ onSignIn, onSignUpAndOnboard, onOAuthSignIn, onCancel }) => {
-  const [tab, setTab] = useState<'signin' | 'signup'>('signin')
+function getErrorMessage(error: unknown, fallback: string): string {
+  if (error instanceof Error && error.message) return error.message
+  if (typeof error === 'string' && error.trim()) return error
+  if (typeof error === 'object' && error !== null && 'message' in error) {
+    const message = error.message
+    if (typeof message === 'string' && message.trim()) return message
+  }
+  return fallback
+}
+
+function getAuthErrorMessage(error: unknown, fallback: string): string {
+  const message = getErrorMessage(error, fallback)
+  if (/could not find the table ['"]?public\.organizations['"]? in the schema cache/i.test(message)) {
+    return 'ShopOS signed you in, but your workspace could not load. The Supabase project may be missing its workspace database migration or may need its API schema cache refreshed. Please try again shortly; if this continues, contact your ShopOS administrator.'
+  }
+  return message
+}
+
+export const AuthScreen: React.FC<AuthScreenProps> = ({ onSignIn, onSignUpAndOnboard, onOAuthSignIn, onResetPassword, onCompletePasswordReset, emailVerified = false, onEmailVerifiedContinue, recoveryMode = false, onCancel }) => {
+  const [tab, setTab] = useState<'signin' | 'signup' | 'reset' | 'new-password'>(recoveryMode ? 'new-password' : 'signin')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
   const [fullName, setFullName] = useState('')
   const [orgName, setOrgName] = useState('')
   const [storeName, setStoreName] = useState('')
   const [storeCode, setStoreCode] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [confirmationPending, setConfirmationPending] = useState(false)
+  const [resetSent, setResetSent] = useState(false)
 
-  const handleOAuth = async (provider: OAuthProvider) => {
+  const continueAfterEmailVerification = async () => {
     setError(null)
     setLoading(true)
     try {
-      if (!onOAuthSignIn) throw new Error('Social sign-in is not configured yet.')
-      await onOAuthSignIn(provider, tab)
+      if (!onEmailVerifiedContinue) throw new Error('Please return to sign in to continue.')
+      await onEmailVerifiedContinue()
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Could not start social sign-in.')
+      setError(getAuthErrorMessage(err, 'Your email is verified, but ShopOS could not continue. Please try again.'))
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    if (recoveryMode) {
+      setTab('new-password')
+      setError(null)
+      setResetSent(false)
+    }
+  }, [recoveryMode])
+
+  const handleOAuth = async (provider: OAuthProvider) => {
+    setError(null)
+    setConfirmationPending(false)
+    setLoading(true)
+    try {
+      if (!onOAuthSignIn) throw new Error('Social sign-in is not configured yet.')
+      await onOAuthSignIn(provider, tab === 'signup' ? 'signup' : 'signin')
+    } catch (err: unknown) {
+      setError(getAuthErrorMessage(err, 'Could not start social sign-in.'))
       setLoading(false)
     }
   }
@@ -52,8 +100,23 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onSignIn, onSignUpAndOnb
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
     setError(null)
+    setResetSent(false)
     setLoading(true)
     try {
+      if (tab === 'reset') {
+        if (!email.trim()) throw new Error('Enter your email address to receive a reset link.')
+        if (!onResetPassword) throw new Error('Password reset is not available right now.')
+        await onResetPassword(email.trim())
+        setResetSent(true)
+        return
+      }
+      if (tab === 'new-password') {
+        if (!password || password.length < 8) throw new Error('Use a password with at least 8 characters.')
+        if (password !== confirmPassword) throw new Error('The passwords do not match.')
+        if (!onCompletePasswordReset) throw new Error('Password update is not available right now.')
+        await onCompletePasswordReset(password)
+        return
+      }
       if (!email.trim() || !password) throw new Error('Please enter both email and password.')
       if (tab === 'signin') {
         await onSignIn(email.trim(), password)
@@ -64,12 +127,13 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onSignIn, onSignUpAndOnb
       if (!orgName.trim()) throw new Error('Please enter your organization or shop name.')
       if (!storeName.trim() || !storeCode.trim()) throw new Error('Enter your first store branch name and code.')
       const orgSlug = orgName.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '')
-      await onSignUpAndOnboard({
+      const result = await onSignUpAndOnboard({
         email: email.trim(), password, fullName: fullName.trim(), orgName: orgName.trim(),
         orgSlug: orgSlug || 'my-shop', storeName: storeName.trim(), storeCode: storeCode.trim().toUpperCase(),
       })
+      if (result === 'confirmation_pending') setConfirmationPending(true)
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Authentication error')
+      setError(getAuthErrorMessage(err, 'Authentication error'))
     } finally {
       setLoading(false)
     }
@@ -85,41 +149,74 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onSignIn, onSignUpAndOnb
         </a>
         {onCancel && <button type="button" className="auth-back" onClick={onCancel}><ArrowLeft size={15} /> Back to home</button>}
       </header>
-      <div className="auth-layout">
+      {emailVerified ? <section className="auth-verified-panel" role="status" aria-live="polite">
+        <div className="auth-verified-icon"><BadgeCheck size={34} strokeWidth={1.7} /></div>
+        <p className="auth-kicker">EMAIL CONFIRMATION</p>
+        <h1>Email verified</h1>
+        <p className="auth-verified-copy">Your email address is confirmed. Continue to finish setting up your ShopOS workspace.</p>
+        {error && <div role="alert" className="auth-error">{error}</div>}
+        <button type="button" className="auth-submit" disabled={loading} onClick={() => void continueAfterEmailVerification()}>
+          {loading ? 'Please wait…' : 'Continue to ShopOS'}<ArrowRight size={16} />
+        </button>
+        <p className="auth-privacy"><ShieldCheck size={13} /> Your account is protected by ShopOS authentication.</p>
+      </section> : <div className={`auth-layout${tab === 'reset' || tab === 'new-password' ? ' auth-recovery-layout' : ''}`}>
         <section className="auth-intro">
           <span className="auth-intro-chip"><i /> SHOP MANAGEMENT, MADE CLEAR</span>
           <h1>Your shop day,<br /><em>in better order.</em></h1>
           <p>Sign in to pick up where you left off, or create a workspace for your shop.</p>
+          <div className="auth-scene" aria-hidden="true">
+            <div className="auth-scene-orbit auth-scene-orbit-one" />
+            <div className="auth-scene-orbit auth-scene-orbit-two" />
+            <div className="auth-scene-platform"><span /><span /><span /></div>
+            <div className="auth-scene-shop">
+              <div className="auth-scene-roof"><i /><i /><i /><i /></div>
+              <div className="auth-scene-awning"><i /><i /><i /><i /><i /></div>
+              <div className="auth-scene-front">
+                <div className="auth-scene-sign"><Store size={15} /><b>YOUR SHOP</b></div>
+                <div className="auth-scene-window"><i /><i /><i /></div>
+                <div className="auth-scene-door" />
+              </div>
+            </div>
+            <div className="auth-scene-float auth-scene-float-sales"><span>↗</span><b>Sales</b><strong>Today</strong></div>
+            <div className="auth-scene-float auth-scene-float-stock"><span>✓</span><b>Stock</b><strong>In sync</strong></div>
+            <div className="auth-scene-spark auth-scene-spark-a">✦</div>
+            <div className="auth-scene-spark auth-scene-spark-b">✧</div>
+          </div>
           <div className="auth-benefits">
             <span><i><ShieldCheck size={15} /></i> One workspace for your store team</span>
             <span><i><Store size={15} /></i> Built around mobile retail</span>
           </div>
         </section>
         <section className="auth-panel" aria-labelledby="auth-title">
-          <div className="auth-panel-heading"><p className="auth-kicker">WELCOME TO SHOPOS</p><h2 id="auth-title">{tab === 'signin' ? 'Welcome back' : 'Create your workspace'}</h2><p>{tab === 'signin' ? 'Sign in to manage your shop.' : 'Start with your account and first store.'}</p></div>
-          <div className="auth-tabs" role="tablist" aria-label="Account access">
-            <button type="button" role="tab" aria-selected={tab === 'signin'} className={tab === 'signin' ? 'active' : ''} onClick={() => { setTab('signin'); setError(null) }}>Sign in</button>
-            <button type="button" role="tab" aria-selected={tab === 'signup'} className={tab === 'signup' ? 'active' : ''} onClick={() => { setTab('signup'); setError(null) }}>Register</button>
-          </div>
+          <div className="auth-panel-heading"><p className="auth-kicker">{tab === 'reset' || tab === 'new-password' ? 'ACCOUNT RECOVERY' : 'WELCOME TO SHOPOS'}</p><h2 id="auth-title">{tab === 'signin' ? 'Welcome back' : tab === 'signup' ? 'Create your workspace' : tab === 'reset' ? 'Reset your password' : 'Choose a new password'}</h2><p>{tab === 'signin' ? 'Sign in to manage your shop.' : tab === 'signup' ? 'Start with your account and first store.' : tab === 'reset' ? 'We will email a secure password reset link.' : 'Choose a new password for your ShopOS account.'}</p></div>
+          {(tab === 'signin' || tab === 'signup') && <div className="auth-tabs" role="tablist" aria-label="Account access">
+            <button type="button" role="tab" aria-selected={tab === 'signin'} className={tab === 'signin' ? 'active' : ''} onClick={() => { setTab('signin'); setError(null); setResetSent(false) }}>Sign in</button>
+            <button type="button" role="tab" aria-selected={tab === 'signup'} className={tab === 'signup' ? 'active' : ''} onClick={() => { setTab('signup'); setError(null); setResetSent(false) }}>Register</button>
+          </div>}
           {error && <div role="alert" className="auth-error">{error}</div>}
-          <div className="auth-socials">
+          {confirmationPending && <div role="status" className="auth-success">Account created. Check your email to confirm it, then sign in to finish setting up your workspace.</div>}
+          {resetSent && <div role="status" className="auth-success">If an account exists for that email, a password reset link has been sent.</div>}
+          {(tab === 'signin' || tab === 'signup') && <><div className="auth-socials">
             <button type="button" disabled={loading} onClick={() => void handleOAuth('google')}><ProviderMark provider="google" />Continue with Google</button>
             <button type="button" disabled={loading} onClick={() => void handleOAuth('facebook')}><ProviderMark provider="facebook" />Continue with Facebook</button>
           </div>
-          <div className="auth-divider"><span>or continue with email</span></div>
+          <div className="auth-divider"><span>or continue with email</span></div></>}
           <form onSubmit={handleSubmit} className="auth-form">
             {tab === 'signup' && <label>Owner full name<input type="text" required autoComplete="name" value={fullName} onChange={(event) => setFullName(event.target.value)} placeholder="e.g. Ramesh Patel" /></label>}
-            <label>Email address<input type="email" required autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@yourshop.in" /></label>
-            <label>Password<input type="password" required minLength={tab === 'signup' ? 8 : undefined} autoComplete={tab === 'signin' ? 'current-password' : 'new-password'} value={password} onChange={(event) => setPassword(event.target.value)} placeholder={tab === 'signin' ? 'Enter your password' : 'At least 8 characters'} /></label>
+            {(tab === 'signin' || tab === 'signup' || tab === 'reset') && <label>Email address<input type="email" required autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@yourshop.in" /></label>}
+            {(tab === 'signin' || tab === 'signup' || tab === 'new-password') && <label>{tab === 'new-password' ? 'New password' : 'Password'}<input type="password" required minLength={tab === 'signup' || tab === 'new-password' ? 8 : undefined} autoComplete={tab === 'signin' ? 'current-password' : 'new-password'} value={password} onChange={(event) => setPassword(event.target.value)} placeholder={tab === 'signin' ? 'Enter your password' : 'At least 8 characters'} /></label>}
+            {tab === 'new-password' && <label>Confirm new password<input type="password" required minLength={8} autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} placeholder="Re-enter your new password" /></label>}
             {tab === 'signup' && <>
               <label>Organization or shop name<input type="text" required autoComplete="organization" value={orgName} onChange={(event) => setOrgName(event.target.value)} placeholder="e.g. City Mobile Hub" /></label>
               <div className="auth-fields-row"><label>First store branch<input type="text" required value={storeName} onChange={(event) => setStoreName(event.target.value)} placeholder="Main Market" /></label><label>Store code<input type="text" required value={storeCode} onChange={(event) => setStoreCode(event.target.value)} placeholder="MAIN" /></label></div>
             </>}
-            <button type="submit" disabled={loading} className="auth-submit">{loading ? 'Please wait…' : tab === 'signin' ? 'Sign in to ShopOS' : 'Create account & store'}<ArrowRight size={16} /></button>
+            {tab === 'signin' && <button type="button" className="auth-link" onClick={() => { setTab('reset'); setError(null); setResetSent(false); }}>Forgot password?</button>}
+            {tab === 'reset' && <button type="button" className="auth-link" onClick={() => { setTab('signin'); setError(null); setResetSent(false); }}>Back to sign in</button>}
+            <button type="submit" disabled={loading} className="auth-submit">{loading ? 'Please wait…' : tab === 'signin' ? 'Sign in to ShopOS' : tab === 'signup' ? 'Create account & store' : tab === 'reset' ? 'Send reset link' : 'Update password'}<ArrowRight size={16} /></button>
           </form>
           <p className="auth-privacy"><ShieldCheck size={13} /> Your account details are protected by ShopOS authentication.</p>
         </section>
-      </div>
+      </div>}
     </main>
   )
 }

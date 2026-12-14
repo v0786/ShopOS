@@ -4,6 +4,21 @@
 # working directory name when running `supabase init`.
 project_id = "twispldzctiqsgdgycik"
 
+[functions.create-subscription-order]
+verify_jwt = true
+
+[functions.verify-subscription-payment]
+verify_jwt = true
+
+[functions.refund-subscription-payment]
+verify_jwt = true
+
+[functions.razorpay-webhook]
+verify_jwt = false
+
+[functions.subscription-maintenance]
+verify_jwt = false
+
 [api]
 enabled = true
 # Port to use for the API URL.

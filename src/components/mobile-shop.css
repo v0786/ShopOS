@@ -176,6 +176,37 @@
 }
 
 :root{--bg:#e9ebe9;--shell:#f5f6f5;--card:#fdfdfc;--ink:#131a15;--muted:#7c847e;--green:#1d7347;--deep:#0d3924;--border:#e4e7e3}
+.shopos-app{--bg:#ededf1;--shell:#f2f1f6;--card:#fff;--ink:#202126;--muted:#777982;--green:#117e84;--deep:#117e84;--border:#e8e7ed}
+.shopos-sidebar,.shopos-topbar,.shopos-main{border-radius:26px}
+.shopos-sidebar nav button.active{background:#e1f2f1;color:#126f74}
+.shopos-brand-mark,.shop-branch-icon{background:#e2f2f1;color:#117e84}
+.shopos-app .primary{background:#117e84;color:#fff}
+.shopos-app .outline:hover{border-color:#9ac9ca;background:#edf8f7}
+.shopos-page-heading>div>span,.shop-eyebrow,.shopos-footer button{color:#117e84}
+.shop-section{gap:18px;margin-top:22px}
+.shop-page-title{align-items:flex-end}
+.shop-page-title h2{font-size:30px;letter-spacing:-1px}
+.shop-today-summary{padding:15px;border-radius:24px;background:#f2f1f6}
+.shop-today-summary .shop-metrics{gap:10px}
+.shop-today-summary .shop-metric{min-height:126px;padding:15px;border-radius:19px;box-shadow:0 6px 18px #25233a0a}
+.shop-metric-icon,.shop-product-glyph{background:#e2f2f1;color:#117e84}
+.shop-metric-icon.mint{background:#e4f4ed;color:#2a9b68}
+.shop-metric-icon.amber{background:#fff3df;color:#c47e18}
+.shop-metric-icon.lilac{background:#eeedf5;color:#6b6680}
+.shop-overview-grid>.card{border-radius:24px;box-shadow:0 7px 22px #25233a0a}
+.shop-invoice-list{overflow:hidden;border-radius:17px;background:#fff;padding:0 14px}
+.shop-invoice-row{min-height:70px;display:flex;align-items:center;gap:12px;padding:11px 2px;border-bottom:1px solid #efeff2}
+.shop-invoice-row:last-child{border-bottom:0}
+.shop-invoice-icon{width:38px;height:38px;display:grid;place-items:center;flex:none;border-radius:13px;background:#e7f4f3;color:#117e84}
+.shop-invoice-details,.shop-invoice-total{min-width:0;display:flex;flex-direction:column;gap:4px}
+.shop-invoice-details{flex:1}
+.shop-invoice-details strong,.shop-invoice-total strong{font-size:12px;font-weight:650}
+.shop-invoice-details small,.shop-invoice-total small{font-size:10px;color:var(--muted)}
+.shop-invoice-total{text-align:right;white-space:nowrap}
+.shop-low-stock-row{padding:14px 0}
+.shop-low-stock-row>b{color:#b27617}
+@media(max-width:760px){.shop-page-title{align-items:flex-start}.shop-page-title h2{font-size:27px}.shop-today-summary{padding:10px;border-radius:20px}.shop-today-summary .shop-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.shop-today-summary .shop-metric{min-height:118px;padding:13px;border-radius:17px}.shop-overview-grid>.card{padding:16px;border-radius:20px}}
+@media(max-width:430px){.shop-page-title{flex-direction:column;align-items:stretch}.shop-page-title>div{width:100%}.shop-page-title>div:last-child{display:flex;justify-content:flex-start}.shop-today-summary .shop-metric>strong{font-size:22px}.shop-invoice-row{gap:9px}.shop-invoice-total small{max-width:110px;white-space:normal}}
 .shopos-app,.shopos-app *{box-sizing:border-box}
 .shopos-app{min-height:100vh;padding:12px;display:flex;gap:12px;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
 .shopos-app h1,.shopos-app h2,.shopos-app h3,.shopos-app p{margin:0}
@@ -375,3 +406,4 @@
 .shop-trial-banner.paid{border-color:#bfe1cc;background:#eff9f2;color:#256b42}
 .shopos-main h1,.shopos-main h2,.shopos-main h3,.shop-onboarding-intro h1,.shop-onboarding-form h2{font-family:var(--font-display);font-weight:500;letter-spacing:-.025em;font-optical-sizing:auto}
 .shop-invoice-print h1,.shop-invoice-print h2,.shop-invoice-print h3{font-family:Inter,ui-sans-serif,system-ui,sans-serif;font-weight:600;letter-spacing:normal}
+.shop-onboarding-payment-methods{display:flex;flex-wrap:wrap;gap:10px 16px;margin:0;padding:12px;border:1px solid var(--border);border-radius:12px}.shop-onboarding-payment-methods legend{padding:0 5px;font-size:12px;font-weight:600}.shop-onboarding-payment-methods>label{display:inline-flex;align-items:center;gap:6px;font-size:12px}.shop-onboarding-payment-methods input{accent-color:var(--green)}.shop-onboarding-payment-methods p{width:100%;margin:0;color:var(--muted);font-size:10px;line-height:1.45}.shop-onboarding-currency-note{color:var(--muted);font-size:11px}

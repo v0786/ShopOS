@@ -19,7 +19,7 @@ const APEX_STORE_DT = '12000000-0000-0000-0000-000000000001'
 const APEX_STORE_WST = '12000000-0000-0000-0000-000000000002'
 const STAR_STORE_CTR = '22000000-0000-0000-0000-000000000001'
 
-describe('ShopOS Phase 1 Database & Multi-Tenancy Security', () => {
+describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration', () => {
   let db: PGlite
 
   // Helper to run queries as a specific authenticated user
@@ -77,7 +77,29 @@ describe('ShopOS Phase 1 Database & Multi-Tenancy Security', () => {
       $$;
     `)
 
-    // 2. Read and apply the migration file
+    // Minimal Supabase Storage schema for exercising tenant logo RLS policies.
+    await db.exec(`
+      CREATE SCHEMA storage;
+      GRANT USAGE ON SCHEMA storage TO authenticated;
+      CREATE TABLE storage.buckets (
+        id text PRIMARY KEY, name text NOT NULL, public boolean NOT NULL DEFAULT false,
+        file_size_limit bigint, allowed_mime_types text[]
+      );
+      CREATE TABLE storage.objects (
+        id uuid PRIMARY KEY DEFAULT gen_random_uuid(), bucket_id text NOT NULL, name text NOT NULL
+      );
+      ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
+      GRANT SELECT, INSERT, UPDATE, DELETE ON storage.objects TO authenticated;
+      CREATE FUNCTION storage.foldername(p_name text) RETURNS text[] LANGUAGE plpgsql IMMUTABLE AS $$
+      DECLARE v_parts text[] := string_to_array(p_name, '/');
+      BEGIN
+        IF cardinality(v_parts) < 2 THEN RETURN ARRAY[]::text[]; END IF;
+        RETURN v_parts[1:cardinality(v_parts)-1];
+      END;
+      $$;
+    `)
+
+    // 2. Apply the repository migrations in dependency order.
     const migrationPath = path.resolve(
       process.cwd(),
       'supabase/migrations/20261013000001_phase1_foundation_and_multitenancy.sql'
@@ -85,11 +107,68 @@ describe('ShopOS Phase 1 Database & Multi-Tenancy Security', () => {
     const migrationSql = fs.readFileSync(migrationPath, 'utf8')
     await db.exec(migrationSql)
 
+    const trialMigration = fs.readFileSync(path.resolve(
+      process.cwd(),
+      'supabase/migrations/20261209000001_business_trials.sql'
+    ), 'utf8')
+    await db.exec(trialMigration)
+
     // 3. Read and apply the seed file
     const seedPath = path.resolve(process.cwd(), 'supabase/seed.sql')
     const seedSql = fs.readFileSync(seedPath, 'utf8')
     await db.exec(seedSql)
-  })
+
+    const configurationMigration = fs.readFileSync(path.resolve(
+      process.cwd(),
+      'supabase/migrations/20261210000001_universal_core_configuration.sql'
+    ), 'utf8')
+    await db.exec(configurationMigration)
+
+    const businessRecordsMigration = fs.readFileSync(path.resolve(
+      process.cwd(),
+      'supabase/migrations/20261210000002_business_records_and_inventory.sql'
+    ), 'utf8')
+    await db.exec(businessRecordsMigration)
+
+    const subscriptionPlansMigration = fs.readFileSync(path.resolve(
+      process.cwd(),
+      'supabase/migrations/20261211000001_saas_plan_catalog.sql'
+    ), 'utf8')
+    await db.exec(subscriptionPlansMigration)
+
+    const workspaceBillingMigration = fs.readFileSync(path.resolve(
+      process.cwd(),
+      'supabase/migrations/20261212000001_workspace_accounts_and_billing.sql'
+    ), 'utf8')
+    await db.exec(workspaceBillingMigration)
+
+    const subscriptionLifecycleMigration = fs.readFileSync(path.resolve(
+      process.cwd(),
+      'supabase/migrations/20261212000002_subscription_lifecycle_and_checkout.sql'
+    ), 'utf8')
+    await db.exec(subscriptionLifecycleMigration)
+
+    const refundMigration = fs.readFileSync(path.resolve(
+      process.cwd(),
+      'supabase/migrations/20261212000003_refund_and_order_recovery.sql'
+    ), 'utf8')
+    await db.exec(refundMigration)
+    const billingHardeningMigration = fs.readFileSync(path.resolve(
+      process.cwd(),
+      'supabase/migrations/20261212000004_billing_lifecycle_hardening.sql'
+    ), 'utf8')
+    await db.exec(billingHardeningMigration)
+    const promotionMigration = fs.readFileSync(path.resolve(
+      process.cwd(),
+      'supabase/migrations/20261212000005_subscription_promotions.sql'
+    ), 'utf8')
+    await db.exec(promotionMigration)
+    const onboardingMigration = fs.readFileSync(path.resolve(
+      process.cwd(),
+      'supabase/migrations/20261213000001_business_onboarding_profile.sql'
+    ), 'utf8')
+    await db.exec(onboardingMigration)
+  }, 30_000)
 
   describe('Self-service Onboarding (create_organization_with_store)', () => {
     it('allows an authenticated user to create an organization and first store atomically', async () => {
@@ -155,6 +234,61 @@ describe('ShopOS Phase 1 Database & Multi-Tenancy Security', () => {
           `SELECT public.create_organization_with_store('Valid Org', 'slug', ' ', 'STR');`
         )
       ).rejects.toThrow(/Store name cannot be empty/)
+    })
+  })
+
+  describe('Phase 3 Business Onboarding', () => {
+    it('persists GST status, payment preferences, business details, and branch details for the owner', async () => {
+      await queryAsUser(APEX_OWNER, `SELECT public.complete_business_onboarding(
+        '${APEX_ORG}', '${APEX_STORE_DT}', 'Apex Mobiles', 'Apex Retail Pvt Ltd', 'accounts@apex.example',
+        '+919876543210', '27ABCDE1234F1Z5', '12 Market Road', 'Mumbai', '400001',
+        'Maharashtra', '27', 'AP', true, ARRAY['cash','upi','card']::text[]
+      )`)
+
+      const profile = await queryAsUser(APEX_OWNER, `SELECT shop_name,legal_name,gstin,gst_registered,
+        accepted_payment_methods,state_name,pincode,onboarding_completed_at IS NOT NULL AS completed
+        FROM public.organization_business_settings WHERE organization_id='${APEX_ORG}'`)
+      expect(profile[0]).toMatchObject({
+        shop_name: 'Apex Mobiles', legal_name: 'Apex Retail Pvt Ltd', gstin: '27ABCDE1234F1Z5',
+        gst_registered: true, accepted_payment_methods: ['cash','upi','card'], state_name: 'Maharashtra',
+        pincode: '400001', completed: true,
+      })
+      const branch = await queryAsUser(APEX_OWNER, `SELECT address,phone FROM public.stores WHERE id='${APEX_STORE_DT}'`)
+      expect(branch[0]).toEqual({ address: '12 Market Road, Mumbai, 400001', phone: '+919876543210' })
+    })
+
+    it('rejects non-owners, invalid GST details, empty payment preferences, and cross-tenant branches', async () => {
+      const onboarding = (organizationId: string, storeId: string, gstin: string, registered: boolean, methods: string[]) =>
+        `SELECT public.complete_business_onboarding('${organizationId}','${storeId}','Shop','','','', '${gstin}','','','','','','AP',${registered},ARRAY[${methods.map(method => `'${method}'`).join(',')}]::text[])`
+
+      await expect(queryAsUser(APEX_ADMIN, onboarding(APEX_ORG, APEX_STORE_DT, '', false, ['cash']))).rejects.toThrow(/active workspace owner/)
+      await expect(queryAsUser(APEX_OWNER, onboarding(APEX_ORG, APEX_STORE_DT, 'wrong', true, ['cash']))).rejects.toThrow(/GSTIN/)
+      await expect(queryAsUser(APEX_OWNER, onboarding(APEX_ORG, APEX_STORE_DT, '', false, []))).rejects.toThrow(/payment methods/)
+      await expect(queryAsUser(APEX_OWNER, onboarding(APEX_ORG, STAR_STORE_CTR, '', false, ['cash']))).rejects.toThrow(/branch/)
+    })
+  })
+
+  describe('Tenant-scoped workspace logo storage', () => {
+    it('permits managers to upload after paid activation and denies staff or cross-tenant paths', async () => {
+      await db.exec(`UPDATE public.workspace_subscriptions SET status='active',billing_interval='annual',
+        current_period_start=now(),current_period_end=now()+interval '1 year'
+        WHERE organization_id='${APEX_ORG}'`)
+      await execAsUser(APEX_OWNER, `INSERT INTO storage.objects(bucket_id,name) VALUES
+        ('workspace-logos','${APEX_ORG}/logo.png')`)
+
+      await expect(execAsUser(APEX_STAFF1, `INSERT INTO storage.objects(bucket_id,name)
+        VALUES('workspace-logos','${APEX_ORG}/staff.png')`)).rejects.toThrow()
+      await expect(execAsUser(STAR_OWNER, `INSERT INTO storage.objects(bucket_id,name)
+        VALUES('workspace-logos','${APEX_ORG}/other-tenant.png')`)).rejects.toThrow()
+      const visible = await queryAsUser(APEX_STAFF1, `SELECT name FROM storage.objects WHERE bucket_id='workspace-logos'`)
+      expect(visible).toEqual([{ name: `${APEX_ORG}/logo.png` }])
+      await queryAsUser(APEX_OWNER, `SELECT public.complete_workspace_logo_prompt('${APEX_ORG}','${APEX_ORG}/logo.png')`)
+      const profile = await queryAsUser(APEX_OWNER, `SELECT logo_path,logo_prompt_completed_at IS NOT NULL AS completed
+        FROM public.organization_business_settings WHERE organization_id='${APEX_ORG}'`)
+      expect(profile[0]).toEqual({ logo_path: `${APEX_ORG}/logo.png`, completed: true })
+
+      await db.exec(`UPDATE public.workspace_subscriptions SET status='past_due' WHERE organization_id='${APEX_ORG}'`)
+      await expect(queryAsUser(APEX_OWNER, `SELECT public.complete_workspace_logo_prompt('${APEX_ORG}',NULL)`)).rejects.toThrow(/paid workspace plan is active/)
     })
   })
 
@@ -338,6 +472,570 @@ describe('ShopOS Phase 1 Database & Multi-Tenancy Security', () => {
           `INSERT INTO public.platform_admins (user_id) VALUES ('${APEX_OWNER}');`
         )
       ).rejects.toThrow()
+    })
+  })
+
+  describe('Phase 2 Workspace Configuration', () => {
+    it('exposes declarative module metadata to members and keeps the application registry read-only', async () => {
+      const modules = await queryAsUser(APEX_OWNER, `
+        SELECT capabilities, configuration_needs
+        FROM public.ubos_modules WHERE module_id = 'mobile_shop.billing_demo';
+      `)
+      expect(modules).toEqual([{
+        capabilities: ['mobile_shop.billing.demo'],
+        configuration_needs: ['branch.context', 'business.tax_profile'],
+      }])
+      await expect(execAsUser(APEX_OWNER, `
+        UPDATE public.ubos_modules SET name = 'Changed' WHERE module_id = 'core.dashboard';
+      `)).rejects.toThrow()
+      await expect(execAsUser(APEX_OWNER, `
+        UPDATE public.organization_configurations SET industry_id = 'clinic' WHERE organization_id = '${APEX_ORG}';
+      `)).rejects.toThrow()
+    })
+
+    it('does not grant anonymous users access to configuration RPCs', async () => {
+      await db.exec('SET ROLE anon;')
+      try {
+        await expect(db.query(`
+          SELECT public.configure_organization_workspace(
+            '${APEX_ORG}', 'mobile_shop',
+            ARRAY['core.dashboard','core.workspace_settings','core.workspace_configuration'],
+            ARRAY['core.organization_summary'], 1
+          );
+        `)).rejects.toThrow(/permission denied/)
+      } finally {
+        await db.exec('RESET ROLE;')
+      }
+    })
+
+    it('backfills existing organizations with the mobile-shop defaults and available widgets', async () => {
+      const rows = await queryAsUser(
+        APEX_OWNER,
+        `SELECT c.industry_id, c.schema_version, c.revision,
+                array_agg(DISTINCT m.module_id) AS modules,
+                array_agg(DISTINCT w.widget_id) FILTER (WHERE w.widget_id IS NOT NULL) AS widgets
+         FROM public.organization_configurations c
+         JOIN public.organization_enabled_modules m USING (organization_id)
+         LEFT JOIN public.organization_dashboard_widgets w USING (organization_id)
+         WHERE c.organization_id = '${APEX_ORG}'
+         GROUP BY c.organization_id;`
+      )
+      expect(rows).toHaveLength(1)
+      expect(rows[0].industry_id).toBe('mobile_shop')
+      expect(rows[0].schema_version).toBe(1)
+      expect(rows[0].revision).toBe(1)
+      expect(rows[0].modules).toContain('mobile_shop.billing_demo')
+      expect(rows[0].widgets).toContain('mobile_shop.sales_summary')
+    })
+
+    it('limits configuration reads to active organization members', async () => {
+      const apexRows = await queryAsUser(APEX_OWNER, 'SELECT organization_id FROM public.organization_configurations;')
+      expect(apexRows.map(row => row.organization_id)).toEqual([APEX_ORG])
+      const starRows = await queryAsUser(STAR_OWNER, 'SELECT organization_id FROM public.organization_configurations;')
+      expect(starRows.map(row => row.organization_id)).toEqual([STAR_ORG])
+      const deactivatedRows = await queryAsUser(APEX_DEACTIVATED, 'SELECT organization_id FROM public.organization_configurations;')
+      expect(deactivatedRows).toHaveLength(0)
+    })
+
+    it('allows an owner to save a valid configuration and increments its revision', async () => {
+      await queryAsUser(APEX_OWNER, `
+        SELECT public.configure_organization_workspace(
+          '${APEX_ORG}', 'mobile_shop',
+          ARRAY['core.dashboard','core.workspace_settings','core.workspace_configuration','core.help','mobile_shop.inventory_demo','mobile_shop.customers_demo','mobile_shop.billing_demo','mobile_shop.invoices_demo'],
+          ARRAY['core.organization_summary','mobile_shop.recent_invoices'], 1
+        );
+      `)
+      const config = await queryAsUser(APEX_OWNER,
+        `SELECT revision FROM public.organization_configurations WHERE organization_id = '${APEX_ORG}';`)
+      const modules = await queryAsUser(APEX_OWNER,
+        `SELECT module_id FROM public.organization_enabled_modules WHERE organization_id = '${APEX_ORG}' ORDER BY module_id;`)
+      expect(config[0].revision).toBe(2)
+      expect(modules.map(row => row.module_id)).toContain('mobile_shop.invoices_demo')
+      expect(modules.map(row => row.module_id)).not.toContain('mobile_shop.stock_receiving_demo')
+    })
+
+    it('allows an active organization admin to configure the workspace', async () => {
+      await queryAsUser(APEX_ADMIN, `
+        SELECT public.configure_organization_workspace(
+          '${APEX_ORG}', 'mobile_shop',
+          ARRAY['core.dashboard','core.workspace_settings','core.workspace_configuration'],
+          ARRAY['core.organization_summary'], 1
+        );
+      `)
+      const config = await queryAsUser(APEX_ADMIN,
+        `SELECT revision FROM public.organization_configurations WHERE organization_id = '${APEX_ORG}';`)
+      expect(config[0].revision).toBe(2)
+    })
+
+    it('rejects staff, unavailable modules, missing dependencies, and stale revisions', async () => {
+      await expect(queryAsUser(APEX_STAFF1, `
+        SELECT public.configure_organization_workspace('${APEX_ORG}', 'mobile_shop',
+          ARRAY['core.dashboard','core.workspace_settings','core.workspace_configuration','core.help'],
+          ARRAY['core.organization_summary'], 1);
+      `)).rejects.toThrow(/Only active organization owners or admins/)
+
+      await expect(queryAsUser(APEX_OWNER, `
+        SELECT public.configure_organization_workspace('${APEX_ORG}', 'mobile_shop',
+          ARRAY['core.dashboard','core.workspace_settings','core.workspace_configuration','core.help','mobile_shop.billing_demo'],
+          ARRAY['core.organization_summary'], 1);
+      `)).rejects.toThrow(/Missing module dependency/)
+
+      await expect(queryAsUser(APEX_OWNER, `
+        SELECT public.configure_organization_workspace('${APEX_ORG}', 'mobile_shop',
+          ARRAY['core.dashboard','core.workspace_settings','core.workspace_configuration','core.help','core.inventory'],
+          ARRAY['core.organization_summary'], 1);
+      `)).rejects.toThrow(/unavailable for this industry/)
+
+      await expect(queryAsUser(APEX_OWNER, `
+        SELECT public.configure_organization_workspace('${APEX_ORG}', 'mobile_shop',
+          ARRAY['core.dashboard','core.workspace_settings','core.workspace_configuration','core.help'],
+          ARRAY['core.organization_summary'], 0);
+      `)).rejects.toThrow(/changed; reload before saving/)
+
+      await expect(queryAsUser(APEX_DEACTIVATED, `
+        SELECT public.configure_organization_workspace('${APEX_ORG}', 'mobile_shop',
+          ARRAY['core.dashboard','core.workspace_settings','core.workspace_configuration'],
+          ARRAY['core.organization_summary'], 1);
+      `)).rejects.toThrow(/Only active organization owners or admins/)
+
+      await expect(queryAsUser(APEX_OWNER, `
+        SELECT public.configure_organization_workspace('${APEX_ORG}', 'mobile_shop',
+          ARRAY['core.dashboard','core.workspace_settings','core.workspace_configuration','core.dashboard'],
+          ARRAY['core.organization_summary'], 1);
+      `)).rejects.toThrow(/Duplicate module or dashboard widget selections/)
+
+      await expect(queryAsUser(APEX_OWNER, `
+        SELECT public.configure_organization_workspace('${APEX_ORG}', 'mobile_shop',
+          ARRAY['core.dashboard','core.workspace_settings'],
+          ARRAY['core.organization_summary'], 1);
+      `)).rejects.toThrow(/Required modules cannot be disabled/)
+
+      await expect(queryAsUser(APEX_OWNER, `
+        SELECT public.configure_organization_workspace('${STAR_ORG}', 'mobile_shop',
+          ARRAY['core.dashboard','core.workspace_settings','core.workspace_configuration'],
+          ARRAY['core.organization_summary'], 1);
+      `)).rejects.toThrow(/Only active organization owners or admins/)
+
+      await expect(queryAsUser(APEX_OWNER, `
+        SELECT public.configure_organization_workspace('${APEX_ORG}', 'clinic',
+          ARRAY['core.dashboard','core.workspace_settings','core.workspace_configuration'],
+          ARRAY['core.organization_summary'], 1);
+      `)).rejects.toThrow(/Industry is not available for activation/)
+
+      await expect(queryAsUser(APEX_OWNER, `
+        SELECT public.configure_organization_workspace('${APEX_ORG}', 'mobile_shop',
+          ARRAY['core.dashboard','core.workspace_settings','core.workspace_configuration'],
+          ARRAY['mobile_shop.recent_invoices'], 1);
+      `)).rejects.toThrow(/unavailable for this configuration/)
+    })
+  })
+
+  describe('SaaS Plan Catalog and Administration', () => {
+    it('seeds five centralized plans with the fixed Startup annual pricing', async () => {
+      const rows = await queryAsUser(APEX_OWNER, `
+        SELECT plan.plan_id, plan.name, version.monthly_equivalent_amount,
+               version.annual_base_amount, version.gst_rate, version.billing_interval,
+               version.minimum_commitment_months, version.monthly_checkout_enabled,
+               version.custom_pricing
+        FROM public.subscription_plans plan
+        JOIN public.subscription_plan_versions version
+          ON version.plan_id = plan.plan_id AND version.version = plan.current_version
+        ORDER BY plan.display_order;
+      `)
+      expect(rows.map(row => row.plan_id)).toEqual(['free', 'startup', 'professional', 'business', 'enterprise'])
+      expect(rows[0]).toMatchObject({ monthly_equivalent_amount: '0.00', annual_base_amount: '0.00', billing_interval: 'none' })
+      expect(rows[1]).toMatchObject({
+        monthly_equivalent_amount: '499.00', annual_base_amount: '5988.00', gst_rate: '18.00',
+        billing_interval: 'annual', minimum_commitment_months: 12, monthly_checkout_enabled: false,
+      })
+      expect(rows[2].annual_base_amount).toBeNull()
+      expect(rows[3].annual_base_amount).toBeNull()
+      expect(rows[4]).toMatchObject({ billing_interval: 'contract', custom_pricing: true })
+    })
+
+    it('allows authorized platform admins to publish price versions and records immutable history', async () => {
+      await queryAsUser(PLATFORM_ADMIN, `
+        SELECT public.publish_subscription_plan(jsonb_build_object(
+          'plan_id', 'professional', 'name', 'Professional',
+          'description', 'Annual professional plan', 'is_active', true, 'display_order', 30,
+          'monthly_equivalent_amount', 2000, 'annual_base_amount', 24000,
+          'gst_rate', 18, 'gst_treatment', 'exclusive', 'billing_interval', 'annual',
+          'minimum_commitment_months', 12, 'monthly_checkout_enabled', false,
+          'included_applications', jsonb_build_array('core.dashboard'),
+          'feature_entitlements', jsonb_build_object('reports', 'advanced'),
+          'usage_limits', jsonb_build_object('users', 25, 'workspaces', 4, 'storage_bytes', 1024, 'api_calls', 5000),
+          'storage_limit_bytes', 1024, 'user_limit', 25, 'workspace_limit', 4, 'api_limit', 5000,
+          'support_level', 'standard', 'trial_eligible', true, 'custom_pricing', false
+        ));
+      `)
+      const versions = await queryAsUser(PLATFORM_ADMIN, `
+        SELECT version, annual_base_amount FROM public.subscription_plan_versions
+        WHERE plan_id = 'professional' ORDER BY version;
+      `)
+      expect(versions).toEqual([
+        { version: 1, annual_base_amount: null },
+        { version: 2, annual_base_amount: '24000.00' },
+      ])
+      const audit = await queryAsUser(PLATFORM_ADMIN,
+        `SELECT action, previous_version, new_version FROM public.subscription_admin_audit WHERE plan_id = 'professional';`)
+      expect(audit).toEqual([{ action: 'plan_version_published', previous_version: 1, new_version: 2 }])
+      await expect(db.exec(`UPDATE public.subscription_plan_versions SET annual_base_amount = 1 WHERE plan_id = 'professional' AND version = 1;`))
+        .rejects.toThrow(/immutable/)
+    })
+
+    it('denies plan administration to tenant owners and prevents changing official Startup terms', async () => {
+      const draft = `jsonb_build_object(
+        'plan_id', 'professional', 'name', 'Professional', 'description', '', 'is_active', true,
+        'display_order', 30, 'monthly_equivalent_amount', 100, 'annual_base_amount', 1200,
+        'gst_rate', 18, 'billing_interval', 'annual', 'minimum_commitment_months', 12,
+        'included_applications', jsonb_build_array(), 'feature_entitlements', '{}'::jsonb,
+        'usage_limits', '{}'::jsonb, 'monthly_checkout_enabled', false,
+        'storage_limit_bytes', null, 'user_limit', null, 'workspace_limit', null, 'api_limit', null,
+        'trial_eligible', true, 'custom_pricing', false)`
+      await expect(queryAsUser(APEX_OWNER, `SELECT public.publish_subscription_plan(${draft});`))
+        .rejects.toThrow(/Platform administrator authorization required/)
+
+      await expect(queryAsUser(PLATFORM_ADMIN, `
+        SELECT public.publish_subscription_plan(jsonb_build_object(
+          'plan_id', 'startup', 'name', 'Startup', 'description', '', 'is_active', true,
+          'display_order', 20, 'monthly_equivalent_amount', 599, 'annual_base_amount', 7188,
+          'gst_rate', 18, 'billing_interval', 'annual', 'minimum_commitment_months', 12,
+          'included_applications', jsonb_build_array(), 'feature_entitlements', '{}'::jsonb,
+          'usage_limits', '{}'::jsonb, 'monthly_checkout_enabled', false, 'trial_eligible', true,
+          'custom_pricing', false
+        ));
+      `)).rejects.toThrow(/Startup terms are fixed/)
+    })
+
+    it('keeps the plan catalog public but restricts administration audit rows to platform admins', async () => {
+      const ownerPlans = await queryAsUser(APEX_OWNER, 'SELECT plan_id FROM public.subscription_plans ORDER BY display_order;')
+      expect(ownerPlans).toHaveLength(5)
+      const ownerAudit = await queryAsUser(APEX_OWNER, 'SELECT id FROM public.subscription_admin_audit;')
+      expect(ownerAudit).toHaveLength(0)
+      await db.exec('SET ROLE anon;')
+      try {
+        const publicPlans = await db.query('SELECT plan_id FROM public.subscription_plans ORDER BY display_order;')
+        expect(publicPlans.rows).toHaveLength(5)
+      } finally {
+        await db.exec('RESET ROLE;')
+      }
+    })
+  })
+
+  describe('Phase 4 Business Records and Inventory Foundation', () => {
+    const APEX_PRODUCT = '30000000-0000-0000-0000-000000000001'
+    const STAR_PRODUCT = '30000000-0000-0000-0000-000000000002'
+
+    async function seedCatalog() {
+      await db.exec(`
+        INSERT INTO public.products (id, organization_id, name, model, variant, gst_rate, default_selling_price)
+        VALUES
+          ('${APEX_PRODUCT}', '${APEX_ORG}', 'Apex Phone', 'Apex One', '128GB', 18, 1000),
+          ('${STAR_PRODUCT}', '${STAR_ORG}', 'Star Phone', 'Star One', '128GB', 12, 2000);
+      `)
+    }
+
+    it('seeds one business settings row per existing tenant', async () => {
+      const rows = await queryAsUser(
+        APEX_OWNER,
+        `SELECT organization_id, shop_name, price_tax_mode FROM public.organization_business_settings;`
+      )
+      expect(rows).toEqual([{ organization_id: APEX_ORG, shop_name: 'Apex Mobiles', price_tax_mode: null }])
+
+      const starRows = await queryAsUser(STAR_OWNER, 'SELECT organization_id, shop_name FROM public.organization_business_settings;')
+      expect(starRows).toEqual([{ organization_id: STAR_ORG, shop_name: 'Star Cellular' }])
+    })
+
+    it('restricts product reads to the active organization', async () => {
+      await seedCatalog()
+
+      const apexProducts = await queryAsUser(APEX_OWNER, 'SELECT id, organization_id FROM public.products;')
+      expect(apexProducts).toHaveLength(1)
+      expect(apexProducts[0].id).toBe(APEX_PRODUCT)
+
+      const starProducts = await queryAsUser(STAR_OWNER, 'SELECT id, organization_id FROM public.products;')
+      expect(starProducts).toHaveLength(1)
+      expect(starProducts[0].id).toBe(STAR_PRODUCT)
+
+      const deactivated = await queryAsUser(APEX_DEACTIVATED, 'SELECT id FROM public.products;')
+      expect(deactivated).toHaveLength(0)
+    })
+
+    it('allows owners and admins to create products but rejects staff and cross-tenant writes', async () => {
+      const created = await queryAsUser(APEX_ADMIN, `
+        SELECT * FROM public.create_product(
+          '${APEX_ORG}', 'RPC Phone', 'SKU-1', NULL, 'Brand', 'Model X', '256GB', '',
+          'piece', '8517', true, 18, false, false, 1500, 1200
+        );
+      `)
+      expect(created).toHaveLength(1)
+      expect(created[0].name).toBe('RPC Phone')
+      expect(created[0].created_by).toBe(APEX_ADMIN)
+
+      await expect(queryAsUser(APEX_STAFF1, `
+        SELECT * FROM public.create_product(
+          '${APEX_ORG}', 'Staff Phone', NULL, NULL, '', '', '', '', 'piece', '',
+          false, NULL, false, false, 100, 0
+        );
+      `)).rejects.toThrow(/Only active organization owners or admins/)
+
+      await expect(queryAsUser(STAR_OWNER, `
+        SELECT * FROM public.create_product(
+          '${APEX_ORG}', 'Cross Tenant Phone', NULL, NULL, '', '', '', '', 'piece', '',
+          false, NULL, false, false, 100, 0
+        );
+      `)).rejects.toThrow(/Only active organization owners or admins/)
+
+      await expect(queryAsUser(APEX_OWNER, `
+        SELECT * FROM public.create_product(
+          '${APEX_ORG}', 'Taxed Without Rate', NULL, NULL, '', '', '', '', 'piece', '',
+          true, NULL, false, false, 100, 0
+        );
+      `)).rejects.toThrow(/explicitly configured GST rate/)
+    })
+
+    it('restricts branch inventory reads to assigned stores and owners/admins', async () => {
+      await seedCatalog()
+      await db.exec(`
+        INSERT INTO public.store_inventory
+          (organization_id, store_id, product_id, quantity_on_hand, selling_price)
+        VALUES ('${APEX_ORG}', '${APEX_STORE_WST}', '${APEX_PRODUCT}', 4, 1000);
+      `)
+
+      const unassigned = await queryAsUser(APEX_STAFF1, 'SELECT store_id FROM public.store_inventory;')
+      expect(unassigned).toHaveLength(0)
+
+      const assigned = await queryAsUser(APEX_STAFF2, 'SELECT store_id FROM public.store_inventory;')
+      expect(assigned).toEqual([{ store_id: APEX_STORE_WST }])
+
+      const owner = await queryAsUser(APEX_OWNER, 'SELECT store_id FROM public.store_inventory;')
+      expect(owner).toEqual([{ store_id: APEX_STORE_WST }])
+    })
+
+    it('keeps stock movements append-only for trusted roles too', async () => {
+      await seedCatalog()
+      await db.exec(`
+        INSERT INTO public.stock_movements
+          (organization_id, store_id, product_id, quantity_delta, movement_type, source_type, source_id, actor_id)
+        VALUES (
+          '${APEX_ORG}', '${APEX_STORE_DT}', '${APEX_PRODUCT}', 1, 'receipt', 'stock_receipt',
+          '40000000-0000-0000-0000-000000000001', '${APEX_OWNER}'
+        );
+      `)
+
+      await expect(db.exec(`
+        UPDATE public.stock_movements SET reason = 'rewritten history';
+      `)).rejects.toThrow(/Stock movements are immutable/)
+      await expect(db.exec(`DELETE FROM public.stock_movements;`)).rejects.toThrow(/Stock movements are immutable/)
+    })
+
+    it('requires validated RPCs for business settings writes', async () => {
+      await expect(queryAsUser(APEX_STAFF1, `
+        UPDATE public.organization_business_settings
+        SET shop_name = 'Staff Renamed'
+        WHERE organization_id = '${APEX_ORG}'
+        RETURNING shop_name;
+      `)).rejects.toThrow(/permission denied/)
+
+      await expect(queryAsUser(APEX_OWNER, `
+        UPDATE public.organization_business_settings
+        SET shop_name = 'Apex Mobiles Renamed', gstin = '29ABCDE1234F1Z5'
+        WHERE organization_id = '${APEX_ORG}'
+        RETURNING shop_name;
+      `)).rejects.toThrow(/permission denied/)
+
+      await expect(queryAsUser(APEX_OWNER, `
+        SELECT public.update_workspace_billing_profile('${APEX_ORG}', 'Apex Retail', 'invalid', 'Mumbai', '27')
+      `)).rejects.toThrow(/GSTIN/)
+      await queryAsUser(APEX_OWNER, `
+        SELECT public.update_workspace_billing_profile('${APEX_ORG}', 'Apex Retail', '29ABCDE1234F1Z5', 'Mumbai', '27')
+      `)
+      const saved = await queryAsUser(APEX_OWNER, `SELECT legal_name,gstin,address,state_code
+        FROM public.organization_business_settings WHERE organization_id='${APEX_ORG}'`)
+      expect(saved).toEqual([{ legal_name: 'Apex Retail', gstin: '29ABCDE1234F1Z5', address: 'Mumbai', state_code: '27' }])
+    })
+  })
+
+  describe('Business accounts, workspace subscriptions, and entitlements', () => {
+    it('backfills one account per existing workspace and preserves trial dates', async () => {
+      const result = await db.query(`
+        SELECT (SELECT count(*) FROM public.business_account_workspaces) AS workspace_count,
+          (SELECT count(*) FROM public.workspace_subscriptions) AS subscription_count,
+          (SELECT status FROM public.workspace_subscriptions WHERE organization_id='${APEX_ORG}') AS apex_status,
+          (SELECT trial_ends_at FROM public.organization_subscriptions WHERE organization_id='${APEX_ORG}') AS legacy_trial,
+          (SELECT trial_ends_at FROM public.workspace_subscriptions WHERE organization_id='${APEX_ORG}') AS workspace_trial;
+      `)
+      const row = result.rows[0] as Record<string, unknown>
+      expect(row.workspace_count).toBe(2)
+      expect(row.subscription_count).toBe(2)
+      expect(row.apex_status).toBe('trialing')
+      expect(row.workspace_trial).toEqual(row.legacy_trial)
+    })
+
+    it('lets an account owner create an isolated workspace with its own trial subscription', async () => {
+      const account = await db.query(`SELECT account_id FROM public.business_account_workspaces WHERE organization_id='${APEX_ORG}'`)
+      const accountId = String((account.rows[0] as Record<string, unknown>).account_id)
+      const result = await queryAsUser(APEX_OWNER, `SELECT public.create_workspace_under_account(
+        '${accountId}', 'Apex Repair', 'apex-repair', 'Repair Desk', 'REPAIR'
+      ) AS created`)
+      const created = (result[0] as any).created
+      const subscription = await db.query(`SELECT plan_id,status FROM public.workspace_subscriptions WHERE organization_id='${created.organization_id}'`)
+      expect(subscription.rows[0]).toEqual({ plan_id: 'free', status: 'trialing' })
+      const mapping = await db.query(`SELECT count(*) AS count FROM public.business_account_workspaces WHERE account_id='${accountId}'`)
+      expect((mapping.rows[0] as Record<string, unknown>).count).toBe(2)
+    })
+
+    it('does not grant workspace data access from account discovery membership alone', async () => {
+      const account = await db.query(`SELECT account_id FROM public.business_account_workspaces WHERE organization_id='${APEX_ORG}'`)
+      const accountId = String((account.rows[0] as Record<string, unknown>).account_id)
+      const newOrg = '30000000-0000-0000-0000-000000000001'
+      await db.exec(`INSERT INTO auth.users(id,email) VALUES('${UNREGISTERED_USER}','unlinked@shopos.local');
+        INSERT INTO organizations(id,name,slug) VALUES('${newOrg}','Apex Other Workspace','apex-other');
+        DELETE FROM business_account_workspaces WHERE organization_id='${newOrg}';
+        INSERT INTO business_account_workspaces(account_id,organization_id) VALUES('${accountId}','${newOrg}');
+        INSERT INTO business_account_memberships(account_id,user_id,role,status) VALUES('${accountId}','${UNREGISTERED_USER}','admin','active');`)
+      const discovered = await queryAsUser(UNREGISTERED_USER, 'SELECT organization_id FROM public.get_my_business_workspaces()')
+      const businessData = await queryAsUser(UNREGISTERED_USER, `SELECT id FROM public.organizations WHERE id='${newOrg}'`)
+      expect(discovered.map(row => row.organization_id)).toContain(newOrg)
+      expect(businessData).toHaveLength(0)
+    })
+
+    it('applies the workspace plan entitlement in addition to organization role', async () => {
+      await db.exec(`INSERT INTO public.products(organization_id,name,is_taxable,default_selling_price) VALUES('${APEX_ORG}','Entitlement Test',false,10)`)
+      const allowed = await queryAsUser(APEX_OWNER, `SELECT id FROM public.products WHERE organization_id='${APEX_ORG}'`)
+      expect(allowed).toHaveLength(1)
+      await db.exec(`INSERT INTO public.subscription_plan_versions(
+        plan_id,version,monthly_equivalent_amount,annual_base_amount,gst_rate,billing_interval,minimum_commitment_months,
+        feature_entitlements,custom_pricing
+      ) VALUES('free',2,0,0,0,'none',0,'{"core.dashboard":"yes"}',false);
+      UPDATE public.subscription_plans SET current_version=2 WHERE plan_id='free';
+      UPDATE public.workspace_subscriptions SET plan_version=2 WHERE organization_id='${APEX_ORG}';`)
+      const denied = await queryAsUser(APEX_OWNER, `SELECT id FROM public.products WHERE organization_id='${APEX_ORG}'`)
+      expect(denied).toHaveLength(0)
+    })
+
+    it('keeps core billing recovery reachable but blocks included applications after expiry', async () => {
+      await db.exec(`UPDATE public.workspace_subscriptions SET plan_id='startup',plan_version=1,status='active',billing_interval='annual',
+        current_period_start=now()-interval '1 day',current_period_end=now()+interval '1 day' WHERE organization_id='${APEX_ORG}'`)
+      const current = await queryAsUser(APEX_OWNER, `SELECT public.can_access_workspace_application('${APEX_ORG}','mobile_shop.inventory_demo') AS allowed`)
+      expect(current[0].allowed).toBe(true)
+      await db.exec(`UPDATE public.workspace_subscriptions SET current_period_end=now()-interval '1 minute' WHERE organization_id='${APEX_ORG}'`)
+      const expiredModule = await queryAsUser(APEX_OWNER, `SELECT public.can_access_workspace_application('${APEX_ORG}','mobile_shop.inventory_demo') AS allowed`)
+      const recovery = await queryAsUser(APEX_OWNER, `SELECT public.can_access_workspace_application('${APEX_ORG}','core.workspace_settings') AS allowed`)
+      expect(expiredModule[0].allowed).toBe(false)
+      expect(recovery[0].allowed).toBe(true)
+    })
+
+    it('keeps workspace subscriptions and invoices hidden from another tenant', async () => {
+      const own = await queryAsUser(APEX_OWNER, `SELECT organization_id FROM public.workspace_subscriptions`)
+      const staff = await queryAsUser(APEX_STAFF1, `SELECT organization_id FROM public.workspace_subscriptions`)
+      const other = await queryAsUser(STAR_OWNER, `SELECT organization_id FROM public.workspace_subscriptions`)
+      const invoices = await queryAsUser(STAR_OWNER, `SELECT organization_id FROM public.subscription_invoices`)
+      expect(own.map(row => row.organization_id)).toEqual([APEX_ORG])
+      expect(staff).toHaveLength(0)
+      expect(other.map(row => row.organization_id)).toEqual([STAR_ORG])
+      expect(invoices).toHaveLength(0)
+    })
+
+    it('creates an annual Startup invoice with exact GST snapshot and denies cross-workspace checkout', async () => {
+      await queryAsUser(PLATFORM_ADMIN, `SELECT public.configure_platform_billing_settings(
+        '{"legal_name":"Universal OS Technologies Pvt Ltd","gstin":"27ABCDE1234F1Z5","state_code":"27","billing_address":"Mumbai, Maharashtra","grace_period_days":7,"data_access_grace_days":365}'::jsonb
+      )`)
+      await db.exec(`UPDATE public.organization_business_settings SET legal_name='Apex Mobiles Pvt Ltd',gstin='29ABCDE1234F1Z5',
+        state_code='29',address='Bengaluru, Karnataka' WHERE organization_id='${APEX_ORG}'`)
+      await expect(queryAsUser(STAR_OWNER, `SELECT public.start_subscription_checkout(
+        '${APEX_ORG}','startup','annual','unauthorized-checkout-01'
+      )`)).rejects.toThrow(/Active workspace owner or admin permission required/)
+      await expect(queryAsUser(APEX_OWNER, `SELECT public.start_subscription_checkout(
+        '${APEX_ORG}','startup','monthly','startup-monthly-001'
+      )`)).rejects.toThrow(/Monthly checkout is not enabled/)
+
+      const checkout = await queryAsUser(APEX_OWNER, `SELECT public.start_subscription_checkout(
+        '${APEX_ORG}','startup','annual','startup-checkout-0001'
+      ) AS data`)
+      const attempt = (checkout[0] as any).data
+      const invoice = await db.query(`SELECT taxable_amount,cgst_amount,sgst_amount,igst_amount,total_amount,amount_paise,
+        tax_snapshot->>'place_of_supply' AS place_of_supply FROM public.subscription_invoices WHERE id='${attempt.invoice_id}'`)
+      expect(invoice.rows[0]).toMatchObject({
+        taxable_amount: '5988.00', cgst_amount: '0.00', sgst_amount: '0.00',
+        igst_amount: '1077.84', total_amount: '7065.84', amount_paise: 706584, place_of_supply: '29',
+      })
+    })
+
+    it('applies a captured Razorpay payment once and deduplicates repeated webhook delivery', async () => {
+      await queryAsUser(PLATFORM_ADMIN, `SELECT public.configure_platform_billing_settings(
+        '{"legal_name":"Universal OS Technologies Pvt Ltd","gstin":"27ABCDE1234F1Z5","state_code":"27","billing_address":"Mumbai, Maharashtra"}'::jsonb
+      )`)
+      await db.exec(`UPDATE public.organization_business_settings SET legal_name='Apex Mobiles Pvt Ltd',gstin='29ABCDE1234F1Z5',
+        state_code='29',address='Bengaluru, Karnataka' WHERE organization_id='${APEX_ORG}'`)
+      const checkout = await queryAsUser(APEX_OWNER, `SELECT public.start_subscription_checkout(
+        '${APEX_ORG}','startup','annual','startup-pay-000001'
+      ) AS data`)
+      const attempt = (checkout[0] as any).data
+      await db.exec(`SET ROLE service_role; SELECT public.mark_razorpay_order_created('${attempt.attempt_id}','order_test_Apex001'); RESET ROLE;`)
+      const webhook = `SELECT public.process_razorpay_webhook(
+        'evt_test_001','payment.captured','order_test_Apex001','pay_test_Apex001',706584,'INR','captured','upi',now(),
+        '{"id":"pay_test_Apex001","status":"captured","method":"upi"}'::jsonb
+      ) AS result`
+      const first = await db.exec(`SET ROLE service_role; ${webhook}; RESET ROLE;`)
+      const duplicate = await db.exec(`SET ROLE service_role; ${webhook}; RESET ROLE;`)
+      const status = await db.query(`SELECT status,plan_id,billing_interval,current_period_end>now() AS active_period
+        FROM public.workspace_subscriptions WHERE organization_id='${APEX_ORG}'`)
+      const paymentCount = await db.query(`SELECT count(*) AS count FROM public.subscription_payments WHERE organization_id='${APEX_ORG}'`)
+      expect(first.flatMap(statement => statement.rows || []).find(row => row.result)?.result.status).toBe('paid')
+      expect(duplicate.flatMap(statement => statement.rows || []).find(row => row.result)?.result.status).toBe('duplicate')
+      expect(status.rows[0]).toMatchObject({ status: 'active', plan_id: 'startup', billing_interval: 'annual', active_period: true })
+      expect((paymentCount.rows[0] as Record<string, unknown>).count).toBe(1)
+      const payment = await db.query(`SELECT id FROM public.subscription_payments WHERE organization_id='${APEX_ORG}'`)
+      const paymentId = String((payment.rows[0] as Record<string, unknown>).id)
+      await expect(queryAsUser(PLATFORM_ADMIN, `SELECT public.request_subscription_refund('${paymentId}',706585,'Over-refund check','refund-over-0001')`))
+        .rejects.toThrow(/Refund exceeds the remaining captured amount/)
+      const refundRequest = await queryAsUser(PLATFORM_ADMIN, `SELECT public.request_subscription_refund('${paymentId}',20000,'Partial refund test','refund-partial-0001') AS data`)
+      const refund = (refundRequest[0] as any).data
+      await db.exec(`SET ROLE service_role; SELECT public.record_razorpay_refund_created('${refund.refund_id}','rfnd_test_123456','processed'); RESET ROLE;`)
+      await db.exec(`SET ROLE service_role; SELECT public.apply_razorpay_refund('${refund.refund_id}'); RESET ROLE;`)
+      const refundState = await db.query(`SELECT p.amount_refunded_paise,p.status AS payment_status,i.status AS invoice_status,
+        (SELECT count(*) FROM public.subscription_credit_notes c WHERE c.refund_id='${refund.refund_id}') AS credit_notes
+        FROM public.subscription_payments p JOIN public.subscription_invoices i ON i.id=p.invoice_id WHERE p.id='${paymentId}'`)
+      expect(refundState.rows[0]).toMatchObject({ amount_refunded_paise: 20000, payment_status: 'partially_refunded', invoice_status: 'partially_refunded', credit_notes: 1 })
+    })
+
+    it('claims provider order creation once and allows safe retry after a stale claim', async () => {
+      await queryAsUser(PLATFORM_ADMIN, `SELECT public.configure_platform_billing_settings(
+        '{"legal_name":"Universal OS Technologies Pvt Ltd","gstin":"27ABCDE1234F1Z5","state_code":"27","billing_address":"Mumbai, Maharashtra"}'::jsonb
+      )`)
+      await db.exec(`UPDATE public.organization_business_settings SET legal_name='Apex Mobiles Pvt Ltd',gstin='29ABCDE1234F1Z5',state_code='29',address='Bengaluru, Karnataka' WHERE organization_id='${APEX_ORG}'`)
+      const checkout = await queryAsUser(APEX_OWNER, `SELECT public.start_subscription_checkout(
+        '${APEX_ORG}','startup','annual','claim-test-000001'
+      ) AS data`)
+      const attempt = (checkout[0] as any).data
+      const first = await db.exec(`SET ROLE service_role; SELECT public.claim_razorpay_order_creation('${attempt.attempt_id}') AS claimed; RESET ROLE;`)
+      const second = await db.exec(`SET ROLE service_role; SELECT public.claim_razorpay_order_creation('${attempt.attempt_id}') AS claimed; RESET ROLE;`)
+      await db.exec(`UPDATE public.subscription_payment_attempts SET updated_at=now()-interval '2 minutes' WHERE id='${attempt.attempt_id}'`)
+      const recovered = await db.exec(`SET ROLE service_role; SELECT public.claim_razorpay_order_creation('${attempt.attempt_id}') AS claimed; RESET ROLE;`)
+      expect(first.flatMap(result => result.rows || []).find(row => 'claimed' in row)?.claimed).toBe(true)
+      expect(second.flatMap(result => result.rows || []).find(row => 'claimed' in row)?.claimed).toBe(false)
+      expect(recovered.flatMap(result => result.rows || []).find(row => 'claimed' in row)?.claimed).toBe(true)
+    })
+
+    it('applies a plan-scoped promotion to the taxable amount and reserves its redemption', async () => {
+      await queryAsUser(PLATFORM_ADMIN, `SELECT public.configure_platform_billing_settings(
+        '{"legal_name":"Universal OS Technologies Pvt Ltd","gstin":"27ABCDE1234F1Z5","state_code":"27","billing_address":"Mumbai, Maharashtra"}'::jsonb
+      )`)
+      await db.exec(`UPDATE public.organization_business_settings SET legal_name='Apex Mobiles Pvt Ltd',gstin='29ABCDE1234F1Z5',state_code='29',address='Bengaluru, Karnataka' WHERE organization_id='${APEX_ORG}'`)
+      const promoStarts = new Date(Date.now() - 86400000).toISOString()
+      const promoEnds = new Date(Date.now() + 86400000 * 30).toISOString()
+      await queryAsUser(PLATFORM_ADMIN, `SELECT public.publish_subscription_promotion(
+        '{"code":"START10","name":"Startup launch","description":"Ten percent launch discount","discount_type":"percent","discount_value":10,"plan_ids":["startup"],"starts_at":"${promoStarts}","ends_at":"${promoEnds}","max_redemptions":25}'::jsonb
+      )`)
+      const checkout = await queryAsUser(APEX_OWNER, `SELECT public.start_subscription_checkout('${APEX_ORG}','startup','annual','promotion-check-001') AS data`)
+      const attempt = (checkout[0] as any).data
+      const applied = await queryAsUser(APEX_OWNER, `SELECT public.apply_subscription_promotion('${attempt.attempt_id}','start10') AS result`)
+      expect((applied[0] as any).result).toMatchObject({ code: 'START10', amount_paise: 635926 })
+      const invoice = await db.query(`SELECT taxable_amount,igst_amount,total_amount,amount_paise FROM public.subscription_invoices WHERE id='${attempt.invoice_id}'`)
+      expect(invoice.rows[0]).toMatchObject({ taxable_amount: '5389.20', igst_amount: '970.06', total_amount: '6359.26', amount_paise: 635926 })
+      const redeemed = await db.query(`SELECT code,status,discount_amount FROM public.subscription_promotion_redemptions WHERE attempt_id='${attempt.attempt_id}'`)
+      expect(redeemed.rows[0]).toEqual({ code: 'START10', status: 'reserved', discount_amount: '598.80' })
     })
   })
 })

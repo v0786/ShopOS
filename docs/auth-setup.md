@@ -8,7 +8,9 @@ For this project, configure each provider with the Supabase callback URL:
 
 `https://twispldzctiqsgdgycik.supabase.co/auth/v1/callback`
 
-Add the local Vite origins (`http://localhost:5173` and `http://localhost:5174`) under Supabase Authentication → URL Configuration → Redirect URLs. Add the production site origin there before deploying.
+Add the local Vite confirmation URLs (`http://localhost:5173/?email_verified=1` and `http://localhost:5174/?email_verified=1`) under Supabase Authentication → URL Configuration → Redirect URLs. Add the production URL (`https://your-domain.example/?email_verified=1`) and any preview URL used for signup. The app sends confirmation links to this URL so the user sees the dedicated “Email verified” page before continuing.
+
+When email confirmation is enabled, ShopOS waits to create the workspace until the user has a session. After confirming the email, the user first sees the “Email verified” page. Continue restores the session and workspace onboarding, or opens sign-in if Supabase did not return a session. Do not disable email confirmation to work around signup failures.
 
 ## Google
 

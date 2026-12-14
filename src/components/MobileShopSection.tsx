@@ -1,9 +1,14 @@
 import type React from 'react';
 import { indianStates, createCurrentDate } from './mobileShopData';
 
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 const StockIntakePanel = lazy(() => import('./StockIntakePanel'));
 import { validateIntakeDraft, type StockReceipt } from '../features/stock-intake/stockIntake';
+import { calculateInvoiceTax, type TaxBreakupRow } from '../features/billing/tax';
+import { serializeCsv } from '../lib/csv';
+import { ProductCatalogPanel } from './ProductCatalogPanel';
+import { ServerStockBalancesPanel } from './ServerStockBalancesPanel';
+import { readTenantJson, scopedStorageKey, writeTenantJson } from '../lib/tenantStorage';
 import {
   ArrowDownToLine,
   ArrowUpFromLine,
@@ -39,30 +44,36 @@ export type ShopBusinessProfile = {
 type Product = { model: string; brand: string; variant: string; imei: string; stock: number; price: number; status: string; hsn: string; gstRate: number };
 type CartItem = { model: string; quantity: number };
 type InvoiceLine = { model: string; variant: string; hsn: string; quantity: number; unitPrice: number; gstRate: number; taxableValue: number; taxAmount: number };
-type SaleInvoice = { id: string; createdAt: string; customer: string; phone: string; address: string; state: string; stateCode: string; gstin: string; paymentMethod: string; financePartner: string; lines: InvoiceLine[]; taxableValue: number; taxAmount: number; total: number; interState: boolean; shop: ShopBusinessProfile };
+type SaleInvoice = { id: string; createdAt: string; customer: string; phone: string; address: string; state: string; stateCode: string; gstin: string; paymentMethod: string; financePartner: string; lines: InvoiceLine[]; taxableValue: number; taxAmount: number; total: number; interState: boolean; shop: ShopBusinessProfile; taxBreakup?: TaxBreakupRow[] };
 type FinancePartner = { id: string; name: string; type: string; contact: string; status: 'Active' | 'Paused'; notes: string };
 
 const money = (amount: number) => `₹${amount.toLocaleString('en-IN')}`;
 
 function useBrowserSaved<T>(key: string, initial: T): [T, React.Dispatch<React.SetStateAction<T>>] {
-  const [value, setValue] = useState(initial);
-  const [ready, setReady] = useState(false);
+  const [value, setValue] = useState<T>(initial);
+  const [hydratedKey, setHydratedKey] = useState('');
   useEffect(() => {
     let cancelled = false;
+    // Reset hydration first so a workspace switch cannot write the previous tenant's
+    // value into the new tenant's key before its own value is read.
+    setHydratedKey('');
     queueMicrotask(() => {
       if (cancelled) return;
-      try {
-        const saved = localStorage.getItem(key);
-        if (saved) setValue(JSON.parse(saved) as T);
-      } catch { /* Keep an empty workspace if browser storage is unavailable. */ }
-      setReady(true);
+      setValue(readTenantJson<T>(key, initial));
+      setHydratedKey(key);
     });
     return () => { cancelled = true; };
+    // `initial` is intentionally excluded: it is a fresh literal on each render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
   useEffect(() => {
-    if (ready) localStorage.setItem(key, JSON.stringify(value));
-  }, [key, ready, value]);
-  return [value, setValue];
+    if (hydratedKey !== key) return;
+    writeTenantJson(key, value);
+  }, [key, hydratedKey, value]);
+  const update = useCallback<React.Dispatch<React.SetStateAction<T>>>(action => {
+    setValue(action);
+  }, []);
+  return [value, update];
 }
 
 function toIsoDate(value: string | Date) {
@@ -75,7 +86,7 @@ function dateLabel(value: string) {
 }
 
 function exportSalesReport(rows: { id: string; date: string; customer: string; amount: number; units: number; payment: string }[]) {
-  const csv = ['Invoice,Date,Customer,Amount,Units,Payment', ...rows.map(row => [row.id, row.date, `"${row.customer.replaceAll('"', '""')}"`, row.amount, row.units, row.payment].join(','))].join('\n');
+  const csv = serializeCsv([['Invoice', 'Date', 'Customer', 'Amount', 'Units', 'Payment'], ...rows.map(row => [row.id, row.date, row.customer, row.amount, row.units, row.payment])]);
   const link = document.createElement('a');
   link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
   link.download = 'mobile-shop-sales.csv';
@@ -95,11 +106,14 @@ function Table({ headers, children }: { headers: string[]; children: React.React
   return <div className="card shop-table-card"><div className="shop-table-scroll"><table className="shop-table"><thead><tr>{headers.map(header => <th key={header}>{header}</th>)}</tr></thead><tbody>{children}</tbody></table></div></div>;
 }
 
-export default function MobileShopSection({ section, onNavigate, searchText = '', onSearchChange = () => {}, shopProfile }: { section: string; onNavigate: (name: string) => void; searchText?: string; onSearchChange?: (value: string) => void; shopProfile: ShopBusinessProfile }) {
-  const [inventory, setInventory] = useBrowserSaved<Product[]>('shopos-inventory-v1', []);
-  const [stockReceipts, setStockReceipts] = useBrowserSaved<StockReceipt[]>('shopos-stock-receipts-v1', []);
-  const [sales, setSales] = useBrowserSaved<SaleInvoice[]>('shopos-sales-v1', []);
-  const [partners, setPartners] = useBrowserSaved<FinancePartner[]>('shopos-finance-partners-v1', []);
+export default function MobileShopSection({ section, onNavigate, organizationId, storeId, searchText = '', onSearchChange = () => {}, shopProfile, dashboardWidgetIds = [], enabledModuleIds = [], canManageProducts = false }: { section: string; onNavigate: (name: string) => void; organizationId: string; storeId: string; searchText?: string; onSearchChange?: (value: string) => void; shopProfile: ShopBusinessProfile; dashboardWidgetIds?: string[]; enabledModuleIds?: string[]; canManageProducts?: boolean }) {
+  const dashboardWidgets = new Set(dashboardWidgetIds);
+  const enabledModules = new Set(enabledModuleIds);
+  const canNavigateTo = (moduleId: string) => enabledModules.has(moduleId);
+  const [inventory, setInventory] = useBrowserSaved<Product[]>(scopedStorageKey('shopos-inventory-v1', organizationId), []);
+  const [stockReceipts, setStockReceipts] = useBrowserSaved<StockReceipt[]>(scopedStorageKey('shopos-stock-receipts-v1', organizationId), []);
+  const [sales, setSales] = useBrowserSaved<SaleInvoice[]>(scopedStorageKey('shopos-sales-v1', organizationId), []);
+  const [partners, setPartners] = useBrowserSaved<FinancePartner[]>(scopedStorageKey('shopos-finance-partners-v1', organizationId), []);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [category, setCategory] = useState('All');
   const [customer, setCustomer] = useState({ name: '', phone: '', address: '', state: '', stateCode: '', gstin: '', payment: 'UPI', financePartner: '' });
@@ -108,6 +122,7 @@ export default function MobileShopSection({ section, onNavigate, searchText = ''
   const [partnerDraft, setPartnerDraft] = useState({ name: '', type: 'Consumer durable loan', contact: '', notes: '' });
   const [reportPeriod, setReportPeriod] = useState('Monthly');
   const [reportNow] = useState(() => new Date());
+  const [todayLabel] = useState(() => new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' }));
   const [reportStart, setReportStart] = useState(() => toIsoDate(new Date(new Date().getFullYear(), new Date().getMonth(), 1)));
   const [reportEnd, setReportEnd] = useState(() => toIsoDate(new Date()));
   const filteredProducts = useMemo(() => inventory.filter(product => (category === 'All' || product.brand === category) && `${product.model} ${product.brand} ${product.variant} ${product.imei}`.toLowerCase().includes(searchText.toLowerCase())), [inventory, category, searchText]);
@@ -133,8 +148,13 @@ export default function MobileShopSection({ section, onNavigate, searchText = ''
   const filteredCustomers = customerRows.filter(customer => `${customer.name} ${customer.phone}`.toLowerCase().includes(searchText.toLowerCase()));
   const stockOutRows = sales.flatMap(sale => sale.lines.map((line, index) => ({ ref: `${sale.id}-${index}`, device: line.model, details: line.variant, reason: `Sale · ${sale.id}`, units: line.quantity, date: dateLabel(sale.createdAt.slice(0, 10)) })));
   const cartProducts = cart.map(item => ({ product: inventory.find(product => product.model === item.model), quantity: item.quantity })).filter((item): item is { product: Product; quantity: number } => Boolean(item.product));
-  const subtotal = cartProducts.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
-  const tax = shopProfile.gstin ? cartProducts.reduce((sum, item) => sum + Math.round(item.product.price * item.quantity * item.product.gstRate / 100), 0) : 0;
+  const interState = Boolean(customer.stateCode && shopProfile.stateCode && customer.stateCode !== shopProfile.stateCode);
+  const taxSummary = calculateInvoiceTax(
+    cartProducts.map(({ product, quantity }) => ({ quantity, unitPrice: product.price, gstRate: product.gstRate })),
+    { taxEnabled: Boolean(shopProfile.gstin), interState },
+  );
+  const subtotal = taxSummary.taxableSubtotal;
+  const tax = taxSummary.taxTotal;
   const reportRows = useMemo(() => {
     const saved = sales.map(row => ({ id: row.id, customer: row.customer, date: row.createdAt.slice(0, 10), amount: row.total, status: 'Paid', units: row.lines.reduce((sum, line) => sum + line.quantity, 0), payment: row.paymentMethod }));
     const all = saved;
@@ -170,7 +190,7 @@ export default function MobileShopSection({ section, onNavigate, searchText = ''
   const completeSale = () => {
     setBillError('');
     if (!cartProducts.length) return;
-    const total = subtotal + tax;
+    const total = taxSummary.total;
     if (!customer.name.trim() || !customer.phone.trim()) { setBillError('Enter the customer name and phone number to complete the bill.'); return; }
     if (shopProfile.gstin && (!shopProfile.shopName.trim() || !shopProfile.legalName.trim() || !shopProfile.address.trim() || !shopProfile.stateCode.trim())) { setBillError('Complete your shop name, legal name, registered address and state in Settings → Shop details before issuing a GST tax invoice.'); return; }
     if (customer.gstin && (!customer.address.trim() || !customer.stateCode)) { setBillError('For a registered customer, enter their GSTIN, billing address and state.'); return; }
@@ -178,12 +198,31 @@ export default function MobileShopSection({ section, onNavigate, searchText = ''
     if (customer.payment === 'Finance' && !customer.financePartner) { setBillError('Choose an active finance partner for this bill.'); return; }
     const now = createCurrentDate();
     const financialYear = now.getMonth() >= 3 ? `${String(now.getFullYear()).slice(-2)}-${String(now.getFullYear() + 1).slice(-2)}` : `${String(now.getFullYear() - 1).slice(-2)}-${String(now.getFullYear()).slice(-2)}`;
-    const sequence = String(sales.length + 1).padStart(4, '0');
+    // Use the highest existing sequence so deleting a draft cannot create a duplicate invoice number.
+    const nextSequence = sales.reduce((highest, sale) => {
+      const match = /(\d+)$/.exec(sale.id);
+      return match ? Math.max(highest, Number(match[1])) : highest;
+    }, 0) + 1;
+    const sequence = String(nextSequence).padStart(4, '0');
     const invoice: SaleInvoice = {
       id: `${shopProfile.invoicePrefix || 'MS'}/${financialYear}/${sequence}`,
       createdAt: now.toISOString(), customer: customer.name.trim(), phone: customer.phone.trim(), address: customer.address.trim(), state: customer.state, stateCode: customer.stateCode, gstin: customer.gstin.trim().toUpperCase(), paymentMethod: customer.payment, financePartner: customer.financePartner,
-      lines: cartProducts.map(({ product, quantity }) => ({ model: product.model, variant: product.variant, hsn: product.hsn, quantity, unitPrice: product.price, gstRate: product.gstRate, taxableValue: product.price * quantity, taxAmount: shopProfile.gstin ? Math.round(product.price * quantity * product.gstRate / 100) : 0 })),
-      taxableValue: subtotal, taxAmount: tax, total, interState: Boolean(customer.stateCode && shopProfile.stateCode && customer.stateCode !== shopProfile.stateCode), shop: shopProfile,
+      lines: cartProducts.map(({ product, quantity }, index) => ({
+        model: product.model,
+        variant: product.variant,
+        hsn: product.hsn,
+        quantity,
+        unitPrice: product.price,
+        gstRate: taxSummary.lines[index]?.taxRate ?? 0,
+        taxableValue: taxSummary.lines[index]?.taxableValue ?? 0,
+        taxAmount: taxSummary.lines[index]?.taxAmount ?? 0,
+      })),
+      taxableValue: subtotal,
+      taxAmount: tax,
+      total,
+      interState,
+      taxBreakup: taxSummary.breakdown,
+      shop: shopProfile,
     };
     setInventory(items => items.map(product => { const sold = cart.find(item => item.model === product.model)?.quantity ?? 0; const stock = Math.max(0, product.stock - sold); return { ...product, stock, status: stock <= 2 ? 'Low stock' : 'In stock' }; }));
     setSales(items => [...items, invoice]);
@@ -204,19 +243,29 @@ export default function MobileShopSection({ section, onNavigate, searchText = ''
     return true;
   };
 
+  const invoiceBreakup = activeInvoice
+    ? activeInvoice.taxBreakup ?? calculateInvoiceTax(
+        activeInvoice.lines.map(line => ({ quantity: line.quantity, unitPrice: line.unitPrice, gstRate: line.gstRate })),
+        { taxEnabled: Boolean(activeInvoice.shop.gstin), interState: activeInvoice.interState },
+      ).breakdown
+    : [];
+
   if (!(['Dashboard', 'Inventory', 'Stock In', 'Stock Out', 'Billing', 'Invoices', 'Customers', 'Reports', 'Finance Partners'] as string[]).includes(section)) return null;
 
   return <>
   <div className="shop-section">
     {section === 'Dashboard' && <>
-      <PageTitle eyebrow="STORE OVERVIEW" title="Today at your shop" description="Sales, handset stock and customer records entered in this workspace." action={<><button className="outline" onClick={() => onNavigate('Stock In')}><ArrowDownToLine size={17} />Receive stock</button><button className="primary" onClick={() => onNavigate('Billing')}><Plus size={17} />New bill</button></>} />
-      <div className="shop-metrics"><Metric label="Sales recorded" value={money(salesRecorded)} note={`${sales.length} invoices in this browser`} icon={ShoppingBag} /><Metric label="Phones in stock" value={String(stockOnHand)} note={`${inventory.length} catalog models`} icon={Package} tone="mint" /><Metric label="Low stock alerts" value={String(lowStockProducts.length)} note="Based on catalog stock" icon={CircleAlert} tone="amber" /><Metric label="Customer records" value={String(customerRows.length)} note="From invoices saved here" icon={UsersRound} tone="lilac" /></div>
-      <div className="shop-overview-grid"><article className="card"><div className="card-heading"><div><h2>Recent invoices</h2><p className="shop-muted">Latest customer bills</p></div><button className="shop-table-action" onClick={() => onNavigate('Invoices')}>All invoices <FileText size={15} /></button></div><Table headers={['INVOICE', 'CUSTOMER', 'AMOUNT', 'STATUS']}>
-        {sales.slice(-3).reverse().map(invoice => <tr key={invoice.id}><td><strong className="shop-mono">{invoice.id}</strong></td><td>{invoice.customer}</td><td><strong>{money(invoice.total)}</strong></td><td><span className="shop-status neutral">Recorded · not processed</span></td></tr>)}
-      </Table>{!sales.length && <p className="shop-empty">No invoices yet. Completed bills will appear here.</p>}</article><article className="card shop-low-stock"><div className="card-heading"><div><h2>Reorder soon</h2><p className="shop-muted">Handsets with 2 or fewer on hand</p></div><CircleAlert size={18} className="shop-alert-icon" /></div>{lowStockProducts.map(product => <div className="shop-low-stock-row" key={product.model}><span className="shop-product-glyph"><Smartphone size={19} /></span><span><strong>{product.model}</strong><small>{product.variant}</small></span><b>{product.stock} left</b></div>)}{!lowStockProducts.length && <p className="shop-empty">No low-stock handsets.</p>}<button className="outline shop-wide-action" onClick={() => onNavigate('Inventory')}>Open inventory</button></article></div>
+      <PageTitle eyebrow={todayLabel} title="Today" description="Your shop at a glance · sales, handset stock and customer activity." action={<>{canNavigateTo('mobile_shop.stock_receiving_demo') && <button className="outline" onClick={() => onNavigate('Stock In')}><ArrowDownToLine size={17} />Receive stock</button>}{canNavigateTo('mobile_shop.billing_demo') && <button className="primary" onClick={() => onNavigate('Billing')}><Plus size={17} />New bill</button>}</>} />
+      <section className="shop-today-summary" aria-label="Today's shop summary"><div className="shop-metrics">{dashboardWidgets.has('mobile_shop.sales_summary') && <Metric label="Sales recorded" value={money(salesRecorded)} note={`${sales.length} invoices in this browser`} icon={ShoppingBag} />}{dashboardWidgets.has('mobile_shop.inventory_summary') && <Metric label="Phones in stock" value={String(stockOnHand)} note={`${inventory.length} catalog models`} icon={Package} tone="mint" />}{dashboardWidgets.has('mobile_shop.low_stock') && <Metric label="Low stock alerts" value={String(lowStockProducts.length)} note="Based on catalog stock" icon={CircleAlert} tone="amber" />}{dashboardWidgets.has('mobile_shop.recent_invoices') && <Metric label="Customer records" value={String(customerRows.length)} note="From invoices saved here" icon={UsersRound} tone="lilac" />}</div></section>
+      <div className="shop-overview-grid">{dashboardWidgets.has('mobile_shop.recent_invoices') && <article className="card shop-recent-invoices"><div className="card-heading"><div><h2>Recent invoices</h2><p className="shop-muted">Latest customer bills</p></div>{canNavigateTo('mobile_shop.invoices_demo') && <button className="shop-table-action" onClick={() => onNavigate('Invoices')}>All invoices <FileText size={15} /></button>}</div><div className="shop-invoice-list" aria-label="Latest customer bills">
+        {sales.slice(-3).reverse().map(invoice => <div className="shop-invoice-row" key={invoice.id}><span className="shop-invoice-icon"><FileText size={18} /></span><span className="shop-invoice-details"><strong>{invoice.customer}</strong><small className="shop-mono">{invoice.id}</small></span><span className="shop-invoice-total"><strong>{money(invoice.total)}</strong><small>Recorded · not processed</small></span></div>)}
+      </div>{!sales.length && <p className="shop-empty">No invoices yet. Completed bills will appear here.</p>}</article>}{dashboardWidgets.has('mobile_shop.low_stock') && <article className="card shop-low-stock"><div className="card-heading"><div><h2>Reorder soon</h2><p className="shop-muted">Handsets with 2 or fewer on hand</p></div><CircleAlert size={18} className="shop-alert-icon" /></div>{lowStockProducts.map(product => <div className="shop-low-stock-row" key={product.model}><span className="shop-product-glyph"><Smartphone size={19} /></span><span><strong>{product.model}</strong><small>{product.variant}</small></span><b>{product.stock} left</b></div>)}{!lowStockProducts.length && <p className="shop-empty">No low-stock handsets.</p>}{canNavigateTo('mobile_shop.inventory_demo') && <button className="outline shop-wide-action" onClick={() => onNavigate('Inventory')}>Open inventory</button>}</article>}</div>
     </>}
     {section === 'Inventory' && <>
       <PageTitle eyebrow="CATALOG & STOCK" title="Phone inventory" description="Track each handset by model, storage, color and IMEI." />
+      <ProductCatalogPanel key={organizationId} organizationId={organizationId} canManage={canManageProducts} />
+      <ServerStockBalancesPanel key={`${organizationId}:${storeId}`} organizationId={organizationId} storeId={storeId} />
+      <p className="shop-footnote">The inventory list below is existing browser-local demo data. It has not been imported into the shared catalog or connected to server stock.</p>
       <div className="shop-metrics"><Metric label="Models in catalog" value={String(inventory.length)} note="Entered in this workspace" icon={Smartphone} /><Metric label="Handsets in stock" value={String(stockOnHand)} note="Across this store catalog" icon={Package} tone="mint" /><Metric label="Low stock" value={String(lowStockProducts.length)} note="Based on catalog stock" icon={CircleAlert} tone="amber" /><Metric label="Stock value" value={money(stockValue)} note="At listed selling prices" icon={Barcode} tone="lilac" /></div>
       <div className="shop-toolbar"><label className="shop-search"><Search size={17} /><input value={searchText} onChange={event => onSearchChange(event.target.value)} placeholder="Search model, variant or IMEI" /></label><span>{filteredProducts.length} products shown</span></div>
       <Table headers={['PHONE / VARIANT', 'IMEI', 'SELLING PRICE', 'ON HAND', 'STATUS']}>
@@ -258,8 +307,11 @@ export default function MobileShopSection({ section, onNavigate, searchText = ''
         </div>
         <div className="shop-cart-lines">{cartProducts.length ? cartProducts.map(({ product, quantity }) => <div key={product.model} className="shop-cart-line"><span><strong>{product.model}</strong><small>{product.variant}</small></span><div className="shop-quantity-control"><button type="button" aria-label={`Decrease ${product.model} quantity`} disabled={quantity <= 1} onClick={() => setCart(items => items.map(item => item.model === product.model ? { ...item, quantity: item.quantity - 1 } : item))}><Minus size={13}/></button><b>{quantity}</b><button type="button" aria-label={`Increase ${product.model} quantity`} disabled={quantity >= product.stock} onClick={() => addProduct(product)}><Plus size={13}/></button></div><b>{money(product.price * quantity)}</b><button type="button" className="shop-remove-line" aria-label={`Remove ${product.model}`} onClick={() => setCart(items => items.filter(item => item.model !== product.model))}><Trash2 size={15}/></button></div>) : <p className="shop-empty">Choose a product to add it to this bill.</p>}</div>
         <div className="shop-total-line"><span>Taxable value</span><b>{money(subtotal)}</b></div>
-        {shopProfile.gstin ? <><div className="shop-total-line"><span>{cartProducts.length > 0 && customer.stateCode && shopProfile.stateCode && customer.stateCode !== shopProfile.stateCode ? 'IGST' : 'CGST + SGST'} (18%)</span><b>{money(tax)}</b></div></> : <p className="shop-footnote">GST is not added until your shop GSTIN is configured.</p>}
-        <div className="shop-total-line shop-grand-total"><span>Total payable</span><b>{money(subtotal + tax)}</b></div>
+        {shopProfile.gstin ? (taxSummary.breakdown.length ? taxSummary.breakdown.map(row => row.igst > 0
+          ? <div className="shop-total-line" key={`igst-${row.rate}`}><span>IGST ({row.rate}%)</span><b>{money(row.igst)}</b></div>
+          : <Fragment key={`gst-${row.rate}`}><div className="shop-total-line"><span>CGST ({row.rate / 2}%)</span><b>{money(row.cgst)}</b></div><div className="shop-total-line"><span>SGST ({row.rate / 2}%)</span><b>{money(row.sgst)}</b></div></Fragment>
+        ) : <p className="shop-footnote">No GST is due on these items.</p>) : <p className="shop-footnote">GST is not added until your shop GSTIN is configured.</p>}
+        <div className="shop-total-line shop-grand-total"><span>Total payable</span><b>{money(taxSummary.total)}</b></div>
         {billError && <p className="shop-form-error" role="alert">{billError}</p>}
         <button className="primary shop-complete" disabled={!cartProducts.length} onClick={completeSale}><Printer size={17}/>Complete sale &amp; print invoice</button>
         <small className="shop-demo-note">Payment is not processed here. Verify your tax details before issuing an invoice.</small>
@@ -305,7 +357,9 @@ export default function MobileShopSection({ section, onNavigate, searchText = ''
     <header className="shop-invoice-header"><div>{activeInvoice.shop.logoUrl && <img className="shop-invoice-logo" src={activeInvoice.shop.logoUrl} alt="Shop logo" />}<h1>{activeInvoice.shop.legalName || activeInvoice.shop.shopName}</h1><p>{activeInvoice.shop.address}</p>{activeInvoice.shop.phone && <p>Phone: {activeInvoice.shop.phone}</p>}{activeInvoice.shop.email && <p>Email: {activeInvoice.shop.email}</p>}{activeInvoice.shop.gstin && <p><strong>GSTIN:</strong> {activeInvoice.shop.gstin}</p>}</div><div className="shop-invoice-heading"><h2>{activeInvoice.shop.gstin ? 'TAX INVOICE' : 'SALES RECEIPT'}</h2><strong>{activeInvoice.id}</strong><span>Issued: {dateLabel(activeInvoice.createdAt.slice(0, 10))}</span></div></header>
     <div className="shop-invoice-parties"><div><h3>Bill to</h3><strong>{activeInvoice.customer}</strong><span>{activeInvoice.phone}</span>{activeInvoice.address && <span>{activeInvoice.address}</span>}{activeInvoice.gstin && <span>GSTIN / UIN: {activeInvoice.gstin}</span>}</div><div><h3>Supply details</h3><span>Place of supply: {activeInvoice.state || activeInvoice.shop.state || 'Not provided'}{activeInvoice.stateCode ? ` (${activeInvoice.stateCode})` : ''}</span><span>Delivery address: {activeInvoice.address || 'Same as billing address'}</span><span>Reverse charge: No</span><span>Payment method selected: {activeInvoice.paymentMethod}{activeInvoice.financePartner ? ` · ${activeInvoice.financePartner}` : ''} (not processed)</span></div></div>
     <table className="shop-invoice-table"><thead><tr><th>#</th><th>HSN</th><th>Description</th><th>Qty / UQC</th><th>Unit rate</th><th>Taxable value</th><th>GST rate</th><th>Tax amount</th></tr></thead><tbody>{activeInvoice.lines.map((line, index) => <tr key={`${line.model}-${index}`}><td>{index + 1}</td><td>{line.hsn}</td><td><strong>{line.model}</strong><small>{line.variant}</small></td><td>{line.quantity} / pcs</td><td>{money(line.unitPrice)}</td><td>{money(line.taxableValue)}</td><td>{activeInvoice.shop.gstin ? `${line.gstRate}%` : '—'}</td><td>{money(line.taxAmount)}</td></tr>)}</tbody></table>
-    <div className="shop-invoice-totals"><div><span>Taxable value</span><strong>{money(activeInvoice.taxableValue)}</strong></div>{activeInvoice.taxAmount > 0 && (activeInvoice.interState ? <div><span>IGST ({activeInvoice.lines[0]?.gstRate ?? 18}%)</span><strong>{money(activeInvoice.taxAmount)}</strong></div> : <><div><span>CGST ({(activeInvoice.lines[0]?.gstRate ?? 18) / 2}%)</span><strong>{money(Math.floor(activeInvoice.taxAmount / 2))}</strong></div><div><span>SGST / UTGST ({(activeInvoice.lines[0]?.gstRate ?? 18) / 2}%)</span><strong>{money(activeInvoice.taxAmount - Math.floor(activeInvoice.taxAmount / 2))}</strong></div></>)}<div className="shop-invoice-grand"><span>Total payable</span><strong>{money(activeInvoice.total)}</strong></div><div><span>Payment status</span><strong>Not processed</strong></div></div>
+    <div className="shop-invoice-totals"><div><span>Taxable value</span><strong>{money(activeInvoice.taxableValue)}</strong></div>{activeInvoice.taxAmount > 0 && invoiceBreakup.map(row => row.igst > 0
+      ? <div key={`igst-${row.rate}`}><span>IGST ({row.rate}%)</span><strong>{money(row.igst)}</strong></div>
+      : <Fragment key={`gst-${row.rate}`}><div><span>CGST ({row.rate / 2}%)</span><strong>{money(row.cgst)}</strong></div><div><span>SGST / UTGST ({row.rate / 2}%)</span><strong>{money(row.sgst)}</strong></div></Fragment>)}<div className="shop-invoice-grand"><span>Total payable</span><strong>{money(activeInvoice.total)}</strong></div><div><span>Payment status</span><strong>Not processed</strong></div></div>
     <footer className="shop-invoice-footer"><p>Thank you for shopping with us.</p><span>{activeInvoice.shop.legalName || activeInvoice.shop.shopName}</span><div className="shop-signature-line">Authorized signature</div><small>Invoice calculations and payment records require verification before use for accounting or tax filing.</small></footer>
   </section>}
   </>;

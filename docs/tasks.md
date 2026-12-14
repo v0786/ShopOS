@@ -1,6 +1,6 @@
 # ShopOS task board
 
-This file is the short actionable queue. The complete requirement/status map and phase exit gates live in [implementation-plan.md](implementation-plan.md); it is the status source of truth.
+This file is the short actionable queue. [PRD.md](PRD.md) Section 17 is the phase-order authority; [implementation-plan.md](implementation-plan.md) maps repository status to those phases.
 
 ## Current state
 
@@ -9,12 +9,17 @@ This file is the short actionable queue. The complete requirement/status map and
 - [x] Add setup status screen and baseline documentation.
 - [x] Add the MVP implementation guide and reusable documentation review prompt.
 - [x] Verify tests, typecheck, lint, build, dependency audit, and secret sentinel absence.
-- [x] Complete Phase 1 schema, tenancy, stores, RLS, seed, and 15 allowed/denied integration tests.
-- [x] Implement multi-store Dashboard, selectors, and onboarding AuthScreen components with automated tests.
-- [ ] Connect production/cloud Supabase project and complete browser session recovery flow.
-- [ ] Begin Phase 2: Catalog and inventory schema, store pricing, and IMEI tracking models.
+- [x] Complete PRD Phase 1 repository audit and architecture baseline (`docs/AUDIT.md`, `docs/ARCHITECTURE.md`, `docs/implementation-plan.md`).
+- [x] Remediation pass (9 December 2026): tenant-scoped browser storage, session restore/sign-out fixes, shared GST service, consistent invoice tax snapshots, CSV formula neutralization, PDF resource cleanup, and database/RLS coverage for the business-records migration. Verified: 60/60 tests, typecheck, lint (warnings only), production build.
+- [x] Complete PRD Phase 2: universal core registry, module contracts/dependencies, tenant configuration, adapter-driven navigation, dashboard widget configuration, and backend authorization checks. Local verification is recorded in `docs/implementation-plan.md`.
+- [x] Complete PRD Phase 3 onboarding locally: persist business/invoice profile, GST/payment preferences, and first-branch details through validated RPCs; configure registry-selected modules; offer private tenant-scoped logo setup after paid activation. See `docs/implementation-plan.md` for verification and hosted-deployment limits.
+- [ ] Wire remaining server-owned inventory/receipt/sale services and write RPCs into the UI; current stock and sales still remain browser-local.
+- [x] Start Phase 4 shared catalog: organization-scoped product reads, owner/admin create/update, soft archive, and search. Existing local demo inventory is preserved and clearly separated; see `docs/implementation-plan.md`.
+- [ ] Define customer contact access scope (organization roles and branch assignments) before wiring the PII-bearing customer table to the UI.
+- [ ] Implement password recovery and the post-link password update screen.
+- [ ] Verify live Supabase project state before any hosted deployment or production claim.
 
-## Completed task: Phase 1 schema and access design
+## Existing foundation (implemented before the UBOS audit)
 
 **Delivered:**
 1. Defined profiles, organizations, memberships, stores, store assignments, and platform admins schema in `supabase/migrations/20261013000001_phase1_foundation_and_multitenancy.sql`.
@@ -22,12 +27,18 @@ This file is the short actionable queue. The complete requirement/status map and
 3. RLS policies with least-privilege grants and SECURITY DEFINER helper functions (`is_platform_admin`, `is_active_member`, `has_org_role`, `has_store_access`).
 4. Trusted atomic self-service onboarding RPC `create_organization_with_store`.
 5. Seed fixtures in `supabase/seed.sql` for Apex Mobiles and Star Cellular with multiple stores, active/deactivated staff, and a platform admin.
-6. 15 automated database integration tests in `src/data/database.test.ts` executing real PostgreSQL via PGlite in Vitest.
+6. Automated database integration tests in `src/data/database.test.ts` executing real PostgreSQL via PGlite in Vitest (25 cases across tenancy, trials/config, and business-record RLS).
 7. Mobile-first Dashboard (`src/components/Dashboard.tsx`) with organization/store selectors and AuthScreen (`src/components/AuthScreen.tsx`) with unit tests.
 
-## Next task: Phase 2 catalog and device tracking schema design
+## Phase 2 delivered
 
-**Goal:** Settle data model for products, categories, brands, models, SKUs, barcodes, store pricing, reorder thresholds, and tracked IMEI/serial units.
+Module capability/configuration-needs metadata is descriptive and does not grant permissions. Navigation and dashboard widgets resolve only through frontend-owned adapters. User role checks and subscription entitlements remain distinct; no paid entitlement enforcement was added. The authorized configuration RPC and RLS remain the server-side authority for workspace configuration.
+
+**Gate:** Phase 2 implementation and local verification are complete. The owner's “continue building” instruction authorizes Phase 3. Hosted migration application and live Supabase policy verification are not included.
+
+## Phase 3 onboarding
+
+`organization_business_settings` and `complete_business_onboarding(...)` persist the business/invoice profile, GST/payment preferences, and first-branch contact/address details. The onboarding flow loads the registry, displays planned industries, lets the owner select eligible modules, and saves through the validated workspace-configuration RPC. Direct authenticated table updates are revoked; the billing form uses a validated owner/admin RPC. A private tenant-scoped logo prompt is available after paid annual activation. Local PGlite/UI coverage and independent review are recorded in `docs/implementation-plan.md`. Only mobile-shop is currently available; hosted migration/storage behavior is unverified. Phase 3 is complete locally at the owner approval gate.
 
 ## Decisions needed before dependent work
 
@@ -44,8 +55,9 @@ Record options, recommendation, affected modules/data, and approval needed befor
 
 ## Later phase queue
 
-- **Phase 2:** Catalog, store inventory, tracked devices, stock movements/counts, concurrency, idempotency.
-- **Phase 3:** Transactional billing, invoices, payments, returns/refunds, IMEI sale protection.
-- **Phase 4:** Purchasing, customers/ledgers, expenses, reconciled reports.
-- **Phase 5:** Repair lifecycle, stock transfers, granular permissions/audit.
-- **Phase 6:** PWA/offline drafts, subscriptions/webhooks, platform administration, monitoring, backup/restore, production release gates.
+- **PRD Phase 3:** Business onboarding and tenant setup.
+- **PRD Phase 4:** Shared business engines.
+- **PRD Phase 5:** Grocery and grain modules.
+- **PRD Phase 6:** Mobile shop and salon modules.
+- **PRD Phase 7:** Clinic, restaurant, and remaining industries.
+- **PRD Phase 8:** Advanced platform capabilities and production readiness.
