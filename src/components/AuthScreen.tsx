@@ -43,10 +43,23 @@ function getErrorMessage(error: unknown, fallback: string): string {
 
 function getAuthErrorMessage(error: unknown, fallback: string): string {
   const message = getErrorMessage(error, fallback)
-  if (/could not find the table ['"]?public\.organizations['"]? in the schema cache/i.test(message)) {
-    return 'ShopOS signed you in, but your workspace could not load. The Supabase project may be missing its workspace database migration or may need its API schema cache refreshed. Please try again shortly; if this continues, contact your ShopOS administrator.'
+  if (/invalid login credentials|invalid email or password|email or password is incorrect/i.test(message)) {
+    return 'The email or password you entered is incorrect. Check your details or reset your password and try again.'
   }
-  return message
+  if (/user not found|no user found|account .*not found|email .*not associated/i.test(message)) {
+    return 'We could not find an account with that email. Check the address or create a new account.'
+  }
+  if (/email not confirmed|email.*not verified/i.test(message)) {
+    return 'Please confirm your email using the link we sent you, then sign in again.'
+  }
+  if (/already registered|already exists|user already exists/i.test(message)) {
+    return 'An account with this email already exists. Sign in or reset your password.'
+  }
+  if (/could not find the table ['"]?public\.(?:profiles|organizations)['"]? in the schema cache|relation ['"]?public\.(?:profiles|organizations)['"]? does not exist/i.test(message)) {
+    return 'We could not finish setting up your account. Please try again shortly. If this keeps happening, contact support.'
+  }
+  // Never show raw backend, database, or provider details in the authentication UI.
+  return fallback
 }
 
 export const AuthScreen: React.FC<AuthScreenProps> = ({ onSignIn, onSignUpAndOnboard, onOAuthSignIn, onResetPassword, onCompletePasswordReset, emailVerified = false, onEmailVerifiedContinue, recoveryMode = false, onCancel }) => {
@@ -133,7 +146,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onSignIn, onSignUpAndOnb
       })
       if (result === 'confirmation_pending') setConfirmationPending(true)
     } catch (err: unknown) {
-      setError(getAuthErrorMessage(err, 'Authentication error'))
+      setError(getAuthErrorMessage(err, 'We could not complete that request. Check your details and try again.'))
     } finally {
       setLoading(false)
     }
