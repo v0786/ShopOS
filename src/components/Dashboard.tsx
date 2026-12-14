@@ -95,6 +95,7 @@ function ShopDetailsSettings({ shopProfile, onSave }: { shopProfile: ShopBusines
 
 export interface DashboardProps {
   userProfile?: Profile | null
+  displayName?: string
   userRole?: OrgRole
   userId?: string
   organizations: Organization[]
@@ -143,7 +144,7 @@ function resolveRouteStatus(
     : 'not-found'
 }
 
-export const Dashboard: React.FC<DashboardProps> = ({ userProfile, userRole = 'owner', userId, organizations, activeOrganization, stores, activeStore, workspaceConfigurationState, navigationAdapterRegistry = navigationAdapters, onSaveWorkspaceConfiguration, onRetryWorkspaceConfiguration, onSelectOrganization, onSelectStore, onOpenBilling, onOpenPlatformBilling, onSignOut, onReturnToSetup }) => {
+export const Dashboard: React.FC<DashboardProps> = ({ userProfile, displayName, userRole = 'owner', userId, organizations, activeOrganization, stores, activeStore, workspaceConfigurationState, navigationAdapterRegistry = navigationAdapters, onSaveWorkspaceConfiguration, onRetryWorkspaceConfiguration, onSelectOrganization, onSelectStore, onOpenBilling, onOpenPlatformBilling, onSignOut, onReturnToSetup }) => {
   const useLegacyNavigation = workspaceConfigurationState === undefined
   const workspace = workspaceConfigurationState?.status === 'ready' ? workspaceConfigurationState.data : undefined
   const visibleSections = useMemo(
@@ -235,9 +236,10 @@ export const Dashboard: React.FC<DashboardProps> = ({ userProfile, userRole = 'o
   const selectedDescription = section === 'Dashboard' && workspace
     ? `${workspace.registry.industries.find(industry => industry.industry_id === workspace.configuration.industry_id)?.name || 'Business'} workspace overview.`
     : selectedNavigation?.description || ''
-  const headingTitle = routeStatus === 'forbidden' ? 'Access denied' : routeStatus === 'not-found' ? 'Page not found' : section === 'Dashboard' ? activeOrganization?.name || 'Shop Workspace' : section
-  const headingEyebrow = routeStatus ? `SHOPOS · ${routeStatus === 'forbidden' ? 'ACCESS DENIED' : 'NOT FOUND'}` : section === 'Dashboard' ? `${workspace?.registry.industries.find(industry => industry.industry_id === workspace.configuration.industry_id)?.name || 'BUSINESS'} WORKSPACE`.toUpperCase() : `SHOPOS · ${section.toUpperCase()}`
-  const headingDescription = routeStatus ? 'Return to your workspace dashboard to continue.' : section === 'Dashboard' ? `${selectedDescription} Branch: ${activeStore?.name || 'No store assigned'} (${activeStore?.code || '—'}).` : selectedDescription
+  const greetingName = displayName || userProfile?.full_name || staffProfile.name || 'there'
+  const headingTitle = routeStatus === 'forbidden' ? 'Access denied' : routeStatus === 'not-found' ? 'Page not found' : section === 'Dashboard' ? `Welcome, ${greetingName}` : section
+  const headingEyebrow = routeStatus ? `SHOPOS · ${routeStatus === 'forbidden' ? 'ACCESS DENIED' : 'NOT FOUND'}` : section === 'Dashboard' ? `${activeStore?.name || 'ACTIVE STORE'} · ${activeStore?.code || '—'}`.toUpperCase() : `SHOPOS · ${section.toUpperCase()}`
+  const headingDescription = routeStatus ? 'Return to your workspace dashboard to continue.' : section === 'Dashboard' ? `${activeOrganization?.name || 'Your ShopOS workspace'} · ${selectedDescription}` : selectedDescription
 
   if (workspaceConfigurationState?.status === 'loading') {
     return <main className="workspace-config-status" role="status">Loading workspace configuration…</main>
@@ -274,7 +276,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ userProfile, userRole = 'o
           <label className="shopos-select-label"><span className="sr-only">Active Store</span><select aria-label="Active Store" value={activeStore?.id || ''} onChange={event => onSelectStore(event.target.value)}>{stores.map(store => <option key={store.id} value={store.id}>{store.name} ({store.code})</option>)}</select></label>
           {onOpenBilling && <button type="button" className="shopos-signout" onClick={onOpenBilling}>Subscription</button>}
           {isPlatformAdmin && onOpenPlatformBilling && <button type="button" className="shopos-signout" onClick={onOpenPlatformBilling}><ShieldCheck size={15} /> Platform billing</button>}
-          <button type="button" className="shopos-user" onClick={() => { setSettingsTab('Profile'); navigate('Settings') }} aria-label="Open staff profile"><span>{(userProfile?.full_name || staffProfile.name).split(' ').map(part => part[0]).slice(0, 2).join('')}</span><strong>{userProfile?.full_name || staffProfile.name}<small>{userRole}</small></strong></button>
+          <button type="button" className="shopos-user" onClick={() => { setSettingsTab('Profile'); navigate('Settings') }} aria-label="Open staff profile"><span>{greetingName.split(' ').map(part => part[0]).slice(0, 2).join('')}</span><strong>{greetingName}<small>{userRole}</small></strong></button>
           {onSignOut && <button type="button" className="shopos-signout" onClick={() => void onSignOut()}>Sign out</button>}
         </div>
       </header>

@@ -18,11 +18,19 @@ export interface AppProps {
   initialView?: 'setup' | 'dashboard' | 'auth' | 'onboarding'
 }
 
+function getUserDisplayName(user: { email?: string; user_metadata?: Record<string, unknown> } | null): string {
+  const metadataName = user?.user_metadata?.full_name || user?.user_metadata?.name
+  return typeof metadataName === 'string' && metadataName.trim()
+    ? metadataName.trim()
+    : user?.email?.split('@')[0] || 'there'
+}
+
 function App({ initialView = 'setup' }: AppProps) {
   const emailVerificationRedirect = new URLSearchParams(window.location.search).get('email_verified') === '1'
   const [view, setView] = useState<'setup' | 'dashboard' | 'auth' | 'onboarding' | 'pricing' | 'workspace-billing'>(emailVerificationRedirect ? 'auth' : initialView)
 
   const [currentUserId, setCurrentUserId] = useState('')
+  const [currentUserName, setCurrentUserName] = useState('')
   const [organizations, setOrganizations] = useState<Organization[]>([])
   const [memberships, setMemberships] = useState<OrganizationMembership[]>([])
   const [storesByOrganization, setStoresByOrganization] = useState<Record<string, Store[]>>({})
@@ -45,7 +53,16 @@ function App({ initialView = 'setup' }: AppProps) {
       organizationService.getMyOrganizations(),
       organizationService.getMyMemberships(),
     ])
-    setCurrentUserId(user?.id ?? '')
+    if (!user) {
+      setView('auth')
+      return false
+    }
+    if (!user.email_confirmed_at) {
+      setView('auth')
+      return false
+    }
+    setCurrentUserId(user.id)
+    setCurrentUserName(getUserDisplayName(user))
     const activeMemberships = myMemberships.filter(membership => membership.status === 'active')
     const roleByOrganization = Object.fromEntries(activeMemberships.map(membership => [membership.organization_id, membership.role]))
     const accessibleOrganizations = myOrganizations.filter(organization => Boolean(roleByOrganization[organization.id]))
@@ -165,7 +182,8 @@ function App({ initialView = 'setup' }: AppProps) {
     await authService.signIn(email, pass)
     const user = await authService.getCurrentUser()
     if (user) {
-      const name = String(user.user_metadata?.full_name || user.email?.split('@')[0] || 'Shop owner')
+      const name = getUserDisplayName(user)
+      setCurrentUserName(name)
       await authService.ensureProfile(user.id, name, String(user.user_metadata?.phone || '') || undefined)
     }
     await hydrateWorkspace()
@@ -179,7 +197,8 @@ function App({ initialView = 'setup' }: AppProps) {
     window.history.replaceState(null, '', `${url.pathname}${url.search}`)
     if (session) {
       const user = session.user
-      const name = String(user.user_metadata?.full_name || user.email?.split('@')[0] || 'Shop owner')
+      const name = getUserDisplayName(user)
+      setCurrentUserName(name)
       await authService.ensureProfile(user.id, name, String(user.user_metadata?.phone || '') || undefined)
       await hydrateWorkspace()
     } else {
@@ -208,6 +227,7 @@ function App({ initialView = 'setup' }: AppProps) {
     // Defer all organization writes until the user has authenticated.
     if (!signUp.session) return 'confirmation_pending'
     if (!signUp.user) throw new Error('Supabase did not return the new account. Please retry sign-in.')
+    setCurrentUserName(getUserDisplayName(signUp.user))
     await authService.ensureProfile(signUp.user.id, params.fullName)
 
     const result = await organizationService.createOrganizationWithStore({
@@ -377,6 +397,7 @@ function App({ initialView = 'setup' }: AppProps) {
         activeStore={activeStore}
         userRole={role}
         userId={currentUserId}
+        displayName={currentUserName}
         workspaceConfigurationState={workspaceConfigurationState}
         onSaveWorkspaceConfiguration={handleSaveWorkspaceConfiguration}
         onRetryWorkspaceConfiguration={() => setConfigurationReload(value => value + 1)}
