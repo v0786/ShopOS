@@ -28,3 +28,6 @@ dist-ssr
 
 # Supabase CLI
 supabase/.temp
+
+# Local AI agent scratch space (screenshots, attachments)
+.gemini/

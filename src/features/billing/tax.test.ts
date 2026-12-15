@@ -73,4 +73,20 @@ describe('calculateInvoiceTax', () => {
     expect(roundMoney(1.004)).toBe(1)
     expect(roundMoney(Number.NaN)).toBe(0)
   })
+
+  it('extracts GST for tax-inclusive pricing and marks non-taxable items as exempt', () => {
+    const summary = calculateInvoiceTax(
+      [
+        { quantity: 1, unitPrice: 1180, gstRate: 18, isTaxable: true },
+        { quantity: 1, unitPrice: 500, gstRate: 18, isTaxable: false },
+      ],
+      { taxEnabled: true, interState: false, priceTaxMode: 'inclusive' },
+    )
+
+    expect(summary.lines[0]).toMatchObject({ taxableValue: 1000, taxAmount: 180, taxRate: 18, taxCategory: 'taxable' })
+    expect(summary.lines[1]).toMatchObject({ taxableValue: 500, taxAmount: 0, taxRate: 0, taxCategory: 'exempt' })
+    expect(summary.taxableSubtotal).toBe(1500)
+    expect(summary.taxTotal).toBe(180)
+    expect(summary.total).toBe(1680)
+  })
 })

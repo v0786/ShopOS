@@ -48,8 +48,9 @@ export const organizationService = {
     invoicePrefix: string
     gstRegistered: boolean
     paymentMethods: string[]
+    discoverySource: string
   }): Promise<void> {
-    const { error } = await supabase.rpc('complete_business_onboarding', {
+    const { error } = await supabase.rpc('complete_business_onboarding_with_discovery_source', {
       p_organization_id: params.organizationId,
       p_store_id: params.storeId,
       p_shop_name: params.shopName,
@@ -65,6 +66,7 @@ export const organizationService = {
       p_invoice_prefix: params.invoicePrefix,
       p_gst_registered: params.gstRegistered,
       p_payment_methods: params.paymentMethods,
+      p_discovery_source: params.discoverySource,
     })
     if (error) throw error
   },

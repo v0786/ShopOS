@@ -168,6 +168,21 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
       'supabase/migrations/20261213000001_business_onboarding_profile.sql'
     ), 'utf8')
     await db.exec(onboardingMigration)
+    const discoverySourceMigration = fs.readFileSync(path.resolve(
+      process.cwd(),
+      'supabase/migrations/20261215000001_google_signup_discovery_source.sql'
+    ), 'utf8')
+    await db.exec(discoverySourceMigration)
+    const threeMonthTrialsMigration = fs.readFileSync(path.resolve(
+      process.cwd(),
+      'supabase/migrations/20261215000002_three_month_business_trials.sql'
+    ), 'utf8')
+    await db.exec(threeMonthTrialsMigration)
+    const phase4RpcsMigration = fs.readFileSync(path.resolve(
+      process.cwd(),
+      'supabase/migrations/20261215000003_phase4_inventory_and_sales_rpcs.sql'
+    ), 'utf8')
+    await db.exec(phase4RpcsMigration)
   }, 30_000)
 
   describe('Self-service Onboarding (create_organization_with_store)', () => {
@@ -1036,6 +1051,446 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
       expect(invoice.rows[0]).toMatchObject({ taxable_amount: '5389.20', igst_amount: '970.06', total_amount: '6359.26', amount_paise: 635926 })
       const redeemed = await db.query(`SELECT code,status,discount_amount FROM public.subscription_promotion_redemptions WHERE attempt_id='${attempt.attempt_id}'`)
       expect(redeemed.rows[0]).toEqual({ code: 'START10', status: 'reserved', discount_amount: '598.80' })
+    })
+  })
+
+  describe('Google Signup Discovery Source & Three-Month Business Trials', () => {
+    it('persists valid discovery_source, rejects invalid source, and denies non-owners', async () => {
+      await queryAsUser(APEX_OWNER, `SELECT public.complete_business_onboarding_with_discovery_source(
+        '${APEX_ORG}', '${APEX_STORE_DT}', 'Apex Mobiles', 'Apex Retail Pvt Ltd', 'accounts@apex.example',
+        '+919876543210', '27ABCDE1234F1Z5', '12 Market Road', 'Mumbai', '400001',
+        'Maharashtra', '27', 'AP', true, ARRAY['cash','upi','card']::text[], 'Search'
+      )`)
+
+      const settings = await queryAsUser(
+        APEX_OWNER,
+        `SELECT discovery_source, onboarding_completed_at IS NOT NULL AS completed
+         FROM public.organization_business_settings WHERE organization_id='${APEX_ORG}'`
+      )
+      expect(settings[0]).toEqual({ discovery_source: 'search', completed: true })
+
+      await expect(queryAsUser(APEX_OWNER, `SELECT public.complete_business_onboarding_with_discovery_source(
+        '${APEX_ORG}', '${APEX_STORE_DT}', 'Apex Mobiles', 'Apex Retail Pvt Ltd', 'accounts@apex.example',
+        '+919876543210', '27ABCDE1234F1Z5', '12 Market Road', 'Mumbai', '400001',
+        'Maharashtra', '27', 'AP', true, ARRAY['cash']::text[], 'billboard'
+      )`)).rejects.toThrow(/valid signup source/)
+
+      await expect(queryAsUser(APEX_ADMIN, `SELECT public.complete_business_onboarding_with_discovery_source(
+        '${APEX_ORG}', '${APEX_STORE_DT}', 'Apex Mobiles', 'Apex Retail Pvt Ltd', 'accounts@apex.example',
+        '+919876543210', '27ABCDE1234F1Z5', '12 Market Road', 'Mumbai', '400001',
+        'Maharashtra', '27', 'AP', true, ARRAY['cash']::text[], 'friend'
+      )`)).rejects.toThrow(/active workspace owner/)
+    })
+
+    it('grants a three-month default trial on new organization creation', async () => {
+      await db.exec(`
+        INSERT INTO auth.users (id, email) VALUES ('${UNREGISTERED_USER}', 'trial_owner@shopos.local');
+        INSERT INTO public.profiles (id, full_name) VALUES ('${UNREGISTERED_USER}', 'Trial Owner');
+      `)
+
+      const created = await queryAsUser(
+        UNREGISTERED_USER,
+        `SELECT public.create_organization_with_store('Trial Mart', 'trial-mart', 'Main', 'TM-01') AS data`
+      )
+      const orgId = (created[0] as any).data.organization_id
+
+      const sub = await db.query(
+        `SELECT status,
+                trial_ends_at >= now() + interval '88 days' AS at_least_three_months,
+                trial_ends_at <= now() + interval '94 days' AS at_most_three_months
+         FROM public.organization_subscriptions WHERE organization_id = $1`,
+        [orgId]
+      )
+      expect(sub.rows[0]).toEqual({
+        status: 'trialing',
+        at_least_three_months: true,
+        at_most_three_months: true,
+      })
+    })
+  })
+
+  describe('Phase 4 Transactional Inventory and Sales RPCs', () => {
+    const APEX_TRACKED_PRODUCT = '30000000-0000-0000-0000-000000000011'
+    const APEX_SIMPLE_PRODUCT = '30000000-0000-0000-0000-000000000012'
+    const STAR_TRACKED_PRODUCT = '30000000-0000-0000-0000-000000000021'
+
+    async function seedPhase4Catalog() {
+      await db.exec(`
+        UPDATE public.organization_business_settings
+        SET gstin = '29ABCDE1234F1Z5', state_code = '29', invoice_prefix = 'APX', price_tax_mode = 'exclusive'
+        WHERE organization_id = '${APEX_ORG}';
+
+        INSERT INTO public.products (
+          id, organization_id, name, model, variant, hsn, is_taxable, gst_rate,
+          tracks_imei, tracks_serial, default_selling_price, default_purchase_price, is_active
+        ) VALUES
+          ('${APEX_TRACKED_PRODUCT}', '${APEX_ORG}', 'Apex Pro Phone', 'Pro 1', '256GB', '8517', true, 18, true, false, 1000, 800, true),
+          ('${APEX_SIMPLE_PRODUCT}', '${APEX_ORG}', 'Apex USB Cable', 'USB-C', '1m', '8544', true, 18, false, false, 500, 250, true),
+          ('${STAR_TRACKED_PRODUCT}', '${STAR_ORG}', 'Star Pro Phone', 'Star X', '128GB', '8517', true, 18, true, false, 1500, 1200, true);
+      `)
+    }
+
+    it('post_stock_receipt atomically increments inventory, creates units and movement, handles idempotency, and enforces security', async () => {
+      await seedPhase4Catalog()
+      const idemKey = '40000000-0000-0000-0000-000000000001'
+      const linesJson = JSON.stringify([
+        {
+          product_id: APEX_TRACKED_PRODUCT,
+          quantity: 2,
+          unit_cost: 800,
+          units: [
+            { imei: '111111111111111' },
+            { imei: '222222222222222' },
+          ],
+        },
+      ])
+
+      const first = await queryAsUser(
+        APEX_ADMIN,
+        `SELECT public.post_stock_receipt(
+          '${APEX_ORG}', '${APEX_STORE_DT}', 'Metro Distributors', NULL,
+          'SUP-INV-001', '2026-12-15', 'manual', '${idemKey}', 'hash-receipt-1', $1::jsonb
+        ) AS res`,
+        [linesJson]
+      )
+      const firstRes = (first[0] as any).res
+      expect(firstRes.duplicate).toBe(false)
+      expect(firstRes.line_count).toBe(1)
+
+      const inv = await queryAsUser(
+        APEX_ADMIN,
+        `SELECT quantity_on_hand, purchase_price FROM public.store_inventory
+         WHERE organization_id='${APEX_ORG}' AND store_id='${APEX_STORE_DT}' AND product_id='${APEX_TRACKED_PRODUCT}'`
+      )
+      expect(inv[0]).toEqual({ quantity_on_hand: 2, purchase_price: '800.00' })
+
+      const units = await queryAsUser(
+        APEX_ADMIN,
+        `SELECT imei, status FROM public.inventory_units
+         WHERE organization_id='${APEX_ORG}' AND store_id='${APEX_STORE_DT}' AND product_id='${APEX_TRACKED_PRODUCT}'
+         ORDER BY imei`
+      )
+      expect(units).toEqual([
+        { imei: '111111111111111', status: 'in_stock' },
+        { imei: '222222222222222', status: 'in_stock' },
+      ])
+
+      const movements = await queryAsUser(
+        APEX_ADMIN,
+        `SELECT quantity_delta, movement_type, source_type, source_id
+         FROM public.stock_movements
+         WHERE organization_id='${APEX_ORG}' AND store_id='${APEX_STORE_DT}' AND product_id='${APEX_TRACKED_PRODUCT}'`
+      )
+      expect(movements).toEqual([
+        { quantity_delta: 2, movement_type: 'receipt', source_type: 'stock_receipt', source_id: firstRes.receipt_id },
+      ])
+
+      // Idempotent replay
+      const replay = await queryAsUser(
+        APEX_ADMIN,
+        `SELECT public.post_stock_receipt(
+          '${APEX_ORG}', '${APEX_STORE_DT}', 'Metro Distributors', NULL,
+          'SUP-INV-001', '2026-12-15', 'manual', '${idemKey}', 'hash-receipt-1', $1::jsonb
+        ) AS res`,
+        [linesJson]
+      )
+      expect((replay[0] as any).res).toEqual({ receipt_id: firstRes.receipt_id, duplicate: true })
+      const invAfterReplay = await queryAsUser(
+        APEX_ADMIN,
+        `SELECT quantity_on_hand FROM public.store_inventory
+         WHERE organization_id='${APEX_ORG}' AND store_id='${APEX_STORE_DT}' AND product_id='${APEX_TRACKED_PRODUCT}'`
+      )
+      expect(invAfterReplay[0].quantity_on_hand).toBe(2)
+
+      // Request hash mismatch rejection
+      await expect(queryAsUser(
+        APEX_ADMIN,
+        `SELECT public.post_stock_receipt(
+          '${APEX_ORG}', '${APEX_STORE_DT}', 'Metro Distributors', NULL,
+          'SUP-INV-001', '2026-12-15', 'manual', '${idemKey}', 'hash-mismatch', $1::jsonb
+        )`,
+        [linesJson]
+      )).rejects.toThrow(/Idempotency key reused with a different payload/)
+
+      // Duplicate supplier/invoice rejection with a new idempotency key
+      await expect(queryAsUser(
+        APEX_ADMIN,
+        `SELECT public.post_stock_receipt(
+          '${APEX_ORG}', '${APEX_STORE_DT}', '  metro distributors ', NULL,
+          'sup-inv-001', '2026-12-15', 'manual', '40000000-0000-0000-0000-000000000002', 'hash-receipt-2', $1::jsonb
+        )`,
+        [linesJson]
+      )).rejects.toThrow(/Supplier invoice has already been posted/)
+
+      // Staff denial, unassigned/cross-tenant branch denial
+      await expect(queryAsUser(
+        APEX_STAFF1,
+        `SELECT public.post_stock_receipt(
+          '${APEX_ORG}', '${APEX_STORE_DT}', 'Other', NULL,
+          'SUP-INV-002', '2026-12-15', 'manual', '40000000-0000-0000-0000-000000000003', 'hash-3', $1::jsonb
+        )`,
+        [linesJson]
+      )).rejects.toThrow(/Only active organization owners or admins/)
+
+      await expect(queryAsUser(
+        APEX_OWNER,
+        `SELECT public.post_stock_receipt(
+          '${APEX_ORG}', '${STAR_STORE_CTR}', 'Other', NULL,
+          'SUP-INV-003', '2026-12-15', 'manual', '40000000-0000-0000-0000-000000000004', 'hash-4', $1::jsonb
+        )`,
+        [linesJson]
+      )).rejects.toThrow(/Store access required/)
+
+      await expect(queryAsUser(
+        STAR_OWNER,
+        `SELECT public.post_stock_receipt(
+          '${APEX_ORG}', '${APEX_STORE_DT}', 'Other', NULL,
+          'SUP-INV-004', '2026-12-15', 'manual', '40000000-0000-0000-0000-000000000005', 'hash-5', $1::jsonb
+        )`,
+        [linesJson]
+      )).rejects.toThrow(/Only active organization owners or admins/)
+    })
+
+    it('adjust_store_inventory allows owner/admin adjustments, rejects negative stock, and denies staff', async () => {
+      await seedPhase4Catalog()
+
+      const added = await queryAsUser(
+        APEX_OWNER,
+        `SELECT quantity_on_hand FROM public.adjust_store_inventory(
+          '${APEX_ORG}', '${APEX_STORE_DT}', '${APEX_SIMPLE_PRODUCT}', 5, 'Opening stock count'
+        )`
+      )
+      expect(added[0].quantity_on_hand).toBe(5)
+
+      const reduced = await queryAsUser(
+        APEX_ADMIN,
+        `SELECT quantity_on_hand FROM public.adjust_store_inventory(
+          '${APEX_ORG}', '${APEX_STORE_DT}', '${APEX_SIMPLE_PRODUCT}', -2, 'Damaged in transit'
+        )`
+      )
+      expect(reduced[0].quantity_on_hand).toBe(3)
+
+      const movements = await queryAsUser(
+        APEX_OWNER,
+        `SELECT quantity_delta, movement_type, reason FROM public.stock_movements
+         WHERE organization_id='${APEX_ORG}' AND store_id='${APEX_STORE_DT}' AND product_id='${APEX_SIMPLE_PRODUCT}'
+         ORDER BY created_at, quantity_delta DESC`
+      )
+      expect(movements).toHaveLength(2)
+      expect(movements.map(m => ({ delta: m.quantity_delta, type: m.movement_type }))).toEqual([
+        { delta: 5, type: 'adjustment' },
+        { delta: -2, type: 'adjustment' },
+      ])
+
+      // Negative resulting stock rejection
+      await expect(queryAsUser(
+        APEX_OWNER,
+        `SELECT public.adjust_store_inventory(
+          '${APEX_ORG}', '${APEX_STORE_DT}', '${APEX_SIMPLE_PRODUCT}', -4, 'Over-reduction'
+        )`
+      )).rejects.toThrow(/Insufficient stock for inventory adjustment/)
+
+      // Staff denial & cross-tenant denial
+      await expect(queryAsUser(
+        APEX_STAFF1,
+        `SELECT public.adjust_store_inventory(
+          '${APEX_ORG}', '${APEX_STORE_DT}', '${APEX_SIMPLE_PRODUCT}', 1, 'Staff attempt'
+        )`
+      )).rejects.toThrow(/Only active organization owners or admins/)
+
+      await expect(queryAsUser(
+        STAR_OWNER,
+        `SELECT public.adjust_store_inventory(
+          '${APEX_ORG}', '${APEX_STORE_DT}', '${APEX_SIMPLE_PRODUCT}', 1, 'Cross-tenant attempt'
+        )`
+      )).rejects.toThrow(/Only active organization owners or admins/)
+    })
+
+    it('create_sale and create_sale_return handle stock, CGST/SGST vs IGST, idempotency, unit lifecycle, rollbacks, and denials', async () => {
+      await seedPhase4Catalog()
+
+      // Receipt 2 tracked phones + 5 cables into APEX_STORE_DT
+      await queryAsUser(
+        APEX_OWNER,
+        `SELECT public.post_stock_receipt(
+          '${APEX_ORG}', '${APEX_STORE_DT}', 'Metro Distributors', NULL,
+          'SUP-SALE-001', '2026-12-15', 'manual', '41000000-0000-0000-0000-000000000001', 'hash-seed-1', $1::jsonb
+        )`,
+        [JSON.stringify([
+          {
+            product_id: APEX_TRACKED_PRODUCT,
+            quantity: 2,
+            unit_cost: 800,
+            units: [{ imei: '333333333333333' }, { imei: '444444444444444' }],
+          },
+          {
+            product_id: APEX_SIMPLE_PRODUCT,
+            quantity: 5,
+            unit_cost: 250,
+          },
+        ])]
+      )
+
+      const unitRows = await queryAsUser(
+        APEX_OWNER,
+        `SELECT id, imei FROM public.inventory_units
+         WHERE organization_id='${APEX_ORG}' AND product_id='${APEX_TRACKED_PRODUCT}' ORDER BY imei`
+      )
+      const unit1Id = unitRows[0].id
+      const unit2Id = unitRows[1].id
+
+      // 1. Intra-state sale by assigned staff (CGST + SGST)
+      const intraLines = JSON.stringify([
+        { product_id: APEX_TRACKED_PRODUCT, quantity: 1, unit_ids: [unit1Id] },
+      ])
+      const intraSale = await queryAsUser(
+        APEX_STAFF1,
+        `SELECT public.create_sale(
+          '${APEX_ORG}', '${APEX_STORE_DT}', NULL, 'Walk-in Intra', '+919900001111',
+          'MG Road', '29', '', 'upi', '50000000-0000-0000-0000-000000000001', 'sale-hash-1', $1::jsonb
+        ) AS res`,
+        [intraLines]
+      )
+      const intraRes = (intraSale[0] as any).res
+      expect(intraRes).toMatchObject({ total: 1180, tax_total: 180, duplicate: false })
+
+      const intraRow = await queryAsUser(
+        APEX_OWNER,
+        `SELECT tax_snapshot FROM public.sales WHERE id='${intraRes.sale_id}'`
+      )
+      expect(intraRow[0].tax_snapshot).toMatchObject({
+        tax_enabled: true,
+        inter_state: false,
+        cgst_total: 90,
+        sgst_total: 90,
+        igst_total: 0,
+      })
+
+      // Idempotent replay returns duplicate: true and does not decrement stock again
+      const intraReplay = await queryAsUser(
+        APEX_STAFF1,
+        `SELECT public.create_sale(
+          '${APEX_ORG}', '${APEX_STORE_DT}', NULL, 'Walk-in Intra', '+919900001111',
+          'MG Road', '29', '', 'upi', '50000000-0000-0000-0000-000000000001', 'sale-hash-1', $1::jsonb
+        ) AS res`,
+        [intraLines]
+      )
+      expect((intraReplay[0] as any).res).toMatchObject({ sale_id: intraRes.sale_id, duplicate: true })
+
+      // 2. Inter-state sale (IGST)
+      const interLines = JSON.stringify([
+        { product_id: APEX_SIMPLE_PRODUCT, quantity: 2 },
+      ])
+      const interSale = await queryAsUser(
+        APEX_STAFF1,
+        `SELECT public.create_sale(
+          '${APEX_ORG}', '${APEX_STORE_DT}', NULL, 'Inter-State Buyer', '+919900002222',
+          'Mumbai', '27', '27ABCDE1234F1Z5', 'card', '50000000-0000-0000-0000-000000000002', 'sale-hash-2', $1::jsonb
+        ) AS res`,
+        [interLines]
+      )
+      const interRes = (interSale[0] as any).res
+      expect(interRes).toMatchObject({ total: 1180, tax_total: 180, duplicate: false })
+
+      const interRow = await queryAsUser(
+        APEX_OWNER,
+        `SELECT tax_snapshot FROM public.sales WHERE id='${interRes.sale_id}'`
+      )
+      expect(interRow[0].tax_snapshot).toMatchObject({
+        tax_enabled: true,
+        inter_state: true,
+        cgst_total: 0,
+        sgst_total: 0,
+        igst_total: 180,
+      })
+
+      // 3. Insufficient stock rollback (multi-line where second line lacks stock)
+      await expect(queryAsUser(
+        APEX_STAFF1,
+        `SELECT public.create_sale(
+          '${APEX_ORG}', '${APEX_STORE_DT}', NULL, 'Rollback Buyer', '', '', '29', '', 'cash',
+          '50000000-0000-0000-0000-000000000003', 'sale-hash-3', $1::jsonb
+        )`,
+        [JSON.stringify([
+          { product_id: APEX_SIMPLE_PRODUCT, quantity: 1 },
+          { product_id: APEX_TRACKED_PRODUCT, quantity: 5, unit_ids: [unit2Id] },
+        ])]
+      )).rejects.toThrow(/Insufficient stock|unit_ids count/)
+
+      // Verify stock was not decremented by the rolled-back sale
+      const cableStock = await queryAsUser(
+        APEX_OWNER,
+        `SELECT quantity_on_hand FROM public.store_inventory
+         WHERE organization_id='${APEX_ORG}' AND store_id='${APEX_STORE_DT}' AND product_id='${APEX_SIMPLE_PRODUCT}'`
+      )
+      expect(cableStock[0].quantity_on_hand).toBe(3)
+
+      // 4. Unit status 'sold' -> 'returned' via create_sale_return + over-return rejection
+      const soldUnit = await queryAsUser(
+        APEX_OWNER,
+        `SELECT status FROM public.inventory_units WHERE id='${unit1Id}'`
+      )
+      expect(soldUnit[0].status).toBe('sold')
+
+      const returned = await queryAsUser(
+        APEX_ADMIN,
+        `SELECT public.create_sale_return(
+          '${APEX_ORG}', '${APEX_STORE_DT}', '${intraRes.sale_id}', 'Customer return', $1::jsonb
+        ) AS res`,
+        [JSON.stringify([{ product_id: APEX_TRACKED_PRODUCT, quantity: 1, unit_ids: [unit1Id] }])]
+      )
+      expect((returned[0] as any).res).toEqual({ sale_id: intraRes.sale_id, returned_units: 1 })
+
+      const returnedUnit = await queryAsUser(
+        APEX_OWNER,
+        `SELECT status FROM public.inventory_units WHERE id='${unit1Id}'`
+      )
+      expect(returnedUnit[0].status).toBe('returned')
+
+      const phoneStock = await queryAsUser(
+        APEX_OWNER,
+        `SELECT quantity_on_hand FROM public.store_inventory
+         WHERE organization_id='${APEX_ORG}' AND store_id='${APEX_STORE_DT}' AND product_id='${APEX_TRACKED_PRODUCT}'`
+      )
+      expect(phoneStock[0].quantity_on_hand).toBe(2)
+
+      // Over-return rejection
+      await expect(queryAsUser(
+        APEX_ADMIN,
+        `SELECT public.create_sale_return(
+          '${APEX_ORG}', '${APEX_STORE_DT}', '${intraRes.sale_id}', 'Duplicate return', $1::jsonb
+        )`,
+        [JSON.stringify([{ product_id: APEX_TRACKED_PRODUCT, quantity: 1 }])]
+      )).rejects.toThrow(/Return quantity exceeds sold quantity/)
+
+      // Staff cannot process returns
+      await expect(queryAsUser(
+        APEX_STAFF1,
+        `SELECT public.create_sale_return(
+          '${APEX_ORG}', '${APEX_STORE_DT}', '${interRes.sale_id}', 'Staff return', $1::jsonb
+        )`,
+        [JSON.stringify([{ product_id: APEX_SIMPLE_PRODUCT, quantity: 1 }])]
+      )).rejects.toThrow(/Only active organization owners or admins/)
+
+      // 5. Unassigned-branch denial (APEX_STAFF2 is assigned to APEX_STORE_WST, not APEX_STORE_DT)
+      await expect(queryAsUser(
+        APEX_STAFF2,
+        `SELECT public.create_sale(
+          '${APEX_ORG}', '${APEX_STORE_DT}', NULL, 'Unassigned Staff', '', '', '29', '', 'cash',
+          '50000000-0000-0000-0000-000000000004', 'sale-hash-4', $1::jsonb
+        )`,
+        [JSON.stringify([{ product_id: APEX_SIMPLE_PRODUCT, quantity: 1 }])]
+      )).rejects.toThrow(/Store access required/)
+
+      // 6. Cross-tenant denial (STAR_OWNER on APEX_ORG / APEX_STORE_DT)
+      await expect(queryAsUser(
+        STAR_OWNER,
+        `SELECT public.create_sale(
+          '${APEX_ORG}', '${APEX_STORE_DT}', NULL, 'Cross Tenant', '', '', '29', '', 'cash',
+          '50000000-0000-0000-0000-000000000005', 'sale-hash-5', $1::jsonb
+        )`,
+        [JSON.stringify([{ product_id: APEX_SIMPLE_PRODUCT, quantity: 1 }])]
+      )).rejects.toThrow(/Active organization membership required/)
     })
   })
 })

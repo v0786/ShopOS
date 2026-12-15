@@ -35,7 +35,10 @@ export function PricingPage({ onBack }: PricingPageProps) {
 
   useEffect(() => { void refresh() }, [])
 
-  const orderedPlans = useMemo(() => [...plans].sort((a, b) => a.display_order - b.display_order), [plans])
+  const orderedPlans = useMemo(
+    () => plans.filter(plan => isAdmin || plan.plan_id === 'startup').sort((a, b) => a.display_order - b.display_order),
+    [plans, isAdmin],
+  )
 
   const saveAnnualPrice = async (plan: SubscriptionPlan, formData: FormData) => {
     const annualAmount = Number(formData.get('annual_base_amount'))
@@ -115,7 +118,7 @@ export function PricingPage({ onBack }: PricingPageProps) {
       <section className="pricing-intro">
         <p className="eyebrow">One workspace, the right operating foundation</p>
         <h1>Choose how your business runs.</h1>
-        <p>Start with the essentials and add capacity as your operations grow. Paid plans are billed annually by default.</p>
+        <p>New workspaces start with a 3-month free trial. Startup costs ₹499 per month equivalent, billed as ₹5,988 upfront for 12 months plus applicable GST.</p>
       </section>
 
       {loading && <p className="pricing-state" role="status"><LoaderCircle className="pricing-spinner" size={18} /> Loading plans…</p>}

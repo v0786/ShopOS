@@ -1,0 +1,221 @@
+import { supabase } from '../../lib/supabase'
+import type {
+  ExpensePaymentMethod,
+  ExpenseRecord,
+  OrganizationBusinessSettings,
+  PriceTaxMode,
+  SaleLineRecord,
+  SalePaymentMethod,
+  SalePaymentRecord,
+  SaleRecord,
+} from '../../types/database'
+
+export type CreateSaleLineInput = {
+  product_id: string
+  quantity: number
+  discount_amount?: number
+  unit_ids?: string[]
+}
+
+export type CreateSalePaymentInput = {
+  payment_method: SalePaymentMethod
+  amount: number
+  external_reference?: string
+}
+
+export type CreateSaleInput = {
+  organizationId: string
+  storeId: string
+  customerId?: string | null
+  customerName: string
+  customerPhone: string
+  customerAddress: string
+  customerStateCode: string
+  customerGstin: string
+  paymentMethod: SalePaymentMethod
+  idempotencyKey: string
+  lines: CreateSaleLineInput[]
+  payments?: CreateSalePaymentInput[] | null
+}
+
+export type CreateSaleReturnInput = {
+  organizationId: string
+  storeId: string
+  saleId: string
+  reason: string
+  lines: { product_id: string; quantity: number; unit_ids?: string[] }[]
+}
+
+export type RecordExpenseInput = {
+  organizationId: string
+  storeId: string
+  category: string
+  description: string
+  amount: number
+  paymentMethod: ExpensePaymentMethod
+  expenseDate: string
+  reference?: string
+}
+
+async function computeRequestHash(payload: unknown): Promise<string> {
+  const serialized = JSON.stringify(payload)
+  if (typeof crypto !== 'undefined' && crypto.subtle) {
+    const bytes = new TextEncoder().encode(serialized)
+    const digest = await crypto.subtle.digest('SHA-256', bytes)
+    return Array.from(new Uint8Array(digest), value => value.toString(16).padStart(2, '0')).join('')
+  }
+  return serialized
+}
+
+export const salesService = {
+  async getBusinessSettings(organizationId: string): Promise<OrganizationBusinessSettings | null> {
+    const { data, error } = await supabase
+      .from('organization_business_settings')
+      .select('organization_id, shop_name, legal_name, gstin, address, phone, email, state_code, invoice_prefix, price_tax_mode, revision, updated_at')
+      .eq('organization_id', organizationId)
+      .maybeSingle()
+    if (error) throw error
+    return data as unknown as OrganizationBusinessSettings | null
+  },
+
+  async updateTaxMode(organizationId: string, priceTaxMode: PriceTaxMode): Promise<OrganizationBusinessSettings> {
+    const { data, error } = await supabase.rpc('update_workspace_tax_mode', {
+      p_organization_id: organizationId,
+      p_price_tax_mode: priceTaxMode,
+    })
+    if (error) throw error
+    return data as unknown as OrganizationBusinessSettings
+  },
+
+  async createSale(input: CreateSaleInput): Promise<{ sale_id: string; invoice_number: string; total: number; tax_total: number; duplicate: boolean }> {
+    const requestHash = await computeRequestHash({
+      customerId: input.customerId ?? null,
+      customerName: input.customerName.trim(),
+      customerPhone: input.customerPhone.trim(),
+      customerStateCode: input.customerStateCode.trim(),
+      customerGstin: input.customerGstin.trim().toUpperCase(),
+      paymentMethod: input.paymentMethod,
+      lines: input.lines,
+      payments: input.payments ?? null,
+    })
+
+    const { data, error } = await supabase.rpc('create_sale', {
+      p_organization_id: input.organizationId,
+      p_store_id: input.storeId,
+      p_customer_id: input.customerId ?? null,
+      p_customer_name: input.customerName.trim(),
+      p_customer_phone: input.customerPhone.trim(),
+      p_customer_address: input.customerAddress.trim(),
+      p_customer_state_code: input.customerStateCode.trim(),
+      p_customer_gstin: input.customerGstin.trim().toUpperCase(),
+      p_payment_method: input.paymentMethod,
+      p_idempotency_key: input.idempotencyKey,
+      p_request_hash: requestHash,
+      p_lines: input.lines,
+      p_payments: input.payments ?? null,
+    })
+    if (error) throw error
+    return data as { sale_id: string; invoice_number: string; total: number; tax_total: number; duplicate: boolean }
+  },
+
+  async createSaleReturn(input: CreateSaleReturnInput): Promise<{ sale_id: string; returned_units: number }> {
+    const { data, error } = await supabase.rpc('create_sale_return', {
+      p_organization_id: input.organizationId,
+      p_store_id: input.storeId,
+      p_sale_id: input.saleId,
+      p_reason: input.reason.trim(),
+      p_lines: input.lines,
+    })
+    if (error) throw error
+    return data as { sale_id: string; returned_units: number }
+  },
+
+  async listSales(organizationId: string, storeId: string, limit = 100): Promise<SaleRecord[]> {
+    const { data: sales, error: salesError } = await supabase
+      .from('sales')
+      .select('id, organization_id, store_id, customer_id, invoice_number, customer_name_snapshot, customer_phone_snapshot, customer_address_snapshot, customer_state_code_snapshot, customer_gstin_snapshot, taxable_subtotal, discount_total, tax_total, total, tax_snapshot, payment_method, payment_status, created_at')
+      .eq('organization_id', organizationId)
+      .eq('store_id', storeId)
+      .order('created_at', { ascending: false })
+      .limit(limit)
+    if (salesError) throw salesError
+
+    const rows = (sales || []) as unknown as Omit<SaleRecord, 'lines' | 'payments'>[]
+    if (!rows.length) return []
+
+    const saleIds = rows.map(row => row.id)
+    const [linesResult, paymentsResult] = await Promise.all([
+      supabase
+        .from('sale_lines')
+        .select('id, sale_id, product_id, product_name_snapshot, variant_snapshot, hsn_snapshot, quantity, unit_price, taxable_value, tax_amount, tax_rate, tax_category')
+        .eq('organization_id', organizationId)
+        .eq('store_id', storeId)
+        .in('sale_id', saleIds),
+      supabase
+        .from('sale_payments')
+        .select('id, sale_id, payment_method, amount, status, external_reference, created_at')
+        .eq('organization_id', organizationId)
+        .eq('store_id', storeId)
+        .in('sale_id', saleIds),
+    ])
+    if (linesResult.error) throw linesResult.error
+    if (paymentsResult.error) throw paymentsResult.error
+
+    const linesBySale = new Map<string, SaleLineRecord[]>()
+    for (const line of (linesResult.data || []) as unknown as SaleLineRecord[]) {
+      const list = linesBySale.get(line.sale_id) ?? []
+      list.push(line)
+      linesBySale.set(line.sale_id, list)
+    }
+
+    const paymentsBySale = new Map<string, SalePaymentRecord[]>()
+    for (const payment of (paymentsResult.data || []) as unknown as SalePaymentRecord[]) {
+      const list = paymentsBySale.get(payment.sale_id) ?? []
+      list.push(payment)
+      paymentsBySale.set(payment.sale_id, list)
+    }
+
+    return rows.map(row => ({
+      ...row,
+      lines: linesBySale.get(row.id) ?? [],
+      payments: paymentsBySale.get(row.id) ?? [],
+    }))
+  },
+
+  async listExpenses(organizationId: string, storeId: string, limit = 100): Promise<ExpenseRecord[]> {
+    const { data, error } = await supabase
+      .from('expenses')
+      .select('id, organization_id, store_id, category, description, amount, payment_method, expense_date, reference, recorded_by, created_at')
+      .eq('organization_id', organizationId)
+      .eq('store_id', storeId)
+      .order('expense_date', { ascending: false })
+      .order('created_at', { ascending: false })
+      .limit(limit)
+    if (error) throw error
+    return (data || []) as unknown as ExpenseRecord[]
+  },
+
+  async recordExpense(input: RecordExpenseInput): Promise<ExpenseRecord> {
+    const { data, error } = await supabase.rpc('record_expense', {
+      p_organization_id: input.organizationId,
+      p_store_id: input.storeId,
+      p_category: input.category.trim(),
+      p_description: input.description.trim(),
+      p_amount: input.amount,
+      p_payment_method: input.paymentMethod,
+      p_expense_date: input.expenseDate,
+      p_reference: (input.reference ?? '').trim(),
+    })
+    if (error) throw error
+    return data as unknown as ExpenseRecord
+  },
+
+  async deleteExpense(organizationId: string, storeId: string, expenseId: string): Promise<void> {
+    const { error } = await supabase.rpc('delete_expense', {
+      p_organization_id: organizationId,
+      p_store_id: storeId,
+      p_expense_id: expenseId,
+    })
+    if (error) throw error
+  },
+}

@@ -208,7 +208,7 @@ Guided onboarding collects:
 6. Owner account creation and authentication verification.
 7. Business workspace, first branch, owner membership, and industry configuration.
 
-Preserve the existing atomic organization/first-store creation RPC where practical; extend it using safe migrations. New business workspaces receive a seven-day free trial. After payment is confirmed and the service is activated, ask the owner whether they want to add a business logo. Logo assets must be stored with tenant-scoped access rather than only in browser storage.
+Preserve the existing atomic organization/first-store creation RPC where practical; extend it using safe migrations. New business workspaces receive a three-calendar-month free trial. After payment is confirmed and the service is activated, ask the owner whether they want to add a business logo. Logo assets must be stored with tenant-scoped access rather than only in browser storage.
 
 ## 11. Multi-tenant security
 
@@ -306,7 +306,9 @@ This is a boundary guide for incremental development, not a requirement to move 
 
 ## 16. SaaS plans and trials
 
-The product model includes Starter, Growth, Professional, and Enterprise tiers with entitlements for business count, staff, branches, modules, reports, and integrations. Pricing and exact limits remain undecided. A prior request proposed ₹499/month billed annually; reconcile that proposal with the tier structure before implementing entitlements or checkout. New business workspaces receive a seven-day trial.
+New accounts receive a three-calendar-month free trial. The advertised Startup plan is ₹499 per month equivalent, charged annually upfront at ₹5,988 plus GST calculated using the plan's configured tax treatment. Monthly checkout is not offered. Existing plan versions, subscription rows, and invoice history are retained; other tiers remain available to platform administrators for existing plans and configuration.
+
+**Launch scope decision (15 December 2026):** expose the simple trial and Startup subscription flow to first-time business signups. Defer rolling out additional customer-facing billing rules and plan options until ShopOS exceeds 10,000 users. At that point, revisit the broader billing rollout. Existing billing records and already-built billing infrastructure must be preserved while these features are deferred.
 
 The prior request also requires service activation after the owner confirms payment. Subscription payment routing and settlement remain unresolved between Cashfree checkout and direct UPI; do not implement or claim verified payment until the route, merchant settlement destination, and confirmation controls are specified. Subscription enforcement must preserve access to legally required exports and customer-owned records.
 

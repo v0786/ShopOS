@@ -33,8 +33,9 @@ describe('ShopOnboarding', () => {
 
     fireEvent.change(await screen.findByLabelText('Business name'), { target: { value: 'City Mobile Hub' } })
     fireEvent.change(screen.getByLabelText('Owner or manager mobile'), { target: { value: '+919876543210' } })
-    fireEvent.change(screen.getByLabelText('First branch'), { target: { value: 'Main Market' } })
-    fireEvent.change(screen.getByLabelText('Branch code'), { target: { value: 'MAIN' } })
+    fireEvent.change(screen.getByLabelText('Where did you hear about ShopOS?'), { target: { value: 'search' } })
+    fireEvent.change(screen.getByLabelText('First store name'), { target: { value: 'Main Market' } })
+    fireEvent.change(screen.getByLabelText('Store code'), { target: { value: 'MAIN' } })
     fireEvent.click(screen.getByRole('button', { name: /continue to workspace areas/i }))
 
     expect(await screen.findByRole('heading', { name: 'Choose your workspace profile' })).toBeTruthy()
@@ -49,7 +50,7 @@ describe('ShopOnboarding', () => {
     fireEvent.click(screen.getByRole('button', { name: /finish business setup/i }))
 
     expect(onComplete).toHaveBeenCalledWith(expect.objectContaining({
-      shopName: 'City Mobile Hub', gstRegistered: false, gstin: '', paymentMethods: ['cash'],
+      shopName: 'City Mobile Hub', discoverySource: 'search', gstRegistered: false, gstin: '', paymentMethods: ['cash'],
       city: 'Mumbai', pincode: '400001', stateCode: '27',
     }), expect.objectContaining({
       industryId: 'mobile_shop',

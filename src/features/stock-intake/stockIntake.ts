@@ -1,7 +1,10 @@
+import { serializeCsv } from '../../lib/csv';
+
 export type IntakeMethod = 'manual' | 'tally' | 'scan';
 
 export type IntakeLine = {
   id: string;
+  productId?: string;
   model: string;
   variant: string;
   quantity: number;
@@ -12,6 +15,7 @@ export type IntakeLine = {
 
 export type IntakeDraft = {
   supplier: string;
+  supplierId?: string | null;
   invoiceNumber: string;
   invoiceDate: string;
   method: IntakeMethod;
@@ -24,10 +28,14 @@ export type StockReceipt = IntakeDraft & {
 };
 
 export type IntakeCatalogProduct = {
+  id?: string;
+  name?: string;
   model: string;
   brand: string;
   variant: string;
   stock: number;
+  tracksImei?: boolean;
+  tracksSerial?: boolean;
 };
 
 export type TallyColumnMapping = {
@@ -78,12 +86,19 @@ function invoiceKey(supplier: string, invoice: string): string {
   return `${identity(supplier)}::${identity(invoice)}`;
 }
 
+export function formatIntakeErrorCsv(errors: readonly string[]): string {
+  return serializeCsv([
+    ['Issue #', 'Description'],
+    ...errors.map((message, index) => [index + 1, message]),
+  ]);
+}
+
 export function validateIntakeDraft(draft: IntakeDraft, existingReceipts: StockReceipt[], products: IntakeCatalogProduct[]): string[] {
   const errors: string[] = [];
   if (!draft.supplier.trim()) errors.push('Enter the supplier name.');
   if (!draft.invoiceNumber.trim()) errors.push('Enter the supplier invoice number.');
   if (!draft.invoiceDate || Number.isNaN(Date.parse(draft.invoiceDate))) errors.push('Choose a valid supplier invoice date.');
-  if (!draft.lines.length) errors.push('Add at least one handset.');
+  if (!draft.lines.length) errors.push('Add at least one catalog line.');
   if (existingReceipts.some(receipt => invoiceKey(receipt.supplier, receipt.invoiceNumber) === invoiceKey(draft.supplier, draft.invoiceNumber))) {
     errors.push('This supplier invoice number has already been posted.');
   }
@@ -94,22 +109,33 @@ export function validateIntakeDraft(draft: IntakeDraft, existingReceipts: StockR
   const draftSerials = new Set<string>();
 
   draft.lines.forEach((line, index) => {
-    const label = `Handset ${index + 1}`;
-    const product = products.find(item => item.model === line.model && item.variant === line.variant);
-    if (!line.model || !product) errors.push(`${label}: choose a phone model from the catalog.`);
-    if (!line.variant.trim()) errors.push(`${label}: enter or choose a variant.`);
+    const label = `Line ${index + 1}`;
+    const product = (line.productId ? products.find(item => item.id === line.productId) : undefined)
+      ?? products.find(item => item.model === line.model && item.variant === line.variant);
+    if ((!line.productId && !line.model) || !product) errors.push(`${label}: choose a product from the catalog.`);
+    const requireImei = product?.tracksImei ?? true;
+    const requireSerial = product?.tracksSerial ?? true;
+    const requiresUnitIdentifiers = requireImei || requireSerial;
+    if (!requiresUnitIdentifiers && !Number.isInteger(line.quantity)) errors.push(`${label}: quantity must be a whole number.`);
+    else if (line.quantity <= 0) errors.push(`${label}: quantity must be greater than zero.`);
+    if (requiresUnitIdentifiers && (!Number.isInteger(line.quantity) || line.quantity !== 1)) {
+      errors.push(`${label}: tracked items must be entered as one unit per row with its own identifiers.`);
+    }
     const unitCost = Number(line.unitCost);
     if (!Number.isFinite(unitCost) || unitCost <= 0) errors.push(`${label}: unit cost must be greater than zero.`);
-    if (!Number.isInteger(line.quantity) || line.quantity !== 1) errors.push(`${label}: each phone must be entered as one unit with its own identifiers.`);
-    const imei = identity(line.imeis[0] ?? '');
-    const serial = identity(line.serialNumbers[0] ?? '');
-    if (!imei) errors.push(`${label}: enter the IMEI.`);
-    else if (!/^\d{15}$/.test(imei)) errors.push(`${label}: IMEI must contain exactly 15 digits.`);
-    else if (knownImeis.has(imei) || draftImeis.has(imei)) errors.push(`${label}: IMEI ${imei} is already recorded.`);
-    if (!serial) errors.push(`${label}: enter the serial number.`);
-    else if (knownSerials.has(serial) || draftSerials.has(serial)) errors.push(`${label}: serial number ${serial} is already recorded.`);
-    if (imei) draftImeis.add(imei);
-    if (serial) draftSerials.add(serial);
+    if (requireImei) {
+      const imei = identity(line.imeis[0] ?? '');
+      if (!imei) errors.push(`${label}: enter the IMEI.`);
+      else if (!/^\d{15}$/.test(imei)) errors.push(`${label}: IMEI must contain exactly 15 digits.`);
+      else if (knownImeis.has(imei) || draftImeis.has(imei)) errors.push(`${label}: IMEI ${imei} is already recorded.`);
+      if (imei) draftImeis.add(imei);
+    }
+    if (requireSerial) {
+      const serial = identity(line.serialNumbers[0] ?? '');
+      if (!serial) errors.push(`${label}: enter the serial number.`);
+      else if (knownSerials.has(serial) || draftSerials.has(serial)) errors.push(`${label}: serial number ${serial} is already recorded.`);
+      if (serial) draftSerials.add(serial);
+    }
   });
   return [...new Set(errors)];
 }

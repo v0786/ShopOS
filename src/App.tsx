@@ -25,12 +25,21 @@ function getUserDisplayName(user: { email?: string; user_metadata?: Record<strin
     : user?.email?.split('@')[0] || 'there'
 }
 
+function isVerifiedEmail(user: { email_confirmed_at?: string; confirmed_at?: string; user_metadata?: Record<string, unknown> } | null): boolean {
+  return Boolean(user?.email_confirmed_at || user?.confirmed_at || user?.user_metadata?.email_verified === true)
+}
+
 function App({ initialView = 'setup' }: AppProps) {
   const emailVerificationRedirect = new URLSearchParams(window.location.search).get('email_verified') === '1'
-  const [view, setView] = useState<'setup' | 'dashboard' | 'auth' | 'onboarding' | 'pricing' | 'workspace-billing'>(emailVerificationRedirect ? 'auth' : initialView)
+  const queryAtStart = new URLSearchParams(window.location.search)
+  const hashAtStart = new URLSearchParams(window.location.hash.replace(/^#/, ''))
+  const authCallbackAtStart = queryAtStart.has('code') || hashAtStart.has('access_token')
+  const [view, setView] = useState<'setup' | 'dashboard' | 'auth' | 'onboarding' | 'pricing' | 'workspace-billing' | 'checking-account' | 'account-check-error'>(emailVerificationRedirect ? 'auth' : authCallbackAtStart ? 'checking-account' : initialView)
 
   const [currentUserId, setCurrentUserId] = useState('')
   const [currentUserName, setCurrentUserName] = useState('')
+  const [authStatusMessage, setAuthStatusMessage] = useState('')
+  const [accountCheckError, setAccountCheckError] = useState('')
   const [organizations, setOrganizations] = useState<Organization[]>([])
   const [memberships, setMemberships] = useState<OrganizationMembership[]>([])
   const [storesByOrganization, setStoresByOrganization] = useState<Record<string, Store[]>>({})
@@ -38,6 +47,8 @@ function App({ initialView = 'setup' }: AppProps) {
   const [activeStoreId, setActiveStoreId] = useState<string>('')
   const [role, setRole] = useState<OrgRole>('owner')
   const [socialOnboardingPending, setSocialOnboardingPending] = useState(false)
+  const [missingStoreSetupPending, setMissingStoreSetupPending] = useState(false)
+  const [onboardingNeedsSubscription, setOnboardingNeedsSubscription] = useState(false)
   const [passwordRecoveryMode, setPasswordRecoveryMode] = useState(false)
   const [emailVerified, setEmailVerified] = useState(emailVerificationRedirect)
   const [workspaceConfigurationState, setWorkspaceConfigurationState] = useState<
@@ -54,13 +65,21 @@ function App({ initialView = 'setup' }: AppProps) {
       organizationService.getMyMemberships(),
     ])
     if (!user) {
+      setAuthStatusMessage('Your sign-in could not be verified. Please sign in again.')
       setView('auth')
       return false
     }
-    if (!user.email_confirmed_at) {
+    if (!isVerifiedEmail(user)) {
+      setAuthStatusMessage('Please verify your email before opening your ShopOS workspace.')
       setView('auth')
       return false
     }
+    if (authCallbackAtStart) {
+      const callbackUrl = new URL(window.location.href)
+      callbackUrl.searchParams.delete('code')
+      window.history.replaceState(null, '', `${callbackUrl.pathname}${callbackUrl.search}`)
+    }
+    setAuthStatusMessage('')
     setCurrentUserId(user.id)
     setCurrentUserName(getUserDisplayName(user))
     const activeMemberships = myMemberships.filter(membership => membership.status === 'active')
@@ -75,6 +94,8 @@ function App({ initialView = 'setup' }: AppProps) {
       setActiveOrgId('')
       setActiveStoreId('')
       setSocialOnboardingPending(true)
+      setMissingStoreSetupPending(false)
+      setOnboardingNeedsSubscription(true)
       setView('onboarding')
       return false
     }
@@ -84,53 +105,79 @@ function App({ initialView = 'setup' }: AppProps) {
       await storeService.getStoresForOrganization(organization.id),
     ] as const))
     const nextStoresByOrganization = Object.fromEntries(storeEntries)
-    const firstOrganization = accessibleOrganizations[0]
+    setStoresByOrganization(nextStoresByOrganization)
+    const firstOrganization = accessibleOrganizations.find(organization => (nextStoresByOrganization[organization.id] || []).length > 0)
+    if (!firstOrganization) {
+      const setupOrganization = accessibleOrganizations[0]
+      setActiveOrgId(setupOrganization.id)
+      setActiveStoreId('')
+      setRole(roleByOrganization[setupOrganization.id])
+      setSocialOnboardingPending(false)
+      setMissingStoreSetupPending(true)
+      setOnboardingNeedsSubscription(true)
+      setView('onboarding')
+      return false
+    }
     const firstStore = nextStoresByOrganization[firstOrganization.id]?.[0]
 
-    setStoresByOrganization(nextStoresByOrganization)
     setActiveOrgId(firstOrganization.id)
     setActiveStoreId(firstStore?.id || '')
     setRole(roleByOrganization[firstOrganization.id])
     setSocialOnboardingPending(false)
+    setMissingStoreSetupPending(false)
+    setOnboardingNeedsSubscription(false)
     setView('dashboard')
     return true
-  }, [])
+  }, [authCallbackAtStart])
+
+  const checkAndRouteWorkspace = useCallback(async () => {
+    setView('checking-account')
+    setAccountCheckError('')
+    try {
+      await hydrateWorkspace()
+    } catch {
+      setAccountCheckError('ShopOS could not verify whether a store is registered to this account. Check your connection and retry the workspace check.')
+      setView('account-check-error')
+    }
+  }, [hydrateWorkspace])
 
   useEffect(() => {
     let active = true
     let workspaceRoutingStarted = false
     if (emailVerificationRedirect) return () => { active = false }
-    const hash = window.location.hash
-    const query = new URLSearchParams(window.location.search)
-    const hashParams = new URLSearchParams(hash.replace(/^#/, ''))
-    let oauthCallbackPending = query.has('code') || hashParams.has('access_token')
     const routeToWorkspace = () => {
       if (workspaceRoutingStarted) return
       workspaceRoutingStarted = true
-      window.setTimeout(() => {
-        if (active) void hydrateWorkspace().catch(() => {
-          if (active) setView('auth')
-        })
-      }, 0)
+      if (active) void checkAndRouteWorkspace()
     }
-    if (hash.includes('type=recovery')) {
+    if (window.location.hash.includes('type=recovery')) {
       setPasswordRecoveryMode(true)
       setView('auth')
     }
     const subscription = authService.onAuthStateChange((event, session) => {
       if (!active) return
+      if (event === 'SIGNED_OUT') {
+        workspaceRoutingStarted = false
+        return
+      }
       if (event === 'PASSWORD_RECOVERY') {
         setPasswordRecoveryMode(true)
         setView('auth')
       }
-      if (event === 'SIGNED_IN' && session && oauthCallbackPending) {
-        oauthCallbackPending = false
+      if (event === 'SIGNED_IN' && session) {
         routeToWorkspace()
       }
     })
     void authService.getSession()
       .then(session => {
-        if (!active || !session) return
+        if (!active) return
+        if (!session) {
+          if (authCallbackAtStart) {
+            setAuthStatusMessage('Google sign-in did not finish. Please try again.')
+            setView('auth')
+          }
+          return
+        }
         if (window.location.hash.includes('type=recovery')) {
           setPasswordRecoveryMode(true)
           setView('auth')
@@ -139,10 +186,13 @@ function App({ initialView = 'setup' }: AppProps) {
         routeToWorkspace()
       })
       .catch(() => {
-        // The public Supabase configuration may be absent in a fresh local setup.
+        if (active && authCallbackAtStart) {
+          setAuthStatusMessage('Google sign-in did not finish. Please try again.')
+          setView('auth')
+        }
       })
     return () => { active = false; subscription.unsubscribe() }
-  }, [emailVerificationRedirect, hydrateWorkspace])
+  }, [emailVerificationRedirect, authCallbackAtStart, checkAndRouteWorkspace])
 
   useEffect(() => {
     if (view !== 'dashboard' || !activeOrgId) {
@@ -179,6 +229,7 @@ function App({ initialView = 'setup' }: AppProps) {
   }
 
   const handleSignIn = async (email: string, pass: string) => {
+    setAuthStatusMessage('')
     await authService.signIn(email, pass)
     const user = await authService.getCurrentUser()
     if (user) {
@@ -186,7 +237,6 @@ function App({ initialView = 'setup' }: AppProps) {
       setCurrentUserName(name)
       await authService.ensureProfile(user.id, name, String(user.user_metadata?.phone || '') || undefined)
     }
-    await hydrateWorkspace()
   }
 
   const handleEmailVerifiedContinue = async () => {
@@ -265,14 +315,17 @@ function App({ initialView = 'setup' }: AppProps) {
     setActiveStoreId(newStore.id)
     setRole('owner')
     setCurrentUserId(signUp.user.id)
+    setCurrentUserName(getUserDisplayName(signUp.user))
+    setOnboardingNeedsSubscription(true)
     setView('onboarding')
     return 'workspace_ready'
   }
 
   const handleShopOnboardingComplete = async (
-    profile: { shopName: string; legalName: string; gstin: string; address: string; phone: string; email: string; state: string; stateCode: string; invoicePrefix: string; ownerPhone: string; businessType: string; city: string; pincode: string; firstStoreName?: string; firstStoreCode?: string; gstRegistered: boolean; paymentMethods: string[] },
+    profile: { shopName: string; legalName: string; gstin: string; address: string; phone: string; email: string; state: string; stateCode: string; invoicePrefix: string; ownerPhone: string; businessType: string; discoverySource: string; city: string; pincode: string; firstStoreName?: string; firstStoreCode?: string; gstRegistered: boolean; paymentMethods: string[] },
     selection: WorkspaceConfigurationSelection,
   ) => {
+    const openSubscriptionAfterSetup = onboardingNeedsSubscription
     let targetOrganizationId = activeOrgId
     let targetStoreId = activeStoreId || storesByOrganization[activeOrgId]?.[0]?.id || ''
     if (socialOnboardingPending) {
@@ -297,6 +350,19 @@ function App({ initialView = 'setup' }: AppProps) {
       setSocialOnboardingPending(false)
       targetOrganizationId = newOrg.id
     }
+    if (missingStoreSetupPending && targetOrganizationId) {
+      const store = await storeService.createStore(
+        targetOrganizationId,
+        profile.firstStoreName || `${profile.shopName} Main Store`,
+        profile.firstStoreCode || 'MAIN',
+        [profile.address, profile.city, profile.pincode].filter(Boolean).join(', '),
+        profile.ownerPhone || profile.phone,
+      )
+      targetStoreId = store.id
+      setStoresByOrganization(current => ({ ...current, [targetOrganizationId]: [...(current[targetOrganizationId] || []), store] }))
+      setActiveStoreId(store.id)
+      setMissingStoreSetupPending(false)
+    }
     if (targetOrganizationId) {
       if (!targetStoreId) throw new Error('Your first branch could not be found. Refresh and try again.')
       const currentConfiguration = await configurationService.getForOrganization(targetOrganizationId)
@@ -317,6 +383,7 @@ function App({ initialView = 'setup' }: AppProps) {
         invoicePrefix: profile.invoicePrefix,
         gstRegistered: profile.gstRegistered,
         paymentMethods: profile.paymentMethods,
+        discoverySource: profile.discoverySource,
       })
       writeTenantJson(scopedStorageKey('shopos-shop-profile', targetOrganizationId), {
         shopName: profile.shopName,
@@ -341,13 +408,15 @@ function App({ initialView = 'setup' }: AppProps) {
         } : store),
       }))
     }
-    setView('dashboard')
+    setOnboardingNeedsSubscription(false)
+    setView(openSubscriptionAfterSetup ? 'workspace-billing' : 'dashboard')
   }
 
   const handleSignOut = async () => {
     await authService.signOut()
     clearTenantStorage()
     setCurrentUserId('')
+    setCurrentUserName('')
     setOrganizations([])
     setMemberships([])
     setStoresByOrganization({})
@@ -355,6 +424,8 @@ function App({ initialView = 'setup' }: AppProps) {
     setActiveStoreId('')
     setWorkspaceConfigurationState({ status: 'idle' })
     setSocialOnboardingPending(false)
+    setMissingStoreSetupPending(false)
+    setOnboardingNeedsSubscription(false)
     setView('setup')
   }
 
@@ -384,8 +455,16 @@ function App({ initialView = 'setup' }: AppProps) {
     setRole(createdMemberships.find(membership => membership.organization_id === organizationId)?.role || 'owner')
   }
 
+  if (view === 'checking-account') {
+    return <main className="workspace-config-status" role="status"><h1>Checking your ShopOS workspace</h1><p>We’re checking for a registered store linked to your signed-in account.</p></main>
+  }
+
+  if (view === 'account-check-error') {
+    return <main className="workspace-config-status"><h1>We couldn’t check your store</h1><p role="alert">{accountCheckError}</p><button type="button" onClick={() => void checkAndRouteWorkspace()}>Retry check</button><button type="button" onClick={handleSignOut}>Sign in with another account</button></main>
+  }
+
   if (view === 'onboarding') {
-    return <ShopOnboarding initialShopName={socialOnboardingPending ? '' : activeOrg?.name || ''} requireFirstStore={socialOnboardingPending} onComplete={handleShopOnboardingComplete} />
+    return <ShopOnboarding initialShopName={socialOnboardingPending ? '' : activeOrg?.name || ''} requireFirstStore={socialOnboardingPending || missingStoreSetupPending} onComplete={handleShopOnboardingComplete} />
   }
 
   if (view === 'dashboard') {
@@ -421,8 +500,10 @@ function App({ initialView = 'setup' }: AppProps) {
         onSignIn={handleSignIn}
         onSignUpAndOnboard={handleSignUpAndOnboard}
         onOAuthSignIn={async (provider) => {
+          setAuthStatusMessage('')
           await authService.signInWithOAuth(provider)
         }}
+        statusMessage={authStatusMessage}
         onResetPassword={async (email) => {
           await authService.resetPassword(email, `${window.location.origin}/`)
         }}
@@ -438,7 +519,7 @@ function App({ initialView = 'setup' }: AppProps) {
         emailVerified={emailVerified}
         onEmailVerifiedContinue={handleEmailVerifiedContinue}
         recoveryMode={passwordRecoveryMode}
-        onCancel={() => { setPasswordRecoveryMode(false); setView('setup') }}
+        onCancel={() => { setPasswordRecoveryMode(false); setAuthStatusMessage(''); setView('setup') }}
       />
     )
   }

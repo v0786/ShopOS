@@ -12,6 +12,7 @@ import './workspace-config.css'
 type OnboardingProfile = ShopBusinessProfile & {
   ownerPhone: string
   businessType: string
+  discoverySource: string
   city: string
   pincode: string
   firstStoreName: string
@@ -23,6 +24,7 @@ type OnboardingProfile = ShopBusinessProfile & {
 const blankProfile = (shopName: string): OnboardingProfile => ({
   shopName: shopName || '', legalName: '', gstin: '', address: '', phone: '', email: '', state: '', stateCode: '', invoicePrefix: 'MS',
   ownerPhone: '', businessType: 'Mobile phones & accessories', city: '', pincode: '', firstStoreName: '', firstStoreCode: '',
+  discoverySource: '',
   gstRegistered: false, paymentMethods: [],
 })
 
@@ -162,17 +164,27 @@ export function ShopOnboarding({
           <p>This name is used for your workspace and branch records.</p>
           <label>Business name<input required autoFocus value={profile.shopName} onChange={event => update('shopName', event.target.value)} placeholder="e.g. City Mobile Hub" /></label>
           <label>Owner or manager mobile<input required type="tel" minLength={10} maxLength={18} pattern="[0-9+() -]{10,18}" value={profile.ownerPhone} onChange={event => update('ownerPhone', event.target.value)} placeholder="+91 98765 43210" /></label>
-          {requireFirstStore && <div className="shop-onboarding-fields">
-            <label>First branch<input required value={profile.firstStoreName} onChange={event => update('firstStoreName', event.target.value)} placeholder="e.g. Main Market" /></label>
-            <label>Branch code<input required maxLength={20} value={profile.firstStoreCode} onChange={event => update('firstStoreCode', event.target.value.toUpperCase())} placeholder="e.g. MAIN" /></label>
-          </div>}
+          {requireFirstStore && <>
+            <label>Where did you hear about ShopOS?<select required value={profile.discoverySource} onChange={event => update('discoverySource', event.target.value)}>
+              <option value="">Choose one</option>
+              <option value="search">Google or another search engine</option>
+              <option value="social">Social media</option>
+              <option value="friend">Friend or business contact</option>
+              <option value="video">Video or online content</option>
+              <option value="other">Somewhere else</option>
+            </select></label>
+            <div className="shop-onboarding-fields">
+              <label>First store name<input required value={profile.firstStoreName} onChange={event => update('firstStoreName', event.target.value)} placeholder="e.g. Main Market" /></label>
+              <label>Store code<input required maxLength={20} value={profile.firstStoreCode} onChange={event => update('firstStoreCode', event.target.value.toUpperCase())} placeholder="e.g. MAIN" /></label>
+            </div>
+          </>}
           <button className="primary shop-onboarding-next">Continue to workspace areas <ArrowRight size={17} /></button>
         </>}
 
         {registry && step === 2 && <>
           <small className="shop-onboarding-eyebrow">STEP 2 OF 3</small><h2>Choose your workspace profile</h2>
           <p>Only profiles marked available can be selected. Other industries are still being prepared.</p>
-          <label>Industry<select value={industryId} onChange={event => {
+          <label>Type of store or business<select value={industryId} onChange={event => {
             const nextIndustry = event.target.value
             setIndustryId(nextIndustry)
             setSelection(getDefaultWorkspaceSelection(registry, nextIndustry))

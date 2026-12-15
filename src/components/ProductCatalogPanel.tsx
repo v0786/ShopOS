@@ -10,7 +10,7 @@ const blankDraft = {
 
 const money = (value: number) => `₹${value.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
-export function ProductCatalogPanel({ organizationId, canManage }: { organizationId: string; canManage: boolean }) {
+export function ProductCatalogPanel({ organizationId, canManage, onProductsChanged }: { organizationId: string; canManage: boolean; onProductsChanged?: () => void }) {
   const [products, setProducts] = useState<ProductRecord[]>([])
   const [productsOrganizationId, setProductsOrganizationId] = useState('')
   const [loading, setLoading] = useState(true)
@@ -91,6 +91,7 @@ export function ProductCatalogPanel({ organizationId, canManage }: { organizatio
       setShowForm(false)
       setEditingId(null)
       setNotice(editingId ? 'Product changes saved.' : 'Product saved to the shared workspace catalog.')
+      onProductsChanged?.()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'The product could not be saved.')
     } finally {
@@ -105,6 +106,7 @@ export function ProductCatalogPanel({ organizationId, canManage }: { organizatio
       await productService.archive(organizationId, product.id)
       setProducts(current => current.filter(item => item.id !== product.id))
       setNotice(`${product.name} was archived. Existing business history is preserved.`)
+      onProductsChanged?.()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'The product could not be archived.')
     }
@@ -147,7 +149,7 @@ export function ProductCatalogPanel({ organizationId, canManage }: { organizatio
       </div>
     </header>
 
-    <p className="product-catalog-note">Catalog records are server-backed. Stock receipts and sales are not connected to this catalog yet.</p>
+    <p className="product-catalog-note">Catalog records are server-backed and connected to branch stock receipts, adjustments, and billing.</p>
     {error && <p className="product-catalog-message error" role="alert">{error}</p>}
     {notice && <p className="product-catalog-message success" role="status">{notice}</p>}
 

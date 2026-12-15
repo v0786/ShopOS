@@ -10,6 +10,10 @@ Each workspace has one `workspace_subscriptions` row referencing a versioned pla
 
 The append-only plan catalog contains Free, Startup, Professional, Business, and Enterprise. Startup remains ₹499/month equivalent, billed annually at ₹5,988 plus GST. Professional and Business prices are unset until a platform administrator publishes a version. Enterprise is contract-priced. Plan entitlements, application IDs, usage limits, support, billing interval, and commitment settings are versioned with each plan.
 
+### Current launch scope
+
+As of 15 December 2026, the customer-facing launch path is limited to first-time business signups: a three-month trial and the single Startup offer at ₹499/month equivalent, charged as ₹5,988 plus 18% GST for 12 months upfront. Defer additional customer-facing billing rules and plan options until ShopOS exceeds 10,000 users. The broader billing infrastructure described below is already present in the repository; preserve its code and all billing records while keeping the rollout narrow. Revisit the broader rollout after the threshold is reached.
+
 Application access is checked by `can_access_workspace_application` and `has_workspace_entitlement` on the server. Business-record RLS includes the appropriate subscription entitlement. UI navigation and module configuration call the server application check to hide unavailable modules; these UI checks are not an authorization boundary. Plan features remain separate from workspace user roles.
 
 Usage is recorded in `workspace_usage_events` with per-workspace idempotency. The generic `consume_workspace_usage` operation enforces configured limits; member and workspace creation also meter their respective quantities. A `NULL` configured limit means uncapped. Set numeric limits in the platform plan editor before relying on quota enforcement.

@@ -1,4 +1,5 @@
 import { supabase } from '../../lib/supabase'
+import type { InventoryUnitRecord, StockMovementRecord } from '../../types/database'
 
 export type StoreStockBalance = {
   organization_id: string
@@ -16,7 +17,28 @@ export type StoreStockBalance = {
     variant: string
     sku: string | null
     unit: string
+    hsn?: string
+    is_taxable?: boolean
+    gst_rate?: number | null
+    tracks_imei?: boolean
+    tracks_serial?: boolean
   }
+}
+
+export type StoreMovementWithProduct = StockMovementRecord & {
+  product_name: string
+  product_variant: string
+}
+
+export type AdjustStoreInventoryInput = {
+  organizationId: string
+  storeId: string
+  productId: string
+  quantityDelta: number
+  reason: string
+  reorderLevel?: number | null
+  sellingPrice?: number | null
+  isAvailable?: boolean | null
 }
 
 export const inventoryService = {
@@ -35,7 +57,7 @@ export const inventoryService = {
     const productIds = [...new Set(rows.map(row => row.product_id))]
     const { data: products, error: productError } = await supabase
       .from('products')
-      .select('id, name, brand, model, variant, sku, unit')
+      .select('id, name, brand, model, variant, sku, unit, hsn, is_taxable, gst_rate, tracks_imei, tracks_serial')
       .eq('organization_id', organizationId)
       .in('id', productIds)
     if (productError) throw productError
@@ -46,5 +68,62 @@ export const inventoryService = {
       if (!product) return []
       return [{ ...row, product }] as StoreStockBalance[]
     })
+  },
+
+  async adjustStock(input: AdjustStoreInventoryInput): Promise<void> {
+    const { error } = await supabase.rpc('adjust_store_inventory', {
+      p_organization_id: input.organizationId,
+      p_store_id: input.storeId,
+      p_product_id: input.productId,
+      p_quantity_delta: input.quantityDelta,
+      p_reason: input.reason.trim(),
+      p_reorder_level: input.reorderLevel ?? null,
+      p_selling_price: input.sellingPrice ?? null,
+      p_is_available: input.isAvailable ?? null,
+    })
+    if (error) throw error
+  },
+
+  async listInStockUnits(organizationId: string, storeId: string, productId?: string): Promise<InventoryUnitRecord[]> {
+    let query = supabase
+      .from('inventory_units')
+      .select('id, organization_id, store_id, product_id, receipt_line_id, imei, serial_number, status, created_at')
+      .eq('organization_id', organizationId)
+      .eq('store_id', storeId)
+      .eq('status', 'in_stock')
+      .order('created_at', { ascending: true })
+    if (productId) query = query.eq('product_id', productId)
+    const { data, error } = await query
+    if (error) throw error
+    return (data || []) as unknown as InventoryUnitRecord[]
+  },
+
+  async listMovements(organizationId: string, storeId: string, limit = 100): Promise<StoreMovementWithProduct[]> {
+    const { data, error } = await supabase
+      .from('stock_movements')
+      .select('id, organization_id, store_id, product_id, quantity_delta, movement_type, source_type, source_id, reason, actor_id, created_at')
+      .eq('organization_id', organizationId)
+      .eq('store_id', storeId)
+      .order('created_at', { ascending: false })
+      .limit(limit)
+    if (error) throw error
+
+    const rows = (data || []) as unknown as StockMovementRecord[]
+    if (!rows.length) return []
+
+    const productIds = [...new Set(rows.map(row => row.product_id))]
+    const { data: products, error: productError } = await supabase
+      .from('products')
+      .select('id, name, variant')
+      .eq('organization_id', organizationId)
+      .in('id', productIds)
+    if (productError) throw productError
+
+    const productById = new Map((products || []).map(product => [product.id, product]))
+    return rows.map(row => ({
+      ...row,
+      product_name: productById.get(row.product_id)?.name ?? 'Product',
+      product_variant: productById.get(row.product_id)?.variant ?? '',
+    }))
   },
 }

@@ -84,7 +84,8 @@ describe('Dashboard Component', () => {
     expect(storeSelect).toBeDefined()
     expect(storeSelect.value).toBe('store-1')
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Apex Mobiles' })).toBeDefined()
+    expect(screen.getByRole('heading', { level: 1, name: 'Welcome, there' })).toBeDefined()
+    expect(screen.getAllByText(/Apex Mobiles/i).length).toBeGreaterThan(0)
     expect(screen.getAllByText(/Apex Downtown/i).length).toBeGreaterThan(0)
     expect(screen.getAllByText(/APEX-DT/i).length).toBeGreaterThan(0)
   })
@@ -167,7 +168,7 @@ describe('Dashboard Component', () => {
 
     expect(screen.getByRole('button', { name: 'Overview' })).toBeDefined()
     expect(screen.queryByRole('button', { name: 'Inventory' })).toBeNull()
-    await screen.findByRole('heading', { level: 1, name: 'Apex Mobiles' })
+    await screen.findByRole('heading', { level: 1, name: 'Welcome, there' })
     expect(window.location.hash).toBe('#dashboard')
   })
 

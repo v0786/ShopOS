@@ -21,6 +21,7 @@ export interface AuthScreenProps {
   emailVerified?: boolean
   onEmailVerifiedContinue?: () => Promise<void>
   recoveryMode?: boolean
+  statusMessage?: string
   onCancel?: () => void
 }
 
@@ -62,7 +63,7 @@ function getAuthErrorMessage(error: unknown, fallback: string): string {
   return fallback
 }
 
-export const AuthScreen: React.FC<AuthScreenProps> = ({ onSignIn, onSignUpAndOnboard, onOAuthSignIn, onResetPassword, onCompletePasswordReset, emailVerified = false, onEmailVerifiedContinue, recoveryMode = false, onCancel }) => {
+export const AuthScreen: React.FC<AuthScreenProps> = ({ onSignIn, onSignUpAndOnboard, onOAuthSignIn, onResetPassword, onCompletePasswordReset, emailVerified = false, onEmailVerifiedContinue, recoveryMode = false, statusMessage, onCancel }) => {
   const [tab, setTab] = useState<'signin' | 'signup' | 'reset' | 'new-password'>(recoveryMode ? 'new-password' : 'signin')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -208,6 +209,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onSignIn, onSignUpAndOnb
             <button type="button" role="tab" aria-selected={tab === 'signup'} className={tab === 'signup' ? 'active' : ''} onClick={() => { setTab('signup'); setError(null); setResetSent(false); setConfirmationPending(false) }}>Register</button>
           </div>}
           {error && <div role="alert" className="auth-error">{error}</div>}
+          {statusMessage && <div role="status" className="auth-success">{statusMessage}</div>}
           {confirmationPending && <div role="status" className="auth-success">If this email can be registered, a confirmation link is on its way. Check your inbox and spam folder. After confirming, sign in to finish setting up your workspace. <button type="button" className="auth-link" onClick={() => { setTab('signin'); setConfirmationPending(false); setError(null) }}>Go to sign in</button></div>}
           {resetSent && <div role="status" className="auth-success">If an account exists for that email, a password reset link has been sent.</div>}
           {(tab === 'signin' || tab === 'signup') && <><div className="auth-socials">

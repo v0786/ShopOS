@@ -16,6 +16,8 @@ import { WorkspaceConfigurationPanel } from './WorkspaceConfigurationPanel'
 import { indianStates } from './mobileShopData'
 import { subscriptionService, type OrganizationSubscription } from '../features/billing/subscriptionService'
 import { subscriptionPlanService } from '../features/billing/planService'
+import { salesService } from '../features/billing/salesService'
+import type { OrganizationBusinessSettings, PriceTaxMode } from '../types/database'
 import { roleCanConfigureWorkspace } from '../features/workspace-config/types'
 import type { WorkspaceConfigurationData, WorkspaceConfigurationSelection } from '../features/workspace-config/types'
 import { dashboardWidgetAdapters, getDashboardWidgetIds, getNavigationItems, navigationAdapters } from '../features/workspace-config/navigation'
@@ -58,7 +60,25 @@ function ProfileSettings({ profile, onSave }: { profile: StaffProfile; onSave: (
   </form>
 }
 
-function ShopDetailsSettings({ shopProfile, onSave }: { shopProfile: ShopBusinessProfile; onSave: (value: ShopBusinessProfile) => void }) {
+function ShopDetailsSettings({
+  shopProfile,
+  onSave,
+  canManageTaxMode,
+  priceTaxMode,
+  taxModeSaving,
+  taxModeNotice,
+  taxModeError,
+  onSaveTaxMode,
+}: {
+  shopProfile: ShopBusinessProfile
+  onSave: (value: ShopBusinessProfile) => void
+  canManageTaxMode?: boolean
+  priceTaxMode?: PriceTaxMode | null
+  taxModeSaving?: boolean
+  taxModeNotice?: string
+  taxModeError?: string
+  onSaveTaxMode?: (mode: PriceTaxMode) => Promise<void>
+}) {
   const [logoUrl, setLogoUrl] = useState(shopProfile.logoUrl || '')
   const [logoError, setLogoError] = useState('')
   return <form className="shop-settings-form" onSubmit={event => {
@@ -68,6 +88,17 @@ function ShopDetailsSettings({ shopProfile, onSave }: { shopProfile: ShopBusines
     onSave({ shopName: String(values.get('shopName')), legalName: String(values.get('legalName')), gstin: String(values.get('gstin')).trim().toUpperCase(), address: String(values.get('address')), phone: String(values.get('phone')), email: String(values.get('email')), state: indianStates.find(([, code]) => code === stateCode)?.[0] || '', stateCode, invoicePrefix: String(values.get('invoicePrefix')).trim().toUpperCase() || 'MS', logoUrl })
   }} key={JSON.stringify(shopProfile)}>
     <div className="profile-title"><span className="shop-profile-avatar"><ShoppingBag size={20} /></span><div><h2>Shop details</h2><p>These details appear on printed sales receipts and invoices.</p></div></div>
+    {canManageTaxMode && onSaveTaxMode && <div className="shop-tax-mode-box">
+      <strong>Server GST pricing basis (`price_tax_mode`)</strong>
+      <p>Choose whether product selling prices already include GST (inclusive) or add GST on top (exclusive). Required before completing a GST invoice.</p>
+      <div className="shop-tax-mode-actions">
+        <button type="button" className={priceTaxMode === 'exclusive' ? 'primary' : 'outline'} disabled={taxModeSaving} onClick={() => void onSaveTaxMode('exclusive')}>Tax-exclusive (price + GST)</button>
+        <button type="button" className={priceTaxMode === 'inclusive' ? 'primary' : 'outline'} disabled={taxModeSaving} onClick={() => void onSaveTaxMode('inclusive')}>Tax-inclusive (MRP includes GST)</button>
+      </div>
+      {!priceTaxMode && <small className="shop-privacy-note">Currently unset. GST checkout is blocked until an owner or admin selects one.</small>}
+      {taxModeNotice && <p className="shop-privacy-note" role="status">{taxModeNotice}</p>}
+      {taxModeError && <p className="shop-form-error" role="alert">{taxModeError}</p>}
+    </div>}
     <div className="shop-settings-grid">
       <label className="full">Shop logo<input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" onChange={event => {
         const file = event.currentTarget.files?.[0]
@@ -159,7 +190,12 @@ export const Dashboard: React.FC<DashboardProps> = ({ userProfile, displayName, 
     : useLegacyNavigation ? dashboardWidgetAdapters : [])
   const canManageConfiguration = roleCanConfigureWorkspace(userRole) && enabledModuleIds.has('core.workspace_configuration')
   const [requestedHash, setRequestedHash] = useState(() => window.location.hash.slice(1))
-  const routeStatus = resolveRouteStatus(requestedHash, visibleSections, workspace, userRole, navigationAdapterRegistry)
+  const resolvedRouteStatus = resolveRouteStatus(requestedHash, visibleSections, workspace, userRole, navigationAdapterRegistry)
+  const dashboardNavigation = visibleSections.find(item => item.moduleId === 'core.dashboard')
+  // Deep links to disabled, unknown, or out-of-industry modules must not strand the
+  // user on an error screen: fall back to the dashboard and rewrite the hash.
+  const dashboardFallback = resolvedRouteStatus === 'not-found' && Boolean(dashboardNavigation)
+  const routeStatus = dashboardFallback ? null : resolvedRouteStatus
   const selectedNavigation = visibleSections.find(item => item.hash === requestedHash)
     || visibleSections.find(item => item.moduleId === 'core.dashboard')
   const selectedModuleId = selectedNavigation?.moduleId || 'core.dashboard'
@@ -180,6 +216,10 @@ export const Dashboard: React.FC<DashboardProps> = ({ userProfile, displayName, 
   const [staffProfile, setStaffProfile] = useState<StaffProfile>(defaultStaffProfile)
   const [subscription, setSubscription] = useState<OrganizationSubscription | null>(null)
   const [isPlatformAdmin, setIsPlatformAdmin] = useState(false)
+  const [businessSettings, setBusinessSettings] = useState<OrganizationBusinessSettings | null>(null)
+  const [taxModeSaving, setTaxModeSaving] = useState(false)
+  const [taxModeNotice, setTaxModeNotice] = useState('')
+  const [taxModeError, setTaxModeError] = useState('')
 
   useEffect(() => {
     let active = true
@@ -202,12 +242,31 @@ export const Dashboard: React.FC<DashboardProps> = ({ userProfile, displayName, 
 
   useEffect(() => {
     let active = true
-    if (!activeOrganization?.id) { setSubscription(null); return }
+    if (!activeOrganization?.id) { setSubscription(null); setBusinessSettings(null); return }
     void subscriptionService.getForOrganization(activeOrganization.id)
       .then(value => { if (active) setSubscription(value) })
       .catch(() => { if (active) setSubscription(null) })
+    void salesService.getBusinessSettings(activeOrganization.id)
+      .then(value => { if (active) setBusinessSettings(value) })
+      .catch(() => { if (active) setBusinessSettings(null) })
     return () => { active = false }
   }, [activeOrganization?.id])
+
+  const handleSaveTaxMode = async (mode: PriceTaxMode) => {
+    if (!activeOrganization?.id) return
+    setTaxModeSaving(true)
+    setTaxModeNotice('')
+    setTaxModeError('')
+    try {
+      const updated = await salesService.updateTaxMode(activeOrganization.id, mode)
+      setBusinessSettings(updated)
+      setTaxModeNotice(`Workspace GST pricing set to ${mode}.`)
+    } catch (cause) {
+      setTaxModeError(cause instanceof Error ? cause.message : 'Could not update GST pricing mode.')
+    } finally {
+      setTaxModeSaving(false)
+    }
+  }
 
   useEffect(() => {
     const sync = () => {
@@ -216,6 +275,12 @@ export const Dashboard: React.FC<DashboardProps> = ({ userProfile, displayName, 
     window.addEventListener('hashchange', sync)
     return () => window.removeEventListener('hashchange', sync)
   }, [])
+
+  useEffect(() => {
+    if (!dashboardFallback || !dashboardNavigation) return
+    setRequestedHash(dashboardNavigation.hash)
+    window.location.hash = dashboardNavigation.hash
+  }, [dashboardFallback, dashboardNavigation])
 
   const navigate = (next: string) => {
     const target = visibleSections.find(item => item.name === next || item.screen.kind === 'retail' && item.screen.section === next)
@@ -287,12 +352,12 @@ export const Dashboard: React.FC<DashboardProps> = ({ userProfile, displayName, 
             ? `Plan active through ${new Date(subscription.paid_through || '').toLocaleDateString('en-IN')}.`
             : subscription.status === 'pending_review'
               ? 'Payment submitted. Your access will be activated after confirmation.'
-              : (() => { const daysLeft = Math.max(0, Math.ceil((new Date(subscription.trial_ends_at).getTime() - Date.now()) / 86400000)); return daysLeft ? `Free trial · ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} remaining` : 'Your 7-day free trial has ended. Choose a plan to continue using ShopOS.' })()}
+              : (() => { const daysLeft = Math.max(0, Math.ceil((new Date(subscription.trial_ends_at).getTime() - Date.now()) / 86400000)); return daysLeft ? `Free trial · ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} remaining` : 'Your free trial has ended. Choose a plan to continue using ShopOS.' })()}
         </div>}
         <div className="shopos-page-heading"><div><span>{headingEyebrow}</span><h1 id="welcome-heading">{headingTitle}</h1><p>{headingDescription}</p></div></div>
-        {activeOrganization && (selectedScreen.kind === 'dashboard' || selectedScreen.kind === 'retail') && <MobileShopSection section={selectedScreen.kind === 'dashboard' ? 'Dashboard' : selectedScreen.section} organizationId={activeOrganization.id} storeId={activeStore?.id || ''} onNavigate={navigate} searchText={search} onSearchChange={setSearch} shopProfile={shopProfile} dashboardWidgetIds={[...enabledWidgetIds]} enabledModuleIds={[...enabledModuleIds]} canManageProducts={userRole === 'owner' || userRole === 'admin'} />}
+        {activeOrganization && (selectedScreen.kind === 'dashboard' || selectedScreen.kind === 'retail') && <MobileShopSection section={selectedScreen.kind === 'dashboard' ? 'Dashboard' : selectedScreen.section} organizationId={activeOrganization.id} storeId={activeStore?.id || ''} onNavigate={navigate} searchText={search} onSearchChange={setSearch} shopProfile={shopProfile} serverSettings={businessSettings} dashboardWidgetIds={[...enabledWidgetIds]} enabledModuleIds={[...enabledModuleIds]} canManageProducts={userRole === 'owner' || userRole === 'admin'} />}
         {activeOrganization && selectedScreen.kind === 'custom' && <selectedScreen.component organizationId={activeOrganization.id} storeId={activeStore?.id || ''} role={userRole} />}
-        {selectedScreen.kind === 'settings' && <div className="shop-settings-layout"><div className="card shop-settings-nav" role="tablist" aria-label="Settings sections"><button role="tab" aria-selected={settingsTab === 'Profile'} className={settingsTab === 'Profile' ? 'selected' : ''} onClick={() => setSettingsTab('Profile')}><UsersRound size={18} />Staff profile</button><button role="tab" aria-selected={settingsTab === 'Shop details'} className={settingsTab === 'Shop details' ? 'selected' : ''} onClick={() => setSettingsTab('Shop details')}><ShoppingBag size={18} />Shop details</button>{canManageConfiguration && <button role="tab" aria-selected={settingsTab === 'Industry & modules'} className={settingsTab === 'Industry & modules' ? 'selected' : ''} onClick={() => setSettingsTab('Industry & modules')}><Settings size={18} />Industry &amp; modules</button>}</div><article className="card shop-settings-content">{settingsTab === 'Profile' ? <ProfileSettings profile={staffProfile} onSave={saveStaffProfile} /> : settingsTab === 'Shop details' ? <ShopDetailsSettings shopProfile={shopProfile} onSave={saveShopProfile} /> : workspace && onSaveWorkspaceConfiguration ? <WorkspaceConfigurationPanel registry={workspace.registry} configuration={workspace.configuration} entitledModuleIds={workspace.entitled_module_ids} onSave={onSaveWorkspaceConfiguration} /> : <p className="shop-empty">Workspace configuration is not available.</p>}</article></div>}
+        {selectedScreen.kind === 'settings' && <div className="shop-settings-layout"><div className="card shop-settings-nav" role="tablist" aria-label="Settings sections"><button role="tab" aria-selected={settingsTab === 'Profile'} className={settingsTab === 'Profile' ? 'selected' : ''} onClick={() => setSettingsTab('Profile')}><UsersRound size={18} />Staff profile</button><button role="tab" aria-selected={settingsTab === 'Shop details'} className={settingsTab === 'Shop details' ? 'selected' : ''} onClick={() => setSettingsTab('Shop details')}><ShoppingBag size={18} />Shop details</button>{canManageConfiguration && <button role="tab" aria-selected={settingsTab === 'Industry & modules'} className={settingsTab === 'Industry & modules' ? 'selected' : ''} onClick={() => setSettingsTab('Industry & modules')}><Settings size={18} />Industry &amp; modules</button>}</div><article className="card shop-settings-content">{settingsTab === 'Profile' ? <ProfileSettings profile={staffProfile} onSave={saveStaffProfile} /> : settingsTab === 'Shop details' ? <ShopDetailsSettings shopProfile={shopProfile} onSave={saveShopProfile} canManageTaxMode={userRole === 'owner' || userRole === 'admin'} priceTaxMode={businessSettings?.price_tax_mode ?? null} taxModeSaving={taxModeSaving} taxModeNotice={taxModeNotice} taxModeError={taxModeError} onSaveTaxMode={handleSaveTaxMode} /> : workspace && onSaveWorkspaceConfiguration ? <WorkspaceConfigurationPanel registry={workspace.registry} configuration={workspace.configuration} entitledModuleIds={workspace.entitled_module_ids} onSave={onSaveWorkspaceConfiguration} /> : <p className="shop-empty">Workspace configuration is not available.</p>}</article></div>}
         {selectedScreen.kind === 'help' && <div className="shop-help-layout"><article className="card"><h2>Shop help and quick guides</h2><p>Get started with phones, stock, billing and customer care.</p>{[
           ['How do I add a phone to inventory?', 'Open Inventory and record brand, model, storage, color, purchase cost and IMEI.'],
           ['How do I receive a supplier delivery?', 'Open Stock In, enter the purchase reference and supplier, then check the device and IMEI.'],
