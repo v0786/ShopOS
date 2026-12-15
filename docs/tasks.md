@@ -20,7 +20,7 @@ The phase order and exit criteria come from [PRD.md](PRD.md), Section 17. Curren
 - [ ] Implement Phase 6 mobile-shop warranty/repair and salon workflows; keep existing mobile-retail behavior working.
 - [ ] Define regulated scope and access/retention requirements before Phase 7 clinic or pharmacy workflows; then add restaurant, clothing, gym, electronics, and repair-centre modules in approved order.
 - [ ] Implement approved offline workflows, POS payment confirmation, integrations, reconciled analytics, audit retention, backup/recovery, and monitoring in Phase 8.
-- [ ] Establish CI, migration validation, release checks, and deployment configuration; no CI workflow, hosting manifest, Vercel project link, or E2E runner is present in the repository. GitHub repository settings currently publish `main` from the repository root through legacy GitHub Pages at `https://v0786.github.io/ShopOS/`; no Vercel deployment target is linked or verified.
+- [ ] Establish CI, migration validation, release checks, and deployment configuration; no CI workflow, hosting manifest, or E2E runner is present in the repository. GitHub Pages publishes `main` from the repository root at `https://v0786.github.io/ShopOS/`. The Vercel Git integration completed a successful PR preview for this branch; the preview URL/configuration and Vercel production target are not verified.
 
 ## Current verification note
 

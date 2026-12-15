@@ -8,7 +8,7 @@
 - Workspace: `/data/user/0/ai.antigem/files/home/UBOS`.
 - Existing ShopOS foundation: React 19, Vite, strict TypeScript, Tailwind CSS 4, Supabase Auth/PostgreSQL, Vitest, Testing Library, and PGlite.
 - PRD Phases 2 and 3 are implemented locally. Phase 4 operational UI and services are substantially wired to PostgreSQL but remain partial and not release-ready. See `implementation-plan.md` for the active phase map.
-- No hosted Supabase migration state or Vercel project link has been verified. GitHub repository settings show legacy GitHub Pages deployment from `main` root at `https://v0786.github.io/ShopOS/`. No CI workflow, deployment manifest, or E2E runner is checked in.
+- No hosted Supabase migration state has been verified. GitHub repository settings show legacy GitHub Pages from `main` root at `https://v0786.github.io/ShopOS/`; the Vercel Git integration has produced a successful PR preview, but its preview URL/configuration and production target are not verified. No CI workflow, deployment manifest, or E2E runner is checked in.
 - Local checks on 16 December: typecheck passed; lint exited 0 with existing React effect/purity warnings; production build passed with a 662.63 kB main chunk warning; `npm audit --audit-level=low` found zero vulnerabilities. All 57 non-database tests passed across 14 files with two workers. Five focused PGlite tests for Phase 4 customer/tax/expense policies, inventory adjustment, and server-verified sale idempotency passed. The full database suite stalled and is not recorded as passing; see `tasks.md` for exact commands and limits.
 
 ## Historical 13 October implementation notes
