@@ -1,16 +1,21 @@
 # ShopOS working context
 
-**Last updated:** 13 October 2026 (Asia/Calcutta)
+**Last updated:** 16 December 2026 (Asia/Kolkata)
 **Purpose:** Handoff snapshot for the next implementation session. Refresh after meaningful work.
 
 ## Workspace snapshot
 
-- Workspace: `D:\Projects\ShopOS`.
-- Frontend baseline: React, Vite, strict TypeScript, Tailwind CSS, Supabase JS, Vitest, React Testing Library.
-- PostgreSQL testing toolchain: `@electric-sql/pglite` (WebAssembly PostgreSQL 18.6 with Row-Level Security support) installed as test devDependency.
-- `.env.example` documents the two public Supabase settings. Local `.env*` files other than `.env.example` are ignored.
+- Workspace: `/data/user/0/ai.antigem/files/home/UBOS`.
+- Existing ShopOS foundation: React 19, Vite, strict TypeScript, Tailwind CSS 4, Supabase Auth/PostgreSQL, Vitest, Testing Library, and PGlite.
+- PRD Phases 2 and 3 are implemented locally. Phase 4 operational UI and services are substantially wired to PostgreSQL but remain partial and not release-ready. See `implementation-plan.md` for the active phase map.
+- No hosted Supabase migration state or Vercel project link has been verified. GitHub repository settings show legacy GitHub Pages deployment from `main` root at `https://v0786.github.io/ShopOS/`. No CI workflow, deployment manifest, or E2E runner is checked in.
+- Local checks on 16 December: typecheck passed; lint exited 0 with existing React effect/purity warnings; production build passed with a 662.63 kB main chunk warning; `npm audit --audit-level=low` found zero vulnerabilities. All 57 non-database tests passed across 14 files with two workers. Five focused PGlite tests for Phase 4 customer/tax/expense policies, inventory adjustment, and server-verified sale idempotency passed. The full database suite stalled and is not recorded as passing; see `tasks.md` for exact commands and limits.
 
-## Implemented
+## Historical 13 October implementation notes
+
+The entries below preserve the original foundation handoff; they are not the current repository status.
+
+## Implemented at the original foundation snapshot
 
 - `supabase/migrations/20261013000001_phase1_foundation_and_multitenancy.sql`: Complete Phase 1 schema, composite keys, constraints, helper functions, and RLS policies for profiles, organizations, organization_memberships, stores, store_assignments, platform_admins, and `create_organization_with_store` atomic RPC function.
 - `supabase/seed.sql`: Seed fixtures for two organizations (Apex Mobiles, Star Cellular) with multiple stores, store assignments, active/deactivated staff, and a platform admin.
@@ -25,7 +30,7 @@
 - `src/components/Dashboard.test.tsx` and `src/components/AuthScreen.test.tsx`: Component tests verifying UI rendering and interactions.
 - Maintained documentation in `docs/`: `PRD.md`, `ARCHITECTURE.md`, `database.md`, `security.md`, `RULES.md`, `implementation-plan.md`, `tasks.md`, `context.md`, `memory.md`.
 
-## Latest implementation verification
+## Verification recorded at the original foundation snapshot
 
 - `npm test`: 27 tests passed across 6 test files.
 - `npm run typecheck`: passed with strict mode (0 errors).
@@ -33,7 +38,7 @@
 - `npm run build`: passed (Vite production bundle built in 1.17s).
 - Production bundle sentinel check: 0 service-role or sentinel secrets found in `dist/`.
 
-## Next action
+## Next action at the original foundation snapshot
 
 Connect cloud Supabase project and credentials for browser session persistence, then begin Phase 2: Catalog and inventory schema, store pricing, and tracked IMEI identity model.
 ## 13 October 2026 · Mobile shop dashboard integration

@@ -92,6 +92,7 @@ export const salesService = {
       customerId: input.customerId ?? null,
       customerName: input.customerName.trim(),
       customerPhone: input.customerPhone.trim(),
+      customerAddress: input.customerAddress.trim(),
       customerStateCode: input.customerStateCode.trim(),
       customerGstin: input.customerGstin.trim().toUpperCase(),
       paymentMethod: input.paymentMethod,

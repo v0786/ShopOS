@@ -3,9 +3,25 @@
 | Field | Value |
 |---|---|
 | Product | Universal Business OS (UBOS), evolving from ShopOS |
-| Audit date | 9 December 2026 |
+| Current re-audit | 16 December 2026 |
+| Historical baseline | 9 December 2026 |
 | Scope | Repository source, migrations, project configuration, and existing documentation |
 | Live cloud state | Not verified; repository configuration is not evidence that migrations are deployed |
+
+## Current re-audit (16 December 2026)
+
+The 9 December sections below are a historical baseline and must not be read as the current implementation status. The present tree has locally completed Phases 2 and 3 and materially more Phase 4 code than that baseline records. `MobileShopSection` and feature services connect product/catalog, stock receipt and adjustment, sale/return, customer, supplier, expense, and reporting flows to PostgreSQL; subscription billing code is also present. Phase 4 remains partial and is not release-ready.
+
+Current high-priority findings:
+
+- Fixed locally: `App.tsx` keys `Dashboard` by organization, and `Dashboard.tsx` keys `MobileShopSection` by organization and branch. A scope switch remounts both workspace-profile and branch-operational state before the new scope renders.
+- `src/data/database.test.ts` now applies `20261215000004_phase4_customers_expenses_and_settings.sql` and includes three focused policy/RPC tests. Broader UI/service coverage for stock, sale, return, supplier, and expense workflows is still missing; no browser E2E runner is configured.
+- Fixed locally: `20261216000001_phase4_inventory_adjustment_concurrency.sql` serializes adjustments by organization/store/product, including first adjustments when no inventory row exists. PGlite exercises the lock path, but cannot prove a simultaneous-session race in this setup.
+- POS payment rows remain `recorded_unverified`; current provider verification covers subscription payments, not customer POS payments.
+- Static review found correctness risks requiring resolution before Phase 4 can be marked complete: the stock-receipt RPC still trusts its client-supplied request hash; sale-return retries have no idempotency key or refund/payment allocation; and expenses can be hard-deleted. New sales now use a server-generated canonical hash that includes the customer address; legacy sales fail closed on retry because their original payloads cannot be reconstructed safely.
+- The shop-details/profile and finance-partner screens still contain browser-local data. Hosted Supabase migrations/RLS, provider settings, and deployment state were not queried.
+
+The source paths and phase evidence are maintained in [implementation-plan.md](implementation-plan.md). Checks run for this re-audit are recorded in the current task report; historical verification sections below describe prior runs only.
 
 ## Executive summary
 
@@ -15,7 +31,7 @@ The mobile-retail workflows are currently browser-local demonstrations, not shar
 
 The repository does not yet implement the PRD's industry/module registry, tenant configuration, configurable navigation, or database-backed shared business engines. The existing organization/store records can remain the tenancy foundation. The first implementation risk is moving current browser-only business state to tenant- and branch-scoped, auditable server records without losing or misattributing existing local data.
 
-## Remediation status (9 December 2026 working tree)
+## Historical remediation status (9 December 2026 working tree)
 
 The audit above records the baseline. The following changes are implemented in the working tree and verified locally; they reduce, but do not close, the gaps listed later.
 
@@ -106,7 +122,7 @@ Keep local demos separate from server-confirmed records until a migration/import
 
 Before dependent implementation, the owner must resolve or bound: product branding; industry launch order; GST/invoice and branch variation; inventory costing; customer credit; return/refund allocation; subscription tiers, limits, payment routing, and settlement confirmation; printer/scanner support; approved offline operations and conflict policy; retention/deletion/export; backup retention and recovery objectives; hosting/integration providers; and clinic/pharmacy regulatory and consent scope.
 
-These do not block architecture documentation or the core registry contract, but they do block workflows whose schema or behavior depends on them.
+These do not block architecture documentation or the core registry contract, but they block workflows whose schema or behavior depends on them.
 
 ## Verification limits
 

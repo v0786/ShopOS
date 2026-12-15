@@ -471,6 +471,7 @@ function App({ initialView = 'setup' }: AppProps) {
   if (view === 'dashboard') {
     return (
       <Dashboard
+        key={activeOrg?.id ?? ''}
         organizations={organizations}
         activeOrganization={activeOrg || null}
         stores={currentOrgStores}

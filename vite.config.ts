@@ -17,11 +17,19 @@ export function createPublicEnvDefines(source: PublicSource) {
 
 export default defineConfig(({ mode }) => {
   const environment = loadEnv(mode, process.cwd(), '')
+  // Keep isolated UI tests independent of a developer's Supabase credentials.
+  const publicEnvironment = mode === 'test'
+    ? {
+        ...environment,
+        SHOPOS_PUBLIC_SUPABASE_URL: environment.SHOPOS_PUBLIC_SUPABASE_URL || 'https://test-project.supabase.co',
+        SHOPOS_PUBLIC_SUPABASE_ANON_KEY: environment.SHOPOS_PUBLIC_SUPABASE_ANON_KEY || 'test-anon-key',
+      }
+    : environment
 
   return {
     plugins: [react(), tailwindcss()],
     // Disable Vite's prefix-based browser env exposure; define only exact public keys.
     envPrefix: [],
-    define: createPublicEnvDefines(environment),
+    define: createPublicEnvDefines(publicEnvironment),
   }
 })
