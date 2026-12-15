@@ -1,63 +1,38 @@
-# ShopOS task board
+# UBOS task board
 
-This file is the short actionable queue. [PRD.md](PRD.md) Section 17 is the phase-order authority; [implementation-plan.md](implementation-plan.md) maps repository status to those phases.
+The phase order and exit criteria come from [PRD.md](PRD.md), Section 17. Current repository status is tracked in [implementation-plan.md](implementation-plan.md). This board distinguishes local code from hosted or production behavior.
 
-## Current state
+## Current state (16 December 2026)
 
-- [x] Create React/Vite/strict-TypeScript/Tailwind baseline.
-- [x] Add typed public Supabase configuration and exact browser-key allowlist.
-- [x] Add setup status screen and baseline documentation.
-- [x] Add the MVP implementation guide and reusable documentation review prompt.
-- [x] Verify tests, typecheck, lint, build, dependency audit, and secret sentinel absence.
-- [x] Complete PRD Phase 1 repository audit and architecture baseline (`docs/AUDIT.md`, `docs/ARCHITECTURE.md`, `docs/implementation-plan.md`).
-- [x] Remediation pass (9 December 2026): tenant-scoped browser storage, session restore/sign-out fixes, shared GST service, consistent invoice tax snapshots, CSV formula neutralization, PDF resource cleanup, and database/RLS coverage for the business-records migration. Verified: 60/60 tests, typecheck, lint (warnings only), production build.
-- [x] Complete PRD Phase 2: universal core registry, module contracts/dependencies, tenant configuration, adapter-driven navigation, dashboard widget configuration, and backend authorization checks. Local verification is recorded in `docs/implementation-plan.md`.
-- [x] Complete PRD Phase 3 onboarding locally: persist business/invoice profile, GST/payment preferences, and first-branch details through validated RPCs; configure registry-selected modules; offer private tenant-scoped logo setup after paid activation. See `docs/implementation-plan.md` for verification and hosted-deployment limits.
-- [ ] Wire remaining server-owned inventory/receipt/sale services and write RPCs into the UI; current stock and sales still remain browser-local.
-- [x] Start Phase 4 shared catalog: organization-scoped product reads, owner/admin create/update, soft archive, and search. Existing local demo inventory is preserved and clearly separated; see `docs/implementation-plan.md`.
-- [ ] Define customer contact access scope (organization roles and branch assignments) before wiring the PII-bearing customer table to the UI.
-- [ ] Implement password recovery and the post-link password update screen.
-- [ ] Verify live Supabase project state before any hosted deployment or production claim.
+- [x] Phase 1 repository audit and architecture baseline (repository-only).
+- [x] Phase 2 universal core registry, tenant configuration, navigation adapters, and dashboard widget configuration (local; hosted migration unverified).
+- [x] Phase 3 onboarding, business profile, branch setup, module configuration, trials, and private logo flow (local; hosted Auth, migration, and Storage behavior unverified).
+- [ ] Complete Phase 4 review and release criteria. Product catalog, branch inventory, stock receipts/adjustments, supplier directory, sales, returns, customers, expenses, and operational reports have PostgreSQL-backed code paths, but payment/refund, idempotency, concurrency, and history requirements remain incomplete.
+- [x] Apply migration `20261215000004_phase4_customers_expenses_and_settings.sql` in the PGlite test bootstrap and add focused tests for customer branch scope, tax-mode permissions, and expense branch/role behavior. Broader hardened receipt/sale and supplier-entitlement coverage remains open.
+- [x] Serialize same-item inventory adjustments with an additive transaction lock, including the missing-row case. PGlite exercises the lock path and existing adjustment permissions/movements; a true simultaneous-session race still needs a database integration environment.
+- [ ] Add focused UI/service tests for the Phase 4 workflows; no browser E2E runner is configured.
+- [ ] Resolve Phase 4 business rules: POS payment settlement, return/refund allocation, inventory costing, customer credit, invoice/tax branch policy, and expense correction/history.
+- [ ] Fix remaining transactional risks: server-verified stock receipt retry payloads, repeat-safe returns, and expense reversal/audit history. New sale requests use a canonical server SHA-256 and advisory lock; legacy sale retries fail closed pending reconciliation. Same-item adjustment calls use a transaction advisory lock, but simultaneous-session behavior still needs database integration verification.
+- [x] Preserve tenant isolation on organization/branch changes. A stale-data render risk was fixed locally by keying `Dashboard` to the active organization and `MobileShopSection` to the organization and branch.
+- [ ] Reconcile local and server-backed shop settings; do not imply local profile or finance-partner data is authoritative.
+- [ ] Verify current migration/auth/provider state in a staging Supabase project before release.
+- [ ] Implement Phase 5 grocery/grain only after shared-engine gates and unit precision/conversion/rounding rules are approved.
+- [ ] Implement Phase 6 mobile-shop warranty/repair and salon workflows; keep existing mobile-retail behavior working.
+- [ ] Define regulated scope and access/retention requirements before Phase 7 clinic or pharmacy workflows; then add restaurant, clothing, gym, electronics, and repair-centre modules in approved order.
+- [ ] Implement approved offline workflows, POS payment confirmation, integrations, reconciled analytics, audit retention, backup/recovery, and monitoring in Phase 8.
+- [ ] Establish CI, migration validation, release checks, and deployment configuration; no CI workflow, hosting manifest, or E2E runner is present in the repository. GitHub Pages publishes `main` from the repository root at `https://v0786.github.io/ShopOS/`. The Vercel Git integration completed a successful PR preview for this branch; the preview URL/configuration and Vercel production target are not verified.
 
-## Existing foundation (implemented before the UBOS audit)
+## Current verification note
 
-**Delivered:**
-1. Defined profiles, organizations, memberships, stores, store assignments, and platform admins schema in `supabase/migrations/20261013000001_phase1_foundation_and_multitenancy.sql`.
-2. Composite foreign keys `(organization_id, store_id)` and `(organization_id, user_id)` preventing cross-organization assignments.
-3. RLS policies with least-privilege grants and SECURITY DEFINER helper functions (`is_platform_admin`, `is_active_member`, `has_org_role`, `has_store_access`).
-4. Trusted atomic self-service onboarding RPC `create_organization_with_store`.
-5. Seed fixtures in `supabase/seed.sql` for Apex Mobiles and Star Cellular with multiple stores, active/deactivated staff, and a platform admin.
-6. Automated database integration tests in `src/data/database.test.ts` executing real PostgreSQL via PGlite in Vitest (25 cases across tenancy, trials/config, and business-record RLS).
-7. Mobile-first Dashboard (`src/components/Dashboard.tsx`) with organization/store selectors and AuthScreen (`src/components/AuthScreen.tsx`) with unit tests.
+On 16 December 2026, `npm run typecheck`, `npm run lint`, `npm run build`, and `npm audit --audit-level=low` completed; lint reported existing React effect/purity warnings, and the build reported a 662.63 kB main-bundle warning. Audit found zero vulnerabilities after updating the development-only `undici` lockfile entry. Test mode supplies safe placeholder Supabase values so tests do not depend on local credentials. `npm run test -- --exclude src/data/database.test.ts --maxWorkers=2` passed 57 tests across 14 files; isolated `ShopOnboarding.test.tsx` passed. Focused database coverage (`adjust_store_inventory`, Phase 4 customer/tax/expense policies, and `create_sale`) passed 5 tests (48 skipped), including sale hash tampering/address mismatch, price-change replay, stock/payment non-duplication, and legacy-row preservation/fail-closed behavior. The independent review approved with a non-blocking limitation: PGlite does not verify simultaneous same-key requests. A full database-suite attempt stalled after more than three minutes and was interrupted, so it is not recorded as passed. No hosted Supabase or Vercel operation has been performed.
 
-## Phase 2 delivered
+## Team ownership
 
-Module capability/configuration-needs metadata is descriptive and does not grant permissions. Navigation and dashboard widgets resolve only through frontend-owned adapters. User role checks and subscription entitlements remain distinct; no paid entitlement enforcement was added. The authorized configuration RPC and RLS remain the server-side authority for workspace configuration.
+- **Orchestration:** phase scope, contracts, handoffs, and release gates.
+- **Frontend:** `src/App.tsx`, `src/components/`, navigation, and typed service integration.
+- **Backend:** `supabase/migrations/`, `supabase/functions/`, feature data services, RLS, and transactions.
+- **QA:** `src/data/database.test.ts`, component/service coverage, security-denial cases, and check evidence.
 
-**Gate:** Phase 2 implementation and local verification are complete. The owner's “continue building” instruction authorizes Phase 3. Hosted migration application and live Supabase policy verification are not included.
+## Approval boundaries
 
-## Phase 3 onboarding
-
-`organization_business_settings` and `complete_business_onboarding(...)` persist the business/invoice profile, GST/payment preferences, and first-branch contact/address details. The onboarding flow loads the registry, displays planned industries, lets the owner select eligible modules, and saves through the validated workspace-configuration RPC. Direct authenticated table updates are revoked; the billing form uses a validated owner/admin RPC. A private tenant-scoped logo prompt is available after paid annual activation. Local PGlite/UI coverage and independent review are recorded in `docs/implementation-plan.md`. Only mobile-shop is currently available; hosted migration/storage behavior is unverified. Phase 3 is complete locally at the owner approval gate.
-
-## Decisions needed before dependent work
-
-Record options, recommendation, affected modules/data, and approval needed before work that depends on:
-
-- GST and invoice requirements, including store-specific variation.
-- Inventory costing and valuation.
-- Customer credit and dues.
-- Refund and payment allocation behavior.
-- Printer/scanner compatibility.
-- Subscription pricing, limits, renewals, and provider.
-- Supported offline workflows and conflict resolution.
-- Retention, deletion, export, backup retention, and recovery objectives.
-
-## Later phase queue
-
-- **PRD Phase 3:** Business onboarding and tenant setup.
-- **PRD Phase 4:** Shared business engines.
-- **PRD Phase 5:** Grocery and grain modules.
-- **PRD Phase 6:** Mobile shop and salon modules.
-- **PRD Phase 7:** Clinic, restaurant, and remaining industries.
-- **PRD Phase 8:** Advanced platform capabilities and production readiness.
+Phase 4 is current. Do not move to Phase 5 until Phase 4 exits and the owner approves the phase gate. Do not deploy a frontend version that requires hosted migrations until the target database is verified and migrations are applied through the reviewed release process.

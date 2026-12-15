@@ -23,7 +23,7 @@ Deno.serve(async request => {
     const { data: refundRequest, error: requestError } = await userClient.rpc('request_subscription_refund', {
       p_payment_id: paymentId, p_amount_paise: amountPaise, p_reason: reason, p_idempotency_key: idempotencyKey,
     })
-    if (requestError) return jsonResponse({ error: requestError.message }, requestError.code === '42501' ? 403 : 400)
+    if (requestError) return jsonResponse({ error: 'Refund request could not be accepted' }, requestError.code === '42501' ? 403 : 400)
     const refund = refundRequest as { refund_id: string; status: string; provider_payment_id: string; amount_paise: number }
     if (refund.status === 'processed') return jsonResponse(refund)
 

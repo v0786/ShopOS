@@ -183,6 +183,37 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
       'supabase/migrations/20261215000003_phase4_inventory_and_sales_rpcs.sql'
     ), 'utf8')
     await db.exec(phase4RpcsMigration)
+    const phase4CustomersExpensesMigration = fs.readFileSync(path.resolve(
+      process.cwd(),
+      'supabase/migrations/20261215000004_phase4_customers_expenses_and_settings.sql'
+    ), 'utf8')
+    await db.exec(phase4CustomersExpensesMigration)
+    const inventoryAdjustmentConcurrencyMigration = fs.readFileSync(path.resolve(
+      process.cwd(),
+      'supabase/migrations/20261216000001_phase4_inventory_adjustment_concurrency.sql'
+    ), 'utf8')
+    await db.exec(inventoryAdjustmentConcurrencyMigration)
+    // Keep a pre-migration row so the additive version column proves it
+    // preserves existing sales and marks them as legacy during backfill.
+    await db.exec(`
+      INSERT INTO public.sales (
+        organization_id, store_id, invoice_number, idempotency_key, request_hash,
+        customer_name_snapshot, customer_phone_snapshot, customer_address_snapshot,
+        customer_state_code_snapshot, customer_gstin_snapshot,
+        taxable_subtotal, discount_total, tax_total, total, tax_snapshot,
+        payment_method, posted_by
+      ) VALUES (
+        '${APEX_ORG}', '${APEX_STORE_DT}', 'LEGACY/00-01/0001',
+        '50000000-0000-0000-0000-000000000099', 'legacy-client-hash',
+        'Legacy customer', '', '', '', '', 0, 0, 0, 0, '{}'::jsonb,
+        'cash', '${APEX_OWNER}'
+      );
+    `)
+    const serverSaleIdempotencyMigration = fs.readFileSync(path.resolve(
+      process.cwd(),
+      'supabase/migrations/20261216000002_phase4_server_sale_idempotency.sql'
+    ), 'utf8')
+    await db.exec(serverSaleIdempotencyMigration)
   }, 30_000)
 
   describe('Self-service Onboarding (create_organization_with_store)', () => {
@@ -1251,7 +1282,18 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
       )).rejects.toThrow(/Only active organization owners or admins/)
     })
 
-    it('adjust_store_inventory allows owner/admin adjustments, rejects negative stock, and denies staff', async () => {
+    it('adjust_store_inventory executes its advisory lock and preserves adjustments, movements, and denials', async () => {
+      const definition = await db.query<{ definition: string }>(`
+        SELECT pg_get_functiondef(
+          'public.adjust_store_inventory(uuid,uuid,uuid,integer,text,integer,numeric,boolean)'::regprocedure
+        ) AS definition
+      `)
+      const lockIndex = definition.rows[0].definition.indexOf('pg_advisory_xact_lock')
+      const inventoryReadIndex = definition.rows[0].definition.indexOf('SELECT quantity_on_hand')
+      expect(lockIndex).toBeGreaterThanOrEqual(0)
+      expect(definition.rows[0].definition).toContain('hashtextextended')
+      expect(lockIndex).toBeLessThan(inventoryReadIndex)
+
       await seedPhase4Catalog()
 
       const added = await queryAsUser(
@@ -1308,6 +1350,21 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
 
     it('create_sale and create_sale_return handle stock, CGST/SGST vs IGST, idempotency, unit lifecycle, rollbacks, and denials', async () => {
       await seedPhase4Catalog()
+
+      const preservedLegacySale = await queryAsUser(
+        APEX_OWNER,
+        `SELECT request_hash_version FROM public.sales
+         WHERE idempotency_key='50000000-0000-0000-0000-000000000099'`
+      )
+      expect(preservedLegacySale).toEqual([{ request_hash_version: 1 }])
+      await expect(queryAsUser(
+        APEX_STAFF1,
+        `SELECT public.create_sale(
+          '${APEX_ORG}', '${APEX_STORE_DT}', NULL, 'Legacy customer', '',
+          '', '', '', 'cash', '50000000-0000-0000-0000-000000000099', 'legacy-client-hash',
+          '[{"product_id":"${APEX_SIMPLE_PRODUCT}","quantity":1}]'::jsonb
+        ) AS res`
+      )).rejects.toThrow(/Sale predates server-verified idempotency/)
 
       // Receipt 2 tracked phones + 5 cables into APEX_STORE_DT
       await queryAsUser(
@@ -1366,16 +1423,70 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
         igst_total: 0,
       })
 
+      await db.exec(`
+        UPDATE public.store_inventory SET selling_price = 2000
+        WHERE organization_id = '${APEX_ORG}' AND store_id = '${APEX_STORE_DT}' AND product_id = '${APEX_TRACKED_PRODUCT}'
+      `)
+
       // Idempotent replay returns duplicate: true and does not decrement stock again
       const intraReplay = await queryAsUser(
+        APEX_STAFF1,
+        `SELECT public.create_sale(
+          '${APEX_ORG}', '${APEX_STORE_DT}', NULL, 'Walk-in Intra', '+919900001111',
+          'MG Road', '29', '', 'upi', '50000000-0000-0000-0000-000000000001', 'forged-client-hash-does-not-matter', $1::jsonb
+        ) AS res`,
+        [intraLines]
+      )
+      expect((intraReplay[0] as any).res).toMatchObject({
+        sale_id: intraRes.sale_id,
+        total: 1180,
+        duplicate: true,
+      })
+
+      await expect(queryAsUser(
+        APEX_STAFF1,
+        `SELECT public.create_sale(
+          '${APEX_ORG}', '${APEX_STORE_DT}', NULL, 'Walk-in Intra', '+919900001111',
+          'Changed Address', '29', '', 'upi', '50000000-0000-0000-0000-000000000001', 'sale-hash-1', $1::jsonb
+        ) AS res`,
+        [intraLines]
+      )).rejects.toThrow(/Idempotency key reused with a different payload/)
+
+      const stockAfterReplayAttempts = await queryAsUser(
+        APEX_OWNER,
+        `SELECT quantity_on_hand FROM public.store_inventory
+         WHERE organization_id='${APEX_ORG}' AND store_id='${APEX_STORE_DT}' AND product_id='${APEX_TRACKED_PRODUCT}'`
+      )
+      expect(stockAfterReplayAttempts[0].quantity_on_hand).toBe(1)
+      const paymentsAfterReplayAttempts = await queryAsUser(
+        APEX_OWNER,
+        `SELECT count(*)::integer AS payment_count FROM public.sale_payments
+         WHERE organization_id='${APEX_ORG}' AND store_id='${APEX_STORE_DT}' AND sale_id='${intraRes.sale_id}'`
+      )
+      expect(paymentsAfterReplayAttempts[0].payment_count).toBe(1)
+
+      const saleHashInfo = await queryAsUser(
+        APEX_OWNER,
+        `SELECT request_hash, request_hash_version, customer_address_snapshot
+         FROM public.sales WHERE id='${intraRes.sale_id}'`
+      )
+      expect(saleHashInfo[0]).toMatchObject({
+        request_hash_version: 2,
+        customer_address_snapshot: 'MG Road',
+      })
+      expect(String(saleHashInfo[0].request_hash)).toMatch(/^[a-f0-9]{64}$/)
+
+      await db.exec(`
+        UPDATE public.sales SET request_hash_version = 1 WHERE id = '${intraRes.sale_id}'
+      `)
+      await expect(queryAsUser(
         APEX_STAFF1,
         `SELECT public.create_sale(
           '${APEX_ORG}', '${APEX_STORE_DT}', NULL, 'Walk-in Intra', '+919900001111',
           'MG Road', '29', '', 'upi', '50000000-0000-0000-0000-000000000001', 'sale-hash-1', $1::jsonb
         ) AS res`,
         [intraLines]
-      )
-      expect((intraReplay[0] as any).res).toMatchObject({ sale_id: intraRes.sale_id, duplicate: true })
+      )).rejects.toThrow(/Sale predates server-verified idempotency/)
 
       // 2. Inter-state sale (IGST)
       const interLines = JSON.stringify([
@@ -1492,5 +1603,106 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
         [JSON.stringify([{ product_id: APEX_SIMPLE_PRODUCT, quantity: 1 }])]
       )).rejects.toThrow(/Active organization membership required/)
     })
+  })
+
+  describe('Phase 4 Customer, Tax Mode, and Expense Policies', () => {
+    it('scopes customers to assigned branches and keeps legacy unassigned customers owner/admin-only', async () => {
+      const downtownCustomer = '50000000-0000-0000-0000-000000000001'
+      const westCustomer = '50000000-0000-0000-0000-000000000002'
+      const legacyCustomer = '50000000-0000-0000-0000-000000000003'
+      await db.exec(`
+        INSERT INTO public.customers (id, organization_id, store_id, name) VALUES
+          ('${downtownCustomer}', '${APEX_ORG}', '${APEX_STORE_DT}', 'Downtown Customer'),
+          ('${westCustomer}', '${APEX_ORG}', '${APEX_STORE_WST}', 'West Customer'),
+          ('${legacyCustomer}', '${APEX_ORG}', NULL, 'Legacy Unassigned Customer');
+      `)
+
+      const downtown = await queryAsUser(APEX_STAFF1, `SELECT id FROM public.customers ORDER BY id`)
+      const west = await queryAsUser(APEX_STAFF2, `SELECT id FROM public.customers ORDER BY id`)
+      const owner = await queryAsUser(APEX_OWNER, `SELECT id FROM public.customers ORDER BY id`)
+      expect(downtown).toEqual([{ id: downtownCustomer }])
+      expect(west).toEqual([{ id: westCustomer }])
+      expect(owner).toEqual([{ id: downtownCustomer }, { id: westCustomer }, { id: legacyCustomer }])
+
+      await expect(queryAsUser(APEX_STAFF1, `
+        INSERT INTO public.customers (organization_id, store_id, name)
+        VALUES ('${APEX_ORG}', '${APEX_STORE_WST}', 'Wrong Branch Customer')
+      `)).rejects.toThrow(/row-level security/)
+      await expect(queryAsUser(APEX_STAFF1, `
+        UPDATE public.customers SET store_id = '${APEX_STORE_WST}' WHERE id = '${downtownCustomer}'
+      `)).rejects.toThrow(/row-level security/)
+    })
+
+    it('allows only active owners/admins to set valid workspace GST pricing modes', async () => {
+      const inclusive = await queryAsUser(APEX_OWNER, `
+        SELECT price_tax_mode, revision
+        FROM public.update_workspace_tax_mode('${APEX_ORG}', 'inclusive')
+      `)
+      expect(inclusive[0].price_tax_mode).toBe('inclusive')
+      const exclusive = await queryAsUser(APEX_ADMIN, `
+        SELECT price_tax_mode, revision
+        FROM public.update_workspace_tax_mode('${APEX_ORG}', 'exclusive')
+      `)
+      expect(exclusive[0].price_tax_mode).toBe('exclusive')
+      expect(Number(exclusive[0].revision)).toBe(Number(inclusive[0].revision) + 1)
+
+      await expect(queryAsUser(APEX_STAFF1, `
+        SELECT public.update_workspace_tax_mode('${APEX_ORG}', 'inclusive')
+      `)).rejects.toThrow(/Only active organization owners or admins/)
+      await expect(queryAsUser(STAR_OWNER, `
+        SELECT public.update_workspace_tax_mode('${APEX_ORG}', 'inclusive')
+      `)).rejects.toThrow(/Only active organization owners or admins/)
+      await expect(queryAsUser(APEX_OWNER, `
+        SELECT public.update_workspace_tax_mode('${APEX_ORG}', 'other')
+      `)).rejects.toThrow(/Price tax mode must be inclusive or exclusive/)
+      await expect(queryAsUser(APEX_OWNER, `
+        SELECT public.update_workspace_tax_mode('${APEX_ORG}', NULL)
+      `)).rejects.toThrow(/Price tax mode must be inclusive or exclusive/)
+    })
+
+    it('allows expense creation only within assigned branches and denies staff deletion', async () => {
+      const created = await queryAsUser(APEX_STAFF1, `
+        SELECT id, organization_id, store_id, recorded_by
+        FROM public.record_expense(
+          '${APEX_ORG}', '${APEX_STORE_DT}', 'Utilities', 'Power bill', 1250,
+          'bank_transfer', '2026-12-15', 'INV-UTL-1'
+        )
+      `)
+      expect(created).toHaveLength(1)
+      const expenseId = String(created[0].id)
+      expect(created[0]).toMatchObject({
+        organization_id: APEX_ORG,
+        store_id: APEX_STORE_DT,
+        recorded_by: APEX_STAFF1,
+      })
+
+      await expect(queryAsUser(APEX_STAFF1, `
+        SELECT public.record_expense(
+          '${APEX_ORG}', '${APEX_STORE_WST}', 'Utilities', 'Wrong branch', 100,
+          'cash', '2026-12-15', ''
+        )
+      `)).rejects.toThrow(/Store access required/)
+      await expect(queryAsUser(APEX_ADMIN, `
+        SELECT public.record_expense(
+          '${APEX_ORG}', '${STAR_STORE_CTR}', 'Utilities', 'Cross tenant branch', 100,
+          'cash', '2026-12-15', ''
+        )
+      `)).rejects.toThrow(/Store access required/)
+      await expect(queryAsUser(APEX_STAFF1, `
+        INSERT INTO public.expenses (organization_id, store_id, category, amount, payment_method, recorded_by)
+        VALUES ('${APEX_ORG}', '${APEX_STORE_DT}', 'Utilities', 100, 'cash', '${APEX_STAFF1}')
+      `)).rejects.toThrow(/permission denied/)
+
+      const staffVisible = await queryAsUser(APEX_STAFF1, `SELECT id FROM public.expenses`)
+      const otherBranchVisible = await queryAsUser(APEX_STAFF2, `SELECT id FROM public.expenses`)
+      expect(staffVisible).toEqual([{ id: expenseId }])
+      expect(otherBranchVisible).toHaveLength(0)
+      await expect(queryAsUser(APEX_STAFF1, `
+        SELECT public.delete_expense('${APEX_ORG}', '${APEX_STORE_DT}', '${expenseId}')
+      `)).rejects.toThrow(/Only active organization owners or admins/)
+    })
+
+    // Known blocker: `delete_expense` currently hard-deletes rows. The test intentionally does not
+    // encode admin deletion as an approved accounting-history contract pending an explicit policy.
   })
 })

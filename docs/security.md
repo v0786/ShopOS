@@ -5,7 +5,7 @@
 ### 1. Browser & client configuration
 - Vite automatic env exposure is disabled. Its `define` allowlist injects only the exact `SHOPOS_PUBLIC_SUPABASE_URL` and `SHOPOS_PUBLIC_SUPABASE_ANON_KEY` values into browser modules.
 - `src/config/env.ts` trims and validates required values, requiring HTTP(S) protocol.
-- Production build checks verify that service-role secrets and sentinels are completely absent from `dist/` assets.
+- `vite.config.ts` defines only the two public Supabase values. The current build script does not run a built-artifact secret/sentinel scan; add that check to release automation before production claims.
 - `src/lib/supabase.ts` uses lazy initialization with the public anon key only.
 
 ### 2. Multi-tenancy and store authorization (PostgreSQL & RLS)
@@ -18,15 +18,16 @@
 - Unassigned staff members are strictly denied access to unassigned branch stores.
 - Platform administration is isolated in a separate `platform_admins` table with no client-writable access.
 - Workspace registry metadata (`capabilities`, `configuration_needs`) is descriptive. Module `required_roles` only controls navigation visibility; it does not authorize business data operations. Tenant configuration writes are checked by the trusted owner/admin RPC and RLS.
-- `customers` currently has organization-wide read/create/update policies for active members and no branch assignment. The shared customer directory UI is withheld until its branch/role access boundary is approved and enforced in RLS; frontend hiding alone would not secure the records.
+- Migration `20261215000004_phase4_customers_expenses_and_settings.sql` adds a `store_id` relationship and branch-scoped customer read/create/update policies (legacy unassigned customers are owner/admin-only). The UI uses the selected branch. The PGlite bootstrap now applies this migration and has focused customer branch-scope coverage; broader migration 04 RPC/UI coverage remains incomplete.
 - `organization_business_settings` reads are tenant-scoped; authenticated clients have no direct UPDATE grant. Onboarding and billing-profile writes pass through owner/admin RPC validation. Logo objects use a private organization-prefixed bucket with active-membership reads and paid-plan manager writes.
 - Subscription entitlements are separate from organization roles. Workspace module access is checked by `can_access_workspace_application` and `has_workspace_entitlement`; checks enforce lifecycle/grace state and plan grants. Product/customer/supplier/inventory/sales RLS adds the corresponding subscription entitlement to existing tenant and branch checks. Configuration/navigation calls the server entitlement function for presentation filtering only.
 - Versioned plans are readable for public pricing. Platform administrators publish immutable price/entitlement versions through an RPC that checks `is_platform_admin()` and writes an append-only audit row. Per-workspace subscription and billing tables use organization ownership and RLS; invoices, payment attempts, payments, refunds and credit notes are visible only to workspace owners/admins or platform admins. Payment writes are service-role-only.
 - Razorpay credentials remain in Edge Function environment only. Checkout and refund operations validate active users, enforce workspace-owner/admin or platform-admin operations, verify provider amounts/currency/status on the server, and persist idempotently. Checkout signatures use the stored order ID; webhook signatures are checked over exact raw request text before JSON parsing. Webhook event IDs deduplicate retries.
 - A workspace account grants workspace discovery/creation but does not grant business data access. Workspace creation is a trusted RPC and new records receive their own organization membership, store, trial, and subscription rows.
+- `20261216000001_phase4_inventory_adjustment_concurrency.sql` adds an advisory transaction lock to stock adjustments, covering the missing-row case that a row-level lock alone cannot serialize. PGlite verifies the RPC path runs with the lock, but not simultaneous sessions.
 
 ### 3. Automated security integration testing
-- 28 automated integration tests in `src/data/database.test.ts` execute PostgreSQL with RLS via `@electric-sql/pglite`; the full suite passed 74 tests across 12 files during Phase 2 verification.
+- `src/data/database.test.ts` runs PostgreSQL with RLS via `@electric-sql/pglite` and now applies migration `20261215000004_phase4_customers_expenses_and_settings.sql`. Three focused tests cover customer branch scope, tax-mode permissions, and expense branch/role behavior. They do not fully cover the migration's hardened receipt/sale RPCs or all entitlement paths. Historical counts below are from prior runs, not current verification.
 - Tests prove:
   - Atomic self-service onboarding via `create_organization_with_store`
   - Cross-organization read denial
@@ -42,7 +43,7 @@
   - Append-only stock movements, including for trusted roles
   - Workspace registry metadata reads, registry/configuration write denial, anonymous RPC denial, active admin configuration, inactive-member denial, required module/dependency/widget validation, and stale revision rejection
 
-Navigation and widget filtering are frontend safeguards, not authorization. Each future module must enforce its data permissions in RLS or a trusted backend operation. Hosted Supabase policies and migration state were not verified by the local PGlite suite.
+Navigation and widget filtering are frontend safeguards, not authorization. Each future module must enforce its data permissions in RLS or a trusted backend operation. Hosted Supabase policies and migration state were not verified by the local PGlite suite. There are no focused UI/service tests for the mobile-shop operational flows and no browser E2E suite.
 
 ### Subscription billing controls
 
@@ -60,4 +61,5 @@ Navigation and widget filtering are frontend safeguards, not authorization. Each
 - Session timeout and device tracking.
 - Rate limiting at API gateway / edge.
 - Audit logging for administrative events (Phase 5).
-- Customer contact least-privilege scope: add an approved organization-role/branch assignment model and RLS before exposing the server-backed directory.
+- Complete Phase 4 review items listed in `docs/implementation-plan.md`, especially payment settlement, returns/refunds, idempotency, financial history, and concurrency.
+- Confirm hosted migration state and provider settings before release; local files and PGlite policies do not prove cloud deployment.

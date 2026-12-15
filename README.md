@@ -1,6 +1,6 @@
-# ShopOS
+# ShopOS / Universal Business OS
 
-Mobile-first shop management for Indian mobile retailers and repair teams. This repository contains the React/Vite frontend foundation, Supabase authentication and first-shop onboarding, multi-tenant database migrations, a workspace/module registry, and a mobile retailer dashboard. Inventory, billing, and stock-intake screens currently operate on organization-scoped browser storage; server tables and RLS for catalog/inventory/sales exist but are not yet wired to the UI. See [docs/AUDIT.md](docs/AUDIT.md) for verified behavior and gaps.
+This repository evolves the existing ShopOS mobile-retail application toward UBOS, an India-first multi-tenant business SaaS. The React/Vite and Supabase foundation, workspace configuration, onboarding, subscription billing, product catalog, stock intake and adjustment, sales, customers, suppliers, expenses, and operational reports are present in the local codebase. Phase 4 is still under review: POS payments are not provider-confirmed, return/refund allocation is incomplete, and the newest Phase 4 migrations have focused rather than comprehensive test coverage. Most non-mobile industries, PWA/offline sync, production operations, and hosted deployment verification remain unfinished. See [docs/implementation-plan.md](docs/implementation-plan.md) for the current phase map and [docs/AUDIT.md](docs/AUDIT.md) for evidence and risks.
 
 ## Documentation
 
