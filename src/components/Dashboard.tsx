@@ -346,7 +346,13 @@ export const Dashboard: React.FC<DashboardProps> = ({ userProfile, displayName, 
         </div>
       </header>
       <main id="shopos-content" className="shopos-main">
-        {routeStatus ? <RouteStatusPage status={routeStatus} onGoToDashboard={() => navigate('Dashboard')} /> : <>
+        {routeStatus ? <RouteStatusPage
+          status={routeStatus}
+          reason={routeStatus === 'forbidden'
+            ? 'Your account is signed in, but this role or subscription does not permit access to the page in the selected workspace.'
+            : 'The link may be incorrect or this page is not enabled for the selected workspace.'}
+          onGoToDashboard={() => navigate('Dashboard')}
+        /> : <>
         {subscription && <div className={`shop-trial-banner ${subscription.status === 'active' ? 'paid' : ''}`} role="status">
           {subscription.status === 'active'
             ? `Plan active through ${new Date(subscription.paid_through || '').toLocaleDateString('en-IN')}.`

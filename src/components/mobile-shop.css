@@ -418,7 +418,17 @@
 .route-status-page.forbidden .route-status-code{color:#ead9bb}
 .route-status-kicker{margin:12px 0 7px;color:#117e84;font-size:10px;font-weight:750;letter-spacing:1.5px}
 .route-status-page.forbidden .route-status-kicker{color:#a96a17}
+.route-status-page.unavailable .route-status-symbol{border-color:#f1d5cd;background:linear-gradient(145deg,#fff,#fff1ed);color:#a9513a}
+.route-status-page.unavailable .route-status-code{color:#efd0c7}
+.route-status-page.unavailable .route-status-kicker{color:#a9513a}
 .route-status-page h1{margin:0;color:var(--ink);font-size:clamp(25px,4vw,34px);font-weight:650;letter-spacing:-1px}
-.route-status-copy{max-width:370px;margin:10px 0 22px;color:var(--muted);font-size:13px;line-height:1.65}
+.route-status-reason{width:min(420px,100%);margin:14px 0 22px;padding:15px 17px;border:1px solid var(--border);border-radius:14px;background:#fff;text-align:left}
+.route-status-reason strong{display:block;color:var(--ink);font-size:12px}
+.route-status-reason p{margin:5px 0 0;color:var(--muted);font-size:12px;line-height:1.6;overflow-wrap:anywhere}
+.route-status-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:9px}
 .route-status-action{min-height:43px!important;border-radius:14px!important}
-@media(max-width:600px){.route-status-page{min-height:58vh;padding:26px 14px}.route-status-art{width:110px;height:110px}.route-status-code{font-size:56px}}
+.route-status-secondary{display:inline-flex;min-height:43px;align-items:center;justify-content:center;padding:0 15px;border:1px solid var(--border);border-radius:14px;background:#fff;color:var(--ink);font:inherit;font-size:12px;font-weight:650;cursor:pointer}
+.route-status-page button:focus-visible{outline:3px solid #117e8460;outline-offset:3px}
+.route-status-page button:disabled{opacity:.55;cursor:not-allowed}
+.route-status-shell{display:grid;min-height:100vh;place-items:center;padding:24px;background:#f7f8f6}
+@media(max-width:600px){.route-status-page{min-height:58vh;padding:26px 14px}.route-status-art{width:110px;height:110px}.route-status-code{font-size:56px}.route-status-actions{width:100%;flex-direction:column}.route-status-actions button{width:100%}}

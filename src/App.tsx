@@ -13,6 +13,7 @@ import { storeService } from './features/stores/storeService'
 import { clearTenantStorage, scopedStorageKey, writeTenantJson } from './lib/tenantStorage'
 import { PricingPage } from './components/PricingPage'
 import { WorkspaceBilling } from './components/WorkspaceBilling'
+import { RouteStatusPage } from './components/RouteStatusPage'
 
 export interface AppProps {
   initialView?: 'setup' | 'dashboard' | 'auth' | 'onboarding'
@@ -460,7 +461,7 @@ function App({ initialView = 'setup' }: AppProps) {
   }
 
   if (view === 'account-check-error') {
-    return <main className="workspace-config-status"><h1>We couldn’t check your store</h1><p role="alert">{accountCheckError}</p><button type="button" onClick={() => void checkAndRouteWorkspace()}>Retry check</button><button type="button" onClick={handleSignOut}>Sign in with another account</button></main>
+    return <main className="route-status-shell"><RouteStatusPage status="unavailable" reason={accountCheckError} onRetry={() => void checkAndRouteWorkspace()} onSignOut={() => void handleSignOut()} /></main>
   }
 
   if (view === 'onboarding') {
