@@ -857,6 +857,65 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
       expect(owner).toEqual([{ store_id: APEX_STORE_WST }])
     })
 
+    it('enforces branch-scoped customer reads and writes with owner access to legacy shared rows', async () => {
+      const apexBranchCustomer = '60000000-0000-0000-0000-000000000001'
+      const apexOtherBranchCustomer = '60000000-0000-0000-0000-000000000002'
+      const apexLegacyCustomer = '60000000-0000-0000-0000-000000000003'
+      const starCustomer = '60000000-0000-0000-0000-000000000004'
+
+      await db.exec(`
+        INSERT INTO public.customers (id, organization_id, store_id, name)
+        VALUES
+          ('${apexBranchCustomer}', '${APEX_ORG}', '${APEX_STORE_DT}', 'Downtown Customer'),
+          ('${apexOtherBranchCustomer}', '${APEX_ORG}', '${APEX_STORE_WST}', 'West Store Customer'),
+          ('${apexLegacyCustomer}', '${APEX_ORG}', NULL, 'Legacy Shared Customer'),
+          ('${starCustomer}', '${STAR_ORG}', '${STAR_STORE_CTR}', 'Star Tenant Customer');
+      `)
+
+      const downtownStaff = await queryAsUser(APEX_STAFF1, 'SELECT id FROM public.customers ORDER BY id')
+      expect(downtownStaff).toEqual([{ id: apexBranchCustomer }])
+
+      const westStoreStaff = await queryAsUser(APEX_STAFF2, 'SELECT id FROM public.customers ORDER BY id')
+      expect(westStoreStaff).toEqual([{ id: apexOtherBranchCustomer }])
+
+      const owner = await queryAsUser(APEX_OWNER, 'SELECT id FROM public.customers ORDER BY id')
+      expect(owner).toEqual([
+        { id: apexBranchCustomer },
+        { id: apexOtherBranchCustomer },
+        { id: apexLegacyCustomer },
+      ])
+
+      const otherTenant = await queryAsUser(STAR_OWNER, 'SELECT id FROM public.customers')
+      expect(otherTenant).toEqual([{ id: starCustomer }])
+
+      const deactivated = await queryAsUser(APEX_DEACTIVATED, 'SELECT id FROM public.customers')
+      expect(deactivated).toHaveLength(0)
+
+      const created = await queryAsUser(APEX_STAFF1, `
+        INSERT INTO public.customers (organization_id, store_id, name)
+        VALUES ('${APEX_ORG}', '${APEX_STORE_DT}', 'New Downtown Customer')
+        RETURNING store_id
+      `)
+      expect(created).toEqual([{ store_id: APEX_STORE_DT }])
+
+      await expect(execAsUser(APEX_STAFF1, `
+        INSERT INTO public.customers (organization_id, store_id, name)
+        VALUES ('${APEX_ORG}', '${APEX_STORE_WST}', 'Wrong Branch Customer')
+      `)).rejects.toThrow(/row-level security policy/)
+
+      const crossBranchUpdate = await queryAsUser(APEX_STAFF1, `
+        UPDATE public.customers SET name = 'Unauthorized Edit'
+        WHERE id = '${apexOtherBranchCustomer}'
+        RETURNING id
+      `)
+      expect(crossBranchUpdate).toHaveLength(0)
+
+      const legacyForStaff = await queryAsUser(APEX_STAFF1, `
+        SELECT id FROM public.customers WHERE id = '${apexLegacyCustomer}'
+      `)
+      expect(legacyForStaff).toHaveLength(0)
+    })
+
     it('keeps stock movements append-only for trusted roles too', async () => {
       await seedCatalog()
       await db.exec(`
