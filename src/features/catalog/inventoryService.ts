@@ -6,6 +6,9 @@ export type StoreStockBalance = {
   store_id: string
   product_id: string
   quantity_on_hand: number
+  average_cost: number
+  average_cost_source: 'legacy_purchase_price' | 'receipt_weighted_average' | 'manual_estimate'
+  inventory_value: number
   reorder_level: number
   selling_price: number
   is_available: boolean
@@ -43,15 +46,37 @@ export type AdjustStoreInventoryInput = {
 
 export const inventoryService = {
   async listForStore(organizationId: string, storeId: string): Promise<StoreStockBalance[]> {
-    const { data: balances, error: balanceError } = await supabase
+    let { data: balances, error: balanceError } = await supabase
       .from('store_inventory')
-      .select('organization_id, store_id, product_id, quantity_on_hand, reorder_level, selling_price, is_available, updated_at')
+      .select('organization_id, store_id, product_id, quantity_on_hand, average_cost, average_cost_source, reorder_level, selling_price, is_available, updated_at')
       .eq('organization_id', organizationId)
       .eq('store_id', storeId)
       .order('updated_at', { ascending: false })
+
+    if (balanceError && (
+      balanceError.code === '42703' ||
+      balanceError.code === 'PGRST204' ||
+      /average_cost|schema cache/i.test(balanceError.message)
+    )) {
+      const legacy = await supabase
+        .from('store_inventory')
+        .select('organization_id, store_id, product_id, quantity_on_hand, reorder_level, selling_price, is_available, updated_at')
+        .eq('organization_id', organizationId)
+        .eq('store_id', storeId)
+        .order('updated_at', { ascending: false })
+      balances = (legacy.data || []).map(row => ({
+        ...row,
+        average_cost: 0,
+        average_cost_source: 'legacy_purchase_price',
+      }))
+      balanceError = legacy.error
+    }
     if (balanceError) throw balanceError
 
-    const rows = balances || []
+    const rows = (balances || []).map(row => ({
+      ...row,
+      inventory_value: Number(row.quantity_on_hand) * Number(row.average_cost || 0),
+    }))
     if (!rows.length) return []
 
     const productIds = [...new Set(rows.map(row => row.product_id))]
