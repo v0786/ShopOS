@@ -218,7 +218,7 @@ AFTER INSERT ON public.stock_movements
 FOR EACH ROW
 EXECUTE FUNCTION public.accumulate_returned_cogs();
 
-CREATE OR REPLACE VIEW public.store_inventory_valuation AS
+CREATE OR REPLACE VIEW public.store_inventory_valuation WITH (security_invoker = true) AS
 SELECT
   organization_id,
   store_id,
@@ -229,7 +229,7 @@ SELECT
   updated_at
 FROM public.store_inventory;
 
-CREATE OR REPLACE VIEW public.sales_cost_summary AS
+CREATE OR REPLACE VIEW public.sales_cost_summary WITH (security_invoker = true) AS
 SELECT
   id AS sale_id,
   organization_id,
@@ -242,6 +242,11 @@ SELECT
 FROM public.sales;
 
 GRANT SELECT ON public.store_inventory_valuation, public.sales_cost_summary TO authenticated;
+
+REVOKE ALL ON FUNCTION public.apply_weighted_average_receipt_cost() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.snapshot_sale_line_cost() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.accumulate_sale_cogs() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.accumulate_returned_cogs() FROM PUBLIC, anon, authenticated;
 
 COMMENT ON COLUMN public.store_inventory.average_cost IS
   'Moving weighted-average unit cost from posted supplier receipts; legacy rows are seeded from purchase_price and remain marked as estimates until receipts establish weighted cost.';
