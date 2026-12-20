@@ -43,7 +43,18 @@ export type CreateSaleReturnInput = {
   storeId: string
   saleId: string
   reason: string
-  lines: { product_id: string; quantity: number; unit_ids?: string[] }[]
+  idempotencyKey: string
+  lines: { sale_line_id: string; quantity: number; unit_ids?: string[] }[]
+}
+
+export type CreateRefundPaymentInput = {
+  organizationId: string
+  storeId: string
+  saleReturnId: string
+  idempotencyKey: string
+  paymentMethod: SalePaymentMethod
+  amount: number
+  externalReference?: string
 }
 
 export type RecordExpenseInput = {
@@ -55,6 +66,14 @@ export type RecordExpenseInput = {
   paymentMethod: ExpensePaymentMethod
   expenseDate: string
   reference?: string
+}
+
+function isMissingSchemaObject(error: { code?: string; message?: string }): boolean {
+  return error.code === '42P01'
+    || error.code === '42703'
+    || error.code === 'PGRST204'
+    || error.code === 'PGRST205'
+    || Boolean(error.message?.includes('Could not find the table'));
 }
 
 async function computeRequestHash(payload: unknown): Promise<string> {
@@ -118,16 +137,149 @@ export const salesService = {
     return data as { sale_id: string; invoice_number: string; total: number; tax_total: number; duplicate: boolean }
   },
 
-  async createSaleReturn(input: CreateSaleReturnInput): Promise<{ sale_id: string; returned_units: number }> {
-    const { data, error } = await supabase.rpc('create_sale_return', {
+  async createSaleReturn(input: CreateSaleReturnInput): Promise<{
+    sale_id: string
+    return_id: string
+    returned_units: number
+    refund_amount: number
+    refund_status: 'pending' | 'partially_paid' | 'paid' | 'not_required'
+    duplicate: boolean
+  }> {
+    const { data, error } = await supabase.rpc('create_sale_return_v2', {
       p_organization_id: input.organizationId,
       p_store_id: input.storeId,
       p_sale_id: input.saleId,
       p_reason: input.reason.trim(),
+      p_idempotency_key: input.idempotencyKey,
       p_lines: input.lines,
     })
     if (error) throw error
-    return data as { sale_id: string; returned_units: number }
+    return data as {
+      sale_id: string
+      return_id: string
+      returned_units: number
+      refund_amount: number
+      refund_status: 'pending' | 'partially_paid' | 'paid' | 'not_required'
+      duplicate: boolean
+    }
+  },
+
+  async listSaleReturns(organizationId: string, storeId: string): Promise<{
+    id: string; organization_id: string; store_id: string; sale_id: string; reason: string; returned_units: number;
+    refund_amount: number; created_by: string; refund_status: 'pending' | 'partially_paid' | 'paid' | 'not_required'; created_at: string
+  }[]> {
+    const { data, error } = await supabase
+      .from('sale_returns')
+      .select('id, organization_id, store_id, sale_id, reason, returned_units, refund_amount, refund_status, created_by, created_at')
+      .eq('organization_id', organizationId)
+      .eq('store_id', storeId)
+      .order('created_at', { ascending: false })
+    if (error) {
+      if (isMissingSchemaObject(error)) {
+        console.warn('Sale return migrations are not installed in this database yet.')
+        return []
+      }
+      throw error
+    }
+    return (data || []) as {
+      id: string; organization_id: string; store_id: string; sale_id: string; reason: string; returned_units: number;
+      refund_amount: number; created_by: string; refund_status: 'pending' | 'partially_paid' | 'paid' | 'not_required'; created_at: string
+    }[]
+  },
+
+  async listSaleRefundPayments(organizationId: string, storeId: string, returnIds: string[]): Promise<{
+    id: string; organization_id: string; store_id: string; sale_return_id: string; payment_method: SalePaymentMethod; amount: number;
+    external_reference: string; status: 'pending' | 'confirmed' | 'voided'; created_by: string; confirmed_by: string | null; confirmed_at: string | null; voided_by: string | null; voided_at: string | null; void_reason: string | null; created_at: string
+  }[]> {
+    if (!returnIds.length) return []
+    const { data, error } = await supabase
+      .from('sale_refund_payments')
+      .select('id, organization_id, store_id, sale_return_id, payment_method, amount, external_reference, status, created_by, confirmed_by, confirmed_at, voided_by, voided_at, void_reason, created_at')
+      .eq('organization_id', organizationId)
+      .eq('store_id', storeId)
+      .in('sale_return_id', returnIds)
+      .order('created_at', { ascending: false })
+    if (error) {
+      if (isMissingSchemaObject(error)) {
+        console.warn('Sale refund payment migrations are not installed in this database yet.')
+        return []
+      }
+      throw error
+    }
+    return (data || []) as {
+      id: string; organization_id: string; store_id: string; sale_return_id: string; payment_method: SalePaymentMethod; amount: number;
+      external_reference: string; status: 'pending' | 'confirmed' | 'voided'; created_by: string; confirmed_by: string | null; confirmed_at: string | null; voided_by: string | null; voided_at: string | null; void_reason: string | null; created_at: string
+    }[]
+  },
+
+  async listReturnedSaleLines(organizationId: string, storeId: string, saleId: string): Promise<{ sale_line_id: string; quantity: number }[]> {
+    const { data, error } = await supabase
+      .from('sale_return_lines')
+      .select('sale_line_id, quantity')
+      .eq('organization_id', organizationId)
+      .eq('store_id', storeId)
+      .eq('sale_id', saleId)
+    if (error) throw error
+    return (data || []) as { sale_line_id: string; quantity: number }[]
+  },
+
+  async listReturnableUnits(organizationId: string, storeId: string, saleId: string): Promise<{
+    id: string; sale_line_id: string; product_id: string; imei: string | null; serial_number: string | null
+  }[]> {
+    const { data, error } = await supabase
+      .from('inventory_units')
+      .select('id, sale_line_id, product_id, imei, serial_number')
+      .eq('organization_id', organizationId)
+      .eq('store_id', storeId)
+      .eq('sale_id', saleId)
+      .eq('status', 'sold')
+    if (error) throw error
+    return (data || []) as {
+      id: string; sale_line_id: string; product_id: string; imei: string | null; serial_number: string | null
+    }[]
+  },
+
+  async recordRefundPayment(input: CreateRefundPaymentInput): Promise<{ payment_id: string; status: 'pending'; duplicate: boolean }> {
+    const { data, error } = await supabase.rpc('record_sale_refund_payment', {
+      p_organization_id: input.organizationId,
+      p_store_id: input.storeId,
+      p_sale_return_id: input.saleReturnId,
+      p_idempotency_key: input.idempotencyKey,
+      p_payment_method: input.paymentMethod,
+      p_amount: input.amount,
+      p_external_reference: input.externalReference ?? '',
+    })
+    if (error) throw error
+    return data as { payment_id: string; status: 'pending'; duplicate: boolean }
+  },
+
+  async voidRefundPayment(organizationId: string, storeId: string, paymentId: string, reason: string): Promise<{
+    payment_id: string; status: 'voided'; duplicate: boolean
+  }> {
+    const { data, error } = await supabase.rpc('void_sale_refund_payment', {
+      p_organization_id: organizationId,
+      p_store_id: storeId,
+      p_payment_id: paymentId,
+      p_reason: reason.trim(),
+    })
+    if (error) throw error
+    return data as { payment_id: string; status: 'voided'; duplicate: boolean }
+  },
+
+  async confirmRefundPayment(organizationId: string, storeId: string, paymentId: string): Promise<{
+    payment_id: string; status: 'confirmed'; return_id: string; return_refund_status: string;
+    confirmed_return_amount: number; duplicate: boolean
+  }> {
+    const { data, error } = await supabase.rpc('confirm_sale_refund_payment', {
+      p_organization_id: organizationId,
+      p_store_id: storeId,
+      p_payment_id: paymentId,
+    })
+    if (error) throw error
+    return data as {
+      payment_id: string; status: 'confirmed'; return_id: string; return_refund_status: string;
+      confirmed_return_amount: number; duplicate: boolean
+    }
   },
 
   async listSales(organizationId: string, storeId: string, limit = 100): Promise<SaleRecord[]> {

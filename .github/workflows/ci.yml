@@ -2,7 +2,6 @@ name: ShopOS CI
 
 on:
   pull_request:
-    branches: [main]
   push:
     branches: [main]
 
@@ -35,5 +34,7 @@ jobs:
         run: npm run test -- --exclude src/data/database.test.ts --maxWorkers=2
       - name: Expense audit migration regression
         run: npm run test -- src/data/database.test.ts -t "allows expense creation only within assigned branches and denies staff deletion" --maxWorkers=1
+      - name: Sale return and refund migration regression
+        run: npm run test -- src/data/database.test.ts -t "create_sale and create_sale_return handle stock, CGST/SGST vs IGST, idempotency, unit lifecycle, rollbacks, and denials" --maxWorkers=1
       - name: Production build
         run: npm run build

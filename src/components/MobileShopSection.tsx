@@ -21,6 +21,8 @@ import type {
   OrganizationBusinessSettings,
   SalePaymentMethod,
   SaleRecord,
+  SaleReturnRecord,
+  SaleRefundPaymentRecord,
   StockReceiptRecord,
   SupplierRecord,
 } from '../types/database';
@@ -263,6 +265,8 @@ export default function MobileShopSection({
   const [serverReceipts, setServerReceipts] = useState<StockReceiptRecord[]>([]);
   const [serverCustomers, setServerCustomers] = useState<CustomerRecord[]>([]);
   const [serverSales, setServerSales] = useState<SaleRecord[]>([]);
+  const [serverReturns, setServerReturns] = useState<SaleReturnRecord[]>([]);
+  const [serverRefundPayments, setServerRefundPayments] = useState<SaleRefundPaymentRecord[]>([]);
   const [serverExpenses, setServerExpenses] = useState<ExpenseRecord[]>([]);
   const [reloadTick, setReloadTick] = useState(0);
   const [loadedScope, setLoadedScope] = useState('');
@@ -287,6 +291,10 @@ export default function MobileShopSection({
         storeId ? salesService.listSales(organizationId, storeId) : Promise.resolve([]),
         storeId ? salesService.listExpenses(organizationId, storeId) : Promise.resolve([]),
       ]);
+      const returns = storeId ? await salesService.listSaleReturns(organizationId, storeId) : [];
+      const refundPayments = storeId
+        ? await salesService.listSaleRefundPayments(organizationId, storeId, returns.map(item => item.id))
+        : [];
       if (!active) return;
       setServerProducts(products);
       setServerSuppliers(suppliers);
@@ -296,6 +304,8 @@ export default function MobileShopSection({
       setServerReceipts(receipts);
       setServerCustomers(customers);
       setServerSales(sales);
+      setServerReturns(returns as SaleReturnRecord[]);
+      setServerRefundPayments(refundPayments as SaleRefundPaymentRecord[]);
       setServerExpenses(expenses);
       setLoadedScope(scopeKey);
       setServerError('');
@@ -328,6 +338,19 @@ export default function MobileShopSection({
   const [returnBusy, setReturnBusy] = useState(false);
   const [returnNotice, setReturnNotice] = useState('');
   const [returnError, setReturnError] = useState('');
+  const [returnIdempotencyKey, setReturnIdempotencyKey] = useState(() => crypto.randomUUID());
+  const [returnQuantities, setReturnQuantities] = useState<Record<string, number>>({});
+  const [returnMaxQuantities, setReturnMaxQuantities] = useState<Record<string, number>>({});
+  const [returnableUnits, setReturnableUnits] = useState<{
+    id: string; sale_line_id: string; product_id: string; imei: string | null; serial_number: string | null
+  }[]>([]);
+  const [returnUnitSelections, setReturnUnitSelections] = useState<Record<string, string[]>>({});
+  const [refundDrafts, setRefundDrafts] = useState<Record<string, {
+    amount: string; method: SalePaymentMethod; reference: string; idempotencyKey: string
+  }>>({});
+  const [refundBusyId, setRefundBusyId] = useState('');
+  const [refundError, setRefundError] = useState('');
+  const [refundNotice, setRefundNotice] = useState('');
 
   // Supplier creation state
   const [supplierForm, setSupplierForm] = useState({ name: '', phone: '', email: '', address: '', gstin: '' });
@@ -688,6 +711,42 @@ export default function MobileShopSection({
     }
   };
 
+  const openSaleReturn = async (sale: SaleRecord) => {
+    if (!storeId) return;
+    setReturnError('');
+    setReturnNotice('');
+    try {
+      const [returnedLines, units] = await Promise.all([
+        salesService.listReturnedSaleLines(organizationId, storeId, sale.id),
+        salesService.listReturnableUnits(organizationId, storeId, sale.id),
+      ]);
+      const returnedByLine = new Map<string, number>();
+      for (const row of returnedLines) returnedByLine.set(row.sale_line_id, (returnedByLine.get(row.sale_line_id) ?? 0) + Number(row.quantity));
+      const quantities: Record<string, number> = {};
+      const maximums: Record<string, number> = {};
+      const selections: Record<string, string[]> = {};
+      for (const line of sale.lines) {
+        const remaining = Math.max(0, Number(line.quantity) - (returnedByLine.get(line.id) ?? 0));
+        const product = serverProducts.find(item => item.id === line.product_id);
+        const tracked = Boolean(product?.tracks_imei || product?.tracks_serial);
+        const lineUnits = units.filter(unit => unit.sale_line_id === line.id);
+        maximums[line.id] = tracked ? Math.min(remaining, lineUnits.length) : remaining;
+        // Require an explicit quantity choice; never preselect a full return.
+        quantities[line.id] = 0;
+        selections[line.id] = [];
+      }
+      setReturnableUnits(units);
+      setReturnQuantities(quantities);
+      setReturnMaxQuantities(maximums);
+      setReturnUnitSelections(selections);
+      setReturnIdempotencyKey(crypto.randomUUID());
+      setReturnReason('');
+      setReturningSale(sale);
+    } catch (cause) {
+      setReturnError(cause instanceof Error ? cause.message : 'Could not load returnable quantities.');
+    }
+  };
+
   const handleReturnSale = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!returningSale || !storeId) return;
@@ -695,21 +754,113 @@ export default function MobileShopSection({
     setReturnError('');
     setReturnNotice('');
     try {
+      const lines = returningSale.lines.flatMap(line => {
+        const quantity = Number(returnQuantities[line.id] ?? 0);
+        if (quantity <= 0) return [];
+        const product = serverProducts.find(item => item.id === line.product_id);
+        const tracked = Boolean(product?.tracks_imei || product?.tracks_serial);
+        const unitIds = (returnUnitSelections[line.id] ?? []).slice(0, quantity);
+        if (tracked && unitIds.length !== quantity) {
+          throw new Error(`Select exactly ${quantity} IMEI/serial unit(s) for ${line.product_name_snapshot}.`);
+        }
+        return [{
+          sale_line_id: line.id,
+          quantity,
+          ...(tracked ? { unit_ids: unitIds } : {}),
+        }];
+      });
+      if (!lines.length) throw new Error('Choose at least one quantity to return.');
       const result = await salesService.createSaleReturn({
         organizationId,
         storeId,
         saleId: returningSale.id,
         reason: returnReason,
-        lines: returningSale.lines.map(line => ({ product_id: line.product_id, quantity: Number(line.quantity) })),
+        idempotencyKey: returnIdempotencyKey,
+        lines,
       });
-      setReturnNotice(`Recorded return of ${result.returned_units} unit(s) for ${returningSale.invoice_number}.`);
+      setReturnNotice(`Recorded ${result.returned_units} returned unit(s) for ${returningSale.invoice_number}. Refund liability: ${money(Number(result.refund_amount))} (${result.refund_status.replaceAll('_', ' ')}).`);
       setReturningSale(null);
       setReturnReason('');
+      setReturnQuantities({});
+      setReturnMaxQuantities({});
+      setReturnUnitSelections({});
+      setReturnableUnits([]);
+      setReturnIdempotencyKey(crypto.randomUUID());
       triggerRefresh();
     } catch (cause) {
       setReturnError(cause instanceof Error ? cause.message : 'Sale return could not be processed.');
     } finally {
       setReturnBusy(false);
+    }
+  };
+
+  const handleRecordRefundPayment = async (event: React.FormEvent<HTMLFormElement>, returnRecord: SaleReturnRecord) => {
+    event.preventDefault();
+    if (!storeId) return;
+    const draft = refundDrafts[returnRecord.id];
+    const amount = Number(draft?.amount);
+    if (!draft || !Number.isFinite(amount) || amount <= 0) {
+      setRefundError('Enter a refund payment amount greater than zero.');
+      return;
+    }
+    setRefundBusyId(returnRecord.id);
+    setRefundError('');
+    setRefundNotice('');
+    try {
+      const result = await salesService.recordRefundPayment({
+        organizationId,
+        storeId,
+        saleReturnId: returnRecord.id,
+        idempotencyKey: draft.idempotencyKey,
+        paymentMethod: draft.method,
+        amount,
+        externalReference: draft.reference,
+      });
+      setRefundNotice(`Refund payment ${result.status} for return ${returnRecord.id.slice(0, 8)}. Confirm it only after the money has actually been paid.`);
+      setRefundDrafts(current => {
+        const next = { ...current };
+        delete next[returnRecord.id];
+        return next;
+      });
+      triggerRefresh();
+    } catch (cause) {
+      setRefundError(cause instanceof Error ? cause.message : 'Refund payment could not be recorded.');
+    } finally {
+      setRefundBusyId('');
+    }
+  };
+
+  const handleVoidRefundPayment = async (payment: SaleRefundPaymentRecord) => {
+    if (!storeId) return;
+    const reason = window.prompt('Why are you voiding this pending refund payment?');
+    if (!reason?.trim()) return;
+    setRefundBusyId(payment.id);
+    setRefundError('');
+    setRefundNotice('');
+    try {
+      await salesService.voidRefundPayment(organizationId, storeId, payment.id, reason);
+      setRefundNotice('Pending refund payment voided. The return liability remains open.');
+      triggerRefresh();
+    } catch (cause) {
+      setRefundError(cause instanceof Error ? cause.message : 'Pending refund payment could not be voided.');
+    } finally {
+      setRefundBusyId('');
+    }
+  };
+
+  const handleConfirmRefundPayment = async (payment: SaleRefundPaymentRecord) => {
+    if (!storeId) return;
+    setRefundBusyId(payment.id);
+    setRefundError('');
+    setRefundNotice('');
+    try {
+      const result = await salesService.confirmRefundPayment(organizationId, storeId, payment.id);
+      setRefundNotice(`Refund payment confirmed. Return status: ${result.return_refund_status.replaceAll('_', ' ')}.`);
+      triggerRefresh();
+    } catch (cause) {
+      setRefundError(cause instanceof Error ? cause.message : 'Refund payment could not be confirmed.');
+    } finally {
+      setRefundBusyId('');
     }
   };
 
@@ -863,13 +1014,111 @@ export default function MobileShopSection({
       {returnNotice && <p className="shop-footnote" role="status">{returnNotice}</p>}
       {returnError && <p className="shop-form-error" role="alert">{returnError}</p>}
       {returningSale && <form className="card shop-inline-panel shop-inline-form" onSubmit={event => void handleReturnSale(event)}>
-        <strong>Return {returningSale.invoice_number} ({returningSale.lines.reduce((sum, l) => sum + l.quantity, 0)} unit(s))</strong>
-        <input required value={returnReason} onChange={event => setReturnReason(event.target.value)} placeholder="Return reason (e.g. Defective / customer return)" />
-        <button type="submit" className="primary" disabled={returnBusy}>{returnBusy ? 'Processing…' : 'Confirm return'}</button>
+        <strong>Return items from {returningSale.invoice_number}</strong>
+        <p className="shop-footnote">Select partial quantities. Tracked devices must be matched to the exact IMEI/serial sold on this invoice. A return creates a pending refund liability; it does not mark money as paid.</p>
+        {returningSale.lines.map(line => {
+          const product = serverProducts.find(item => item.id === line.product_id);
+          const tracked = Boolean(product?.tracks_imei || product?.tracks_serial);
+          const lineUnits = returnableUnits.filter(unit => unit.sale_line_id === line.id);
+          const selectedUnits = returnUnitSelections[line.id] ?? [];
+          const maxQuantity = returnMaxQuantities[line.id] ?? 0;
+          return <div key={line.id} className="shop-inline-panel">
+            <label><strong>{line.product_name_snapshot}</strong> · sold {line.quantity} · returnable {maxQuantity}</label>
+            <input aria-label={`Return quantity for ${line.product_name_snapshot}`} type="number" min="0" max={maxQuantity} step="1" value={returnQuantities[line.id] ?? 0}
+              onChange={event => {
+                const next = Math.max(0, Math.min(maxQuantity, Math.floor(Number(event.target.value) || 0)));
+                setReturnIdempotencyKey(crypto.randomUUID());
+                setReturnQuantities(current => ({ ...current, [line.id]: next }));
+                setReturnUnitSelections(current => ({ ...current, [line.id]: (current[line.id] ?? []).slice(0, next) }));
+              }} />
+            {tracked && <div className="shop-unit-options">
+              {lineUnits.map(unit => {
+                const unitLabel = unit.imei || unit.serial_number || unit.id;
+                const checked = selectedUnits.includes(unit.id);
+                return <label key={unit.id}>
+                  <input type="checkbox" checked={checked} disabled={!checked && selectedUnits.length >= Number(returnQuantities[line.id] ?? 0)}
+                    onChange={() => {
+                      setReturnIdempotencyKey(crypto.randomUUID());
+                      setReturnUnitSelections(current => ({
+                      ...current,
+                      [line.id]: checked
+                        ? (current[line.id] ?? []).filter(id => id !== unit.id)
+                        : [...(current[line.id] ?? []), unit.id],
+                    }));
+                    }} />
+                  <span>{unitLabel}</span>
+                </label>;
+              })}
+              {!lineUnits.length && <small>No sale-linked IMEI/serial units remain returnable. Legacy sales may require manual review.</small>}
+              <small>{selectedUnits.length} of {Number(returnQuantities[line.id] ?? 0)} unit(s) selected</small>
+            </div>}
+          </div>;
+        })}
+        <input required value={returnReason} onChange={event => { setReturnIdempotencyKey(crypto.randomUUID()); setReturnReason(event.target.value); }} placeholder="Return reason (e.g. Defective / customer return)" />
+        <button type="submit" className="primary" disabled={returnBusy || !Object.values(returnQuantities).some(quantity => quantity > 0)}>{returnBusy ? 'Processing…' : 'Confirm return'}</button>
         <button type="button" className="outline" onClick={() => setReturningSale(null)}>Cancel</button>
       </form>}
+      {serverReturns.length > 0 && <section className="card shop-inline-panel">
+        <div className="card-heading"><h2>Returns & refund liabilities</h2></div>
+        <p className="shop-footnote">Returns restore stock and create a refund liability. A refund becomes paid only after an authorized owner/admin confirms the actual payment.</p>
+        {refundNotice && <p className="shop-footnote" role="status">{refundNotice}</p>}
+        {refundError && <p className="shop-form-error" role="alert">{refundError}</p>}
+        {serverReturns.map(returnRecord => {
+          const sale = serverSales.find(item => item.id === returnRecord.sale_id);
+          const payments = serverRefundPayments.filter(item => item.sale_return_id === returnRecord.id);
+          const allocated = payments.filter(item => item.status === 'pending' || item.status === 'confirmed')
+            .reduce((sum, item) => sum + Number(item.amount), 0);
+          const confirmed = payments.filter(item => item.status === 'confirmed')
+            .reduce((sum, item) => sum + Number(item.amount), 0);
+          const available = Math.max(0, Number(returnRecord.refund_amount) - allocated);
+          const draft = refundDrafts[returnRecord.id];
+          return <div key={returnRecord.id} className="shop-inline-panel">
+            <div className="shop-total-line">
+              <strong>{sale?.invoice_number ?? returnRecord.sale_id.slice(0, 8)} · {returnRecord.returned_units} unit(s)</strong>
+              <span className="shop-status neutral">{returnRecord.refund_status.replaceAll('_', ' ')}</span>
+            </div>
+            <p className="shop-footnote">{returnRecord.reason} · Liability {money(Number(returnRecord.refund_amount))} · Confirmed {money(confirmed)} · Pending {money(Math.max(0, allocated - confirmed))}</p>
+            {payments.map(payment => <div key={payment.id} className="shop-total-line">
+              <span>{payment.payment_method.toUpperCase()} · {money(Number(payment.amount))} · {payment.status}{payment.external_reference ? ` · ${payment.external_reference}` : ''}</span>
+              {canManageProducts && payment.status === 'pending' && <div className="shop-table-actions">
+                <button type="button" className="shop-table-action" disabled={refundBusyId === payment.id} onClick={() => void handleConfirmRefundPayment(payment)}>{refundBusyId === payment.id ? 'Working…' : 'Confirm paid'}</button>
+                <button type="button" className="shop-table-action" disabled={refundBusyId === payment.id} onClick={() => void handleVoidRefundPayment(payment)}>Void pending</button>
+              </div>}
+            </div>)}
+            {canManageProducts && available > 0 && !draft && <button type="button" className="outline" onClick={() => setRefundDrafts(current => ({
+              ...current,
+              [returnRecord.id]: {
+                amount: available.toFixed(2), method: 'upi', reference: '', idempotencyKey: crypto.randomUUID(),
+              },
+            }))}>Record refund payment</button>}
+            {canManageProducts && draft && <form className="shop-inline-form" onSubmit={event => void handleRecordRefundPayment(event, returnRecord)}>
+              <input aria-label="Refund amount" type="number" min="0.01" max={available} step="0.01" required value={draft.amount}
+                onChange={event => setRefundDrafts(current => ({
+                  ...current,
+                  [returnRecord.id]: { ...draft, amount: event.target.value, idempotencyKey: crypto.randomUUID() },
+                }))} />
+              <select aria-label="Refund payment method" value={draft.method} onChange={event => setRefundDrafts(current => ({
+                ...current,
+                [returnRecord.id]: { ...draft, method: event.target.value as SalePaymentMethod, idempotencyKey: crypto.randomUUID() },
+              }))}>
+                <option value="upi">UPI</option><option value="cash">Cash</option><option value="card">Card</option>
+                <option value="bank_transfer">Bank transfer</option><option value="other">Other</option>
+              </select>
+              <input aria-label="Refund reference" value={draft.reference} placeholder="Payment reference (optional)"
+                onChange={event => setRefundDrafts(current => ({
+                  ...current,
+                  [returnRecord.id]: { ...draft, reference: event.target.value, idempotencyKey: crypto.randomUUID() },
+                }))} />
+              <button type="submit" className="primary" disabled={refundBusyId === returnRecord.id}>{refundBusyId === returnRecord.id ? 'Recording…' : 'Record pending payment'}</button>
+              <button type="button" className="outline" onClick={() => setRefundDrafts(current => {
+                const next = { ...current }; delete next[returnRecord.id]; return next;
+              })}>Cancel</button>
+            </form>}
+          </div>;
+        })}
+      </section>}
       <Table headers={['INVOICE', 'CUSTOMER', 'DATE', 'AMOUNT', 'PAYMENT', 'ACTION']}>
-        {serverSales.map(sale => <tr key={sale.id}><td><strong className="shop-mono">{sale.invoice_number}</strong></td><td>{sale.customer_name_snapshot}</td><td>{dateLabel(sale.created_at)}</td><td><strong>{money(Number(sale.total))}</strong></td><td><span className="shop-status neutral">{paymentLabels[sale.payment_method] || sale.payment_method} · {sale.payment_status.replaceAll('_', ' ')}</span></td><td><div className="shop-table-actions"><button className="shop-table-action" onClick={() => setActiveInvoice(toPrintableInvoice(sale, effectiveShop))}><Printer size={15}/>Print</button>{canManageProducts && <button className="shop-table-action" onClick={() => { setReturningSale(sale); setReturnError(''); setReturnNotice(''); }}><RotateCcw size={14}/>Return</button>}</div></td></tr>)}
+        {serverSales.map(sale => <tr key={sale.id}><td><strong className="shop-mono">{sale.invoice_number}</strong></td><td>{sale.customer_name_snapshot}</td><td>{dateLabel(sale.created_at)}</td><td><strong>{money(Number(sale.total))}</strong></td><td><span className="shop-status neutral">{paymentLabels[sale.payment_method] || sale.payment_method} · {sale.payment_status.replaceAll('_', ' ')}</span></td><td><div className="shop-table-actions"><button className="shop-table-action" onClick={() => setActiveInvoice(toPrintableInvoice(sale, effectiveShop))}><Printer size={15}/>Print</button>{canManageProducts && <button className="shop-table-action" onClick={() => void openSaleReturn(sale)}><RotateCcw size={14}/>Return</button>}</div></td></tr>)}
       </Table>{!serverSales.length && <p className="shop-empty">No invoices posted for this branch yet.</p>}
     </>}
 
