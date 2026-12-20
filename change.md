@@ -80,5 +80,12 @@
 
 ### Remaining Phase 4 work
 - Validate and run the complete database migration suite and repair any SQL/test failures.
-- Add UI for recording and confirming pending refund payments and displaying return history.
+- Pending refund payment recording, confirmation, and return history are now wired into the invoice screen. Remaining work is broader payment reconciliation and audit reporting.
 - Harden receipt idempotency, POS payment verification/settlement, inventory valuation, purchasing/supplier ledger, transfers, and accounting.
+
+
+### Follow-up implementation notes
+- Added invoice-screen return/refund history, pending refund recording, and owner/admin confirmation controls.
+- Return quantity fields now start at zero to prevent accidental full returns; tracked unit choices must be explicitly selected.
+- Return idempotency keys remain stable for an unchanged retry and rotate when request details change.
+- CI was configured to trigger on stacked feature PRs and run the focused sale-return/refund database regression. The first run failed before any job step executed; logs were unavailable, so no test result is claimed.
