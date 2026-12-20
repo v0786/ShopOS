@@ -192,7 +192,7 @@ export const salesService = {
   async listExpenses(organizationId: string, storeId: string, limit = 100): Promise<ExpenseRecord[]> {
     const { data, error } = await supabase
       .from('expenses')
-      .select('id, organization_id, store_id, category, description, amount, payment_method, expense_date, reference, recorded_by, created_at')
+      .select('id, organization_id, store_id, category, description, amount, payment_method, expense_date, reference, recorded_by, created_at, status, void_reason, voided_by, voided_at')
       .eq('organization_id', organizationId)
       .eq('store_id', storeId)
       .order('expense_date', { ascending: false })
