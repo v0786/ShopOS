@@ -731,8 +731,9 @@ export default function MobileShopSection({
         const tracked = Boolean(product?.tracks_imei || product?.tracks_serial);
         const lineUnits = units.filter(unit => unit.sale_line_id === line.id);
         maximums[line.id] = tracked ? Math.min(remaining, lineUnits.length) : remaining;
-        quantities[line.id] = maximums[line.id];
-        selections[line.id] = lineUnits.map(unit => unit.id);
+        // Require an explicit quantity choice; never preselect a full return.
+        quantities[line.id] = 0;
+        selections[line.id] = [];
       }
       setReturnableUnits(units);
       setReturnQuantities(quantities);
