@@ -156,6 +156,42 @@ export const salesService = {
     }
   },
 
+  async listSaleReturns(organizationId: string, storeId: string): Promise<{
+    id: string; sale_id: string; reason: string; returned_units: number;
+    refund_amount: number; refund_status: 'pending' | 'partially_paid' | 'paid'; created_at: string
+  }[]> {
+    const { data, error } = await supabase
+      .from('sale_returns')
+      .select('id, sale_id, reason, returned_units, refund_amount, refund_status, created_at')
+      .eq('organization_id', organizationId)
+      .eq('store_id', storeId)
+      .order('created_at', { ascending: false })
+    if (error) throw error
+    return (data || []) as {
+      id: string; sale_id: string; reason: string; returned_units: number;
+      refund_amount: number; refund_status: 'pending' | 'partially_paid' | 'paid'; created_at: string
+    }[]
+  },
+
+  async listSaleRefundPayments(organizationId: string, storeId: string, returnIds: string[]): Promise<{
+    id: string; sale_return_id: string; payment_method: SalePaymentMethod; amount: number;
+    external_reference: string; status: 'pending' | 'confirmed' | 'voided'; created_at: string
+  }[]> {
+    if (!returnIds.length) return []
+    const { data, error } = await supabase
+      .from('sale_refund_payments')
+      .select('id, sale_return_id, payment_method, amount, external_reference, status, created_at')
+      .eq('organization_id', organizationId)
+      .eq('store_id', storeId)
+      .in('sale_return_id', returnIds)
+      .order('created_at', { ascending: false })
+    if (error) throw error
+    return (data || []) as {
+      id: string; sale_return_id: string; payment_method: SalePaymentMethod; amount: number;
+      external_reference: string; status: 'pending' | 'confirmed' | 'voided'; created_at: string
+    }[]
+  },
+
   async listReturnedSaleLines(organizationId: string, storeId: string, saleId: string): Promise<{ sale_line_id: string; quantity: number }[]> {
     const { data, error } = await supabase
       .from('sale_return_lines')
