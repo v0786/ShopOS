@@ -328,6 +328,13 @@ export default function MobileShopSection({
   const [returnBusy, setReturnBusy] = useState(false);
   const [returnNotice, setReturnNotice] = useState('');
   const [returnError, setReturnError] = useState('');
+  const [returnIdempotencyKey, setReturnIdempotencyKey] = useState(() => crypto.randomUUID());
+  const [returnQuantities, setReturnQuantities] = useState<Record<string, number>>({});
+  const [returnMaxQuantities, setReturnMaxQuantities] = useState<Record<string, number>>({});
+  const [returnableUnits, setReturnableUnits] = useState<{
+    id: string; sale_line_id: string; product_id: string; imei: string | null; serial_number: string | null
+  }[]>([]);
+  const [returnUnitSelections, setReturnUnitSelections] = useState<Record<string, string[]>>({});
 
   // Supplier creation state
   const [supplierForm, setSupplierForm] = useState({ name: '', phone: '', email: '', address: '', gstin: '' });
@@ -688,6 +695,41 @@ export default function MobileShopSection({
     }
   };
 
+  const openSaleReturn = async (sale: SaleRecord) => {
+    if (!storeId) return;
+    setReturnError('');
+    setReturnNotice('');
+    try {
+      const [returnedLines, units] = await Promise.all([
+        salesService.listReturnedSaleLines(organizationId, storeId, sale.id),
+        salesService.listReturnableUnits(organizationId, storeId, sale.id),
+      ]);
+      const returnedByLine = new Map<string, number>();
+      for (const row of returnedLines) returnedByLine.set(row.sale_line_id, (returnedByLine.get(row.sale_line_id) ?? 0) + Number(row.quantity));
+      const quantities: Record<string, number> = {};
+      const maximums: Record<string, number> = {};
+      const selections: Record<string, string[]> = {};
+      for (const line of sale.lines) {
+        const remaining = Math.max(0, Number(line.quantity) - (returnedByLine.get(line.id) ?? 0));
+        const product = serverProducts.find(item => item.id === line.product_id);
+        const tracked = Boolean(product?.tracks_imei || product?.tracks_serial);
+        const lineUnits = units.filter(unit => unit.sale_line_id === line.id);
+        maximums[line.id] = tracked ? Math.min(remaining, lineUnits.length) : remaining;
+        quantities[line.id] = maximums[line.id];
+        selections[line.id] = lineUnits.map(unit => unit.id);
+      }
+      setReturnableUnits(units);
+      setReturnQuantities(quantities);
+      setReturnMaxQuantities(maximums);
+      setReturnUnitSelections(selections);
+      setReturnIdempotencyKey(crypto.randomUUID());
+      setReturnReason('');
+      setReturningSale(sale);
+    } catch (cause) {
+      setReturnError(cause instanceof Error ? cause.message : 'Could not load returnable quantities.');
+    }
+  };
+
   const handleReturnSale = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!returningSale || !storeId) return;
@@ -695,16 +737,38 @@ export default function MobileShopSection({
     setReturnError('');
     setReturnNotice('');
     try {
+      const lines = returningSale.lines.flatMap(line => {
+        const quantity = Number(returnQuantities[line.id] ?? 0);
+        if (quantity <= 0) return [];
+        const product = serverProducts.find(item => item.id === line.product_id);
+        const tracked = Boolean(product?.tracks_imei || product?.tracks_serial);
+        const unitIds = (returnUnitSelections[line.id] ?? []).slice(0, quantity);
+        if (tracked && unitIds.length !== quantity) {
+          throw new Error(`Select exactly ${quantity} IMEI/serial unit(s) for ${line.product_name_snapshot}.`);
+        }
+        return [{
+          sale_line_id: line.id,
+          quantity,
+          ...(tracked ? { unit_ids: unitIds } : {}),
+        }];
+      });
+      if (!lines.length) throw new Error('Choose at least one quantity to return.');
       const result = await salesService.createSaleReturn({
         organizationId,
         storeId,
         saleId: returningSale.id,
         reason: returnReason,
-        lines: returningSale.lines.map(line => ({ product_id: line.product_id, quantity: Number(line.quantity) })),
+        idempotencyKey: returnIdempotencyKey,
+        lines,
       });
-      setReturnNotice(`Recorded return of ${result.returned_units} unit(s) for ${returningSale.invoice_number}.`);
+      setReturnNotice(`Recorded ${result.returned_units} returned unit(s) for ${returningSale.invoice_number}. Refund liability: ${money(Number(result.refund_amount))} (${result.refund_status.replaceAll('_', ' ')}).`);
       setReturningSale(null);
       setReturnReason('');
+      setReturnQuantities({});
+      setReturnMaxQuantities({});
+      setReturnUnitSelections({});
+      setReturnableUnits([]);
+      setReturnIdempotencyKey(crypto.randomUUID());
       triggerRefresh();
     } catch (cause) {
       setReturnError(cause instanceof Error ? cause.message : 'Sale return could not be processed.');
@@ -863,13 +927,48 @@ export default function MobileShopSection({
       {returnNotice && <p className="shop-footnote" role="status">{returnNotice}</p>}
       {returnError && <p className="shop-form-error" role="alert">{returnError}</p>}
       {returningSale && <form className="card shop-inline-panel shop-inline-form" onSubmit={event => void handleReturnSale(event)}>
-        <strong>Return {returningSale.invoice_number} ({returningSale.lines.reduce((sum, l) => sum + l.quantity, 0)} unit(s))</strong>
+        <strong>Return items from {returningSale.invoice_number}</strong>
+        <p className="shop-footnote">Select partial quantities. Tracked devices must be matched to the exact IMEI/serial sold on this invoice. A return creates a pending refund liability; it does not mark money as paid.</p>
+        {returningSale.lines.map(line => {
+          const product = serverProducts.find(item => item.id === line.product_id);
+          const tracked = Boolean(product?.tracks_imei || product?.tracks_serial);
+          const lineUnits = returnableUnits.filter(unit => unit.sale_line_id === line.id);
+          const selectedUnits = returnUnitSelections[line.id] ?? [];
+          const maxQuantity = returnMaxQuantities[line.id] ?? 0;
+          return <div key={line.id} className="shop-inline-panel">
+            <label><strong>{line.product_name_snapshot}</strong> · sold {line.quantity} · returnable {maxQuantity}</label>
+            <input aria-label={`Return quantity for ${line.product_name_snapshot}`} type="number" min="0" max={maxQuantity} step="1" value={returnQuantities[line.id] ?? 0}
+              onChange={event => {
+                const next = Math.max(0, Math.min(maxQuantity, Math.floor(Number(event.target.value) || 0)));
+                setReturnQuantities(current => ({ ...current, [line.id]: next }));
+                setReturnUnitSelections(current => ({ ...current, [line.id]: (current[line.id] ?? []).slice(0, next) }));
+              }} />
+            {tracked && <div className="shop-unit-options">
+              {lineUnits.map(unit => {
+                const unitLabel = unit.imei || unit.serial_number || unit.id;
+                const checked = selectedUnits.includes(unit.id);
+                return <label key={unit.id}>
+                  <input type="checkbox" checked={checked} disabled={!checked && selectedUnits.length >= Number(returnQuantities[line.id] ?? 0)}
+                    onChange={() => setReturnUnitSelections(current => ({
+                      ...current,
+                      [line.id]: checked
+                        ? (current[line.id] ?? []).filter(id => id !== unit.id)
+                        : [...(current[line.id] ?? []), unit.id],
+                    }))} />
+                  <span>{unitLabel}</span>
+                </label>;
+              })}
+              {!lineUnits.length && <small>No sale-linked IMEI/serial units remain returnable. Legacy sales may require manual review.</small>}
+              <small>{selectedUnits.length} of {Number(returnQuantities[line.id] ?? 0)} unit(s) selected</small>
+            </div>}
+          </div>;
+        })}
         <input required value={returnReason} onChange={event => setReturnReason(event.target.value)} placeholder="Return reason (e.g. Defective / customer return)" />
-        <button type="submit" className="primary" disabled={returnBusy}>{returnBusy ? 'Processing…' : 'Confirm return'}</button>
+        <button type="submit" className="primary" disabled={returnBusy || !Object.values(returnQuantities).some(quantity => quantity > 0)}>{returnBusy ? 'Processing…' : 'Confirm return'}</button>
         <button type="button" className="outline" onClick={() => setReturningSale(null)}>Cancel</button>
       </form>}
       <Table headers={['INVOICE', 'CUSTOMER', 'DATE', 'AMOUNT', 'PAYMENT', 'ACTION']}>
-        {serverSales.map(sale => <tr key={sale.id}><td><strong className="shop-mono">{sale.invoice_number}</strong></td><td>{sale.customer_name_snapshot}</td><td>{dateLabel(sale.created_at)}</td><td><strong>{money(Number(sale.total))}</strong></td><td><span className="shop-status neutral">{paymentLabels[sale.payment_method] || sale.payment_method} · {sale.payment_status.replaceAll('_', ' ')}</span></td><td><div className="shop-table-actions"><button className="shop-table-action" onClick={() => setActiveInvoice(toPrintableInvoice(sale, effectiveShop))}><Printer size={15}/>Print</button>{canManageProducts && <button className="shop-table-action" onClick={() => { setReturningSale(sale); setReturnError(''); setReturnNotice(''); }}><RotateCcw size={14}/>Return</button>}</div></td></tr>)}
+        {serverSales.map(sale => <tr key={sale.id}><td><strong className="shop-mono">{sale.invoice_number}</strong></td><td>{sale.customer_name_snapshot}</td><td>{dateLabel(sale.created_at)}</td><td><strong>{money(Number(sale.total))}</strong></td><td><span className="shop-status neutral">{paymentLabels[sale.payment_method] || sale.payment_method} · {sale.payment_status.replaceAll('_', ' ')}</span></td><td><div className="shop-table-actions"><button className="shop-table-action" onClick={() => setActiveInvoice(toPrintableInvoice(sale, effectiveShop))}><Printer size={15}/>Print</button>{canManageProducts && <button className="shop-table-action" onClick={() => void openSaleReturn(sale)}><RotateCcw size={14}/>Return</button>}</div></td></tr>)}
       </Table>{!serverSales.length && <p className="shop-empty">No invoices posted for this branch yet.</p>}
     </>}
 
