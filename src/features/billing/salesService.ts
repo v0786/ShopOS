@@ -208,7 +208,7 @@ export const salesService = {
     }
     return (data || []) as {
       id: string; organization_id: string; store_id: string; sale_return_id: string; payment_method: SalePaymentMethod; amount: number;
-      external_reference: string; status: 'pending' | 'confirmed' | 'voided'; created_by: string; confirmed_by: string | null; confirmed_at: string | null; created_at: string
+      external_reference: string; status: 'pending' | 'confirmed' | 'voided'; created_by: string; confirmed_by: string | null; confirmed_at: string | null; voided_by: string | null; voided_at: string | null; void_reason: string | null; created_at: string
     }[]
   },
 
