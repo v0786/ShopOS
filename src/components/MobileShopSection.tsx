@@ -21,6 +21,8 @@ import type {
   OrganizationBusinessSettings,
   SalePaymentMethod,
   SaleRecord,
+  SaleReturnRecord,
+  SaleRefundPaymentRecord,
   StockReceiptRecord,
   SupplierRecord,
 } from '../types/database';
@@ -263,6 +265,8 @@ export default function MobileShopSection({
   const [serverReceipts, setServerReceipts] = useState<StockReceiptRecord[]>([]);
   const [serverCustomers, setServerCustomers] = useState<CustomerRecord[]>([]);
   const [serverSales, setServerSales] = useState<SaleRecord[]>([]);
+  const [serverReturns, setServerReturns] = useState<SaleReturnRecord[]>([]);
+  const [serverRefundPayments, setServerRefundPayments] = useState<SaleRefundPaymentRecord[]>([]);
   const [serverExpenses, setServerExpenses] = useState<ExpenseRecord[]>([]);
   const [reloadTick, setReloadTick] = useState(0);
   const [loadedScope, setLoadedScope] = useState('');
@@ -287,6 +291,10 @@ export default function MobileShopSection({
         storeId ? salesService.listSales(organizationId, storeId) : Promise.resolve([]),
         storeId ? salesService.listExpenses(organizationId, storeId) : Promise.resolve([]),
       ]);
+      const returns = storeId ? await salesService.listSaleReturns(organizationId, storeId) : [];
+      const refundPayments = storeId
+        ? await salesService.listSaleRefundPayments(organizationId, storeId, returns.map(item => item.id))
+        : [];
       if (!active) return;
       setServerProducts(products);
       setServerSuppliers(suppliers);
@@ -296,6 +304,8 @@ export default function MobileShopSection({
       setServerReceipts(receipts);
       setServerCustomers(customers);
       setServerSales(sales);
+      setServerReturns(returns as SaleReturnRecord[]);
+      setServerRefundPayments(refundPayments as SaleRefundPaymentRecord[]);
       setServerExpenses(expenses);
       setLoadedScope(scopeKey);
       setServerError('');
@@ -335,6 +345,12 @@ export default function MobileShopSection({
     id: string; sale_line_id: string; product_id: string; imei: string | null; serial_number: string | null
   }[]>([]);
   const [returnUnitSelections, setReturnUnitSelections] = useState<Record<string, string[]>>({});
+  const [refundDrafts, setRefundDrafts] = useState<Record<string, {
+    amount: string; method: SalePaymentMethod; reference: string; idempotencyKey: string
+  }>>({});
+  const [refundBusyId, setRefundBusyId] = useState('');
+  const [refundError, setRefundError] = useState('');
+  const [refundNotice, setRefundNotice] = useState('');
 
   // Supplier creation state
   const [supplierForm, setSupplierForm] = useState({ name: '', phone: '', email: '', address: '', gstin: '' });
@@ -774,6 +790,58 @@ export default function MobileShopSection({
       setReturnError(cause instanceof Error ? cause.message : 'Sale return could not be processed.');
     } finally {
       setReturnBusy(false);
+    }
+  };
+
+  const handleRecordRefundPayment = async (event: React.FormEvent<HTMLFormElement>, returnRecord: SaleReturnRecord) => {
+    event.preventDefault();
+    if (!storeId) return;
+    const draft = refundDrafts[returnRecord.id];
+    const amount = Number(draft?.amount);
+    if (!draft || !Number.isFinite(amount) || amount <= 0) {
+      setRefundError('Enter a refund payment amount greater than zero.');
+      return;
+    }
+    setRefundBusyId(returnRecord.id);
+    setRefundError('');
+    setRefundNotice('');
+    try {
+      const result = await salesService.recordRefundPayment({
+        organizationId,
+        storeId,
+        saleReturnId: returnRecord.id,
+        idempotencyKey: draft.idempotencyKey,
+        paymentMethod: draft.method,
+        amount,
+        externalReference: draft.reference,
+      });
+      setRefundNotice(`Refund payment ${result.status} for return ${returnRecord.id.slice(0, 8)}. Confirm it only after the money has actually been paid.`);
+      setRefundDrafts(current => {
+        const next = { ...current };
+        delete next[returnRecord.id];
+        return next;
+      });
+      triggerRefresh();
+    } catch (cause) {
+      setRefundError(cause instanceof Error ? cause.message : 'Refund payment could not be recorded.');
+    } finally {
+      setRefundBusyId('');
+    }
+  };
+
+  const handleConfirmRefundPayment = async (payment: SaleRefundPaymentRecord) => {
+    if (!storeId) return;
+    setRefundBusyId(payment.id);
+    setRefundError('');
+    setRefundNotice('');
+    try {
+      const result = await salesService.confirmRefundPayment(organizationId, storeId, payment.id);
+      setRefundNotice(`Refund payment confirmed. Return status: ${result.return_refund_status.replaceAll('_', ' ')}.`);
+      triggerRefresh();
+    } catch (cause) {
+      setRefundError(cause instanceof Error ? cause.message : 'Refund payment could not be confirmed.');
+    } finally {
+      setRefundBusyId('');
     }
   };
 
