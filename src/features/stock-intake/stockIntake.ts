@@ -307,9 +307,10 @@ export function buildStockReceiptPostingLines(
   const grouped = new Map<string, StockReceiptPostingLine>()
 
   for (const line of lines) {
-    const product = (line.productId ? products.find(item => item.id === line.productId) : undefined)
-      ?? products.find(item => item.model === line.model && item.variant === line.variant)
-    const productId = line.productId || product?.id
+    const product = line.productId
+      ? products.find(item => item.id === line.productId)
+      : products.find(item => item.model === line.model && item.variant === line.variant)
+    const productId = product?.id
     if (!productId) throw new Error(`Product "${line.model}" was not found in the workspace catalog.`)
 
     const quantity = Number(line.quantity)
