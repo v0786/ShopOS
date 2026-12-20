@@ -195,6 +195,12 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
       'supabase/migrations/20261220000001_auditable_expense_voids.sql'
     ), 'utf8')
     await db.exec(expenseAuditMigration)
+
+    const saleReturnIdempotencyMigration = fs.readFileSync(path.resolve(
+      process.cwd(),
+      'supabase/migrations/20261220000002_sale_return_idempotency.sql'
+    ), 'utf8')
+    await db.exec(saleReturnIdempotencyMigration)
   }, 30_000)
 
   describe('Self-service Onboarding (create_organization_with_store)', () => {
@@ -1444,14 +1450,30 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
       )
       expect(soldUnit[0].status).toBe('sold')
 
+      const returnLines = JSON.stringify([{ product_id: APEX_TRACKED_PRODUCT, quantity: 1, unit_ids: [unit1Id] }])
       const returned = await queryAsUser(
         APEX_ADMIN,
-        `SELECT public.create_sale_return(
-          '${APEX_ORG}', '${APEX_STORE_DT}', '${intraRes.sale_id}', 'Customer return', $1::jsonb
+        `SELECT public.create_sale_return_idempotent(
+          '${APEX_ORG}', '${APEX_STORE_DT}', '${intraRes.sale_id}', 'Customer return',
+          '51000000-0000-0000-0000-000000000001', 'return-hash-1', $1::jsonb
         ) AS res`,
-        [JSON.stringify([{ product_id: APEX_TRACKED_PRODUCT, quantity: 1, unit_ids: [unit1Id] }])]
+        [returnLines]
       )
-      expect((returned[0] as any).res).toEqual({ sale_id: intraRes.sale_id, returned_units: 1 })
+      expect((returned[0] as any).res).toEqual({
+        sale_id: intraRes.sale_id, returned_units: 1, duplicate: false,
+      })
+
+      const returnReplay = await queryAsUser(
+        APEX_ADMIN,
+        `SELECT public.create_sale_return_idempotent(
+          '${APEX_ORG}', '${APEX_STORE_DT}', '${intraRes.sale_id}', 'Customer return',
+          '51000000-0000-0000-0000-000000000001', 'return-hash-1', $1::jsonb
+        ) AS res`,
+        [returnLines]
+      )
+      expect((returnReplay[0] as any).res).toEqual({
+        sale_id: intraRes.sale_id, returned_units: 1, duplicate: true,
+      })
 
       const returnedUnit = await queryAsUser(
         APEX_OWNER,
