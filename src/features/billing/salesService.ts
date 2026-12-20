@@ -68,6 +68,14 @@ export type RecordExpenseInput = {
   reference?: string
 }
 
+function isMissingSchemaObject(error: { code?: string; message?: string }): boolean {
+  return error.code === '42P01'
+    || error.code === '42703'
+    || error.code === 'PGRST204'
+    || error.code === 'PGRST205'
+    || Boolean(error.message?.includes('Could not find the table'));
+}
+
 async function computeRequestHash(payload: unknown): Promise<string> {
   const serialized = JSON.stringify(payload)
   if (typeof crypto !== 'undefined' && crypto.subtle) {
@@ -185,7 +193,13 @@ export const salesService = {
       .eq('store_id', storeId)
       .in('sale_return_id', returnIds)
       .order('created_at', { ascending: false })
-    if (error) throw error
+    if (error) {
+      if (isMissingSchemaObject(error)) {
+        console.warn('Sale refund payment migrations are not installed in this database yet.')
+        return []
+      }
+      throw error
+    }
     return (data || []) as {
       id: string; sale_return_id: string; payment_method: SalePaymentMethod; amount: number;
       external_reference: string; status: 'pending' | 'confirmed' | 'voided'; created_at: string
