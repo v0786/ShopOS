@@ -189,12 +189,12 @@ export const salesService = {
 
   async listSaleRefundPayments(organizationId: string, storeId: string, returnIds: string[]): Promise<{
     id: string; organization_id: string; store_id: string; sale_return_id: string; payment_method: SalePaymentMethod; amount: number;
-    external_reference: string; status: 'pending' | 'confirmed' | 'voided'; created_by: string; confirmed_by: string | null; confirmed_at: string | null; created_at: string
+    external_reference: string; status: 'pending' | 'confirmed' | 'voided'; created_by: string; confirmed_by: string | null; confirmed_at: string | null; voided_by: string | null; voided_at: string | null; void_reason: string | null; created_at: string
   }[]> {
     if (!returnIds.length) return []
     const { data, error } = await supabase
       .from('sale_refund_payments')
-      .select('id, organization_id, store_id, sale_return_id, payment_method, amount, external_reference, status, created_by, confirmed_by, confirmed_at, created_at')
+      .select('id, organization_id, store_id, sale_return_id, payment_method, amount, external_reference, status, created_by, confirmed_by, confirmed_at, voided_by, voided_at, void_reason, created_at')
       .eq('organization_id', organizationId)
       .eq('store_id', storeId)
       .in('sale_return_id', returnIds)
@@ -251,6 +251,19 @@ export const salesService = {
     })
     if (error) throw error
     return data as { payment_id: string; status: 'pending'; duplicate: boolean }
+  },
+
+  async voidRefundPayment(organizationId: string, storeId: string, paymentId: string, reason: string): Promise<{
+    payment_id: string; status: 'voided'; duplicate: boolean
+  }> {
+    const { data, error } = await supabase.rpc('void_sale_refund_payment', {
+      p_organization_id: organizationId,
+      p_store_id: storeId,
+      p_payment_id: paymentId,
+      p_reason: reason.trim(),
+    })
+    if (error) throw error
+    return data as { payment_id: string; status: 'voided'; duplicate: boolean }
   },
 
   async confirmRefundPayment(organizationId: string, storeId: string, paymentId: string): Promise<{
