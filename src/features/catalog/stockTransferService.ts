@@ -20,6 +20,35 @@ export type CreateStockTransferResult = {
   line_count?: number
 }
 
+export type StockTransferRecord = {
+  id: string
+  organization_id: string
+  source_store_id: string
+  destination_store_id: string
+  reason: string
+  transferred_by: string
+  transferred_at: string
+}
+
+export type StockTransferLineRecord = {
+  id: string
+  product_id: string
+  quantity: number
+  unit_cost_snapshot: number
+  product: {
+    name: string
+    brand: string
+    model: string
+    variant: string
+    sku: string | null
+  }
+}
+
+export type StockTransferDetails = {
+  transfer: StockTransferRecord
+  lines: StockTransferLineRecord[]
+}
+
 async function hashRequest(payload: unknown): Promise<string> {
   const serialized = JSON.stringify(payload)
   if (typeof crypto === 'undefined' || !crypto.subtle) {
@@ -48,6 +77,11 @@ function validateInput(input: CreateStockTransferInput): void {
       throw new Error('Every transfer line needs a product and a positive whole-number quantity.')
     }
   }
+}
+
+function normalizeLimit(limit: number): number {
+  if (!Number.isFinite(limit)) return 50
+  return Math.min(200, Math.max(1, Math.trunc(limit)))
 }
 
 export const stockTransferService = {
@@ -89,15 +123,83 @@ export const stockTransferService = {
     return data as CreateStockTransferResult
   },
 
-  async listForStore(organizationId: string, storeId: string, limit = 50) {
+  async listForStore(organizationId: string, storeId: string, limit = 50): Promise<StockTransferRecord[]> {
+    if (!organizationId || !storeId) {
+      throw new Error('Organization and branch are required to list stock transfers.')
+    }
+
     const { data, error } = await supabase
       .from('stock_transfers')
       .select('id, organization_id, source_store_id, destination_store_id, reason, transferred_by, transferred_at')
       .eq('organization_id', organizationId)
       .or(`source_store_id.eq.${storeId},destination_store_id.eq.${storeId}`)
       .order('transferred_at', { ascending: false })
-      .limit(limit)
+      .limit(normalizeLimit(limit))
+
     if (error) throw error
-    return data ?? []
+    return (data ?? []) as StockTransferRecord[]
+  },
+
+  async getById(organizationId: string, transferId: string): Promise<StockTransferDetails | null> {
+    if (!organizationId || !transferId) {
+      throw new Error('Organization and transfer ID are required.')
+    }
+
+    // RLS remains the authority for access; the organization filter also prevents
+    // accidental cross-tenant lookups from callers using stale route state.
+    const { data: transfer, error: transferError } = await supabase
+      .from('stock_transfers')
+      .select('id, organization_id, source_store_id, destination_store_id, reason, transferred_by, transferred_at')
+      .eq('organization_id', organizationId)
+      .eq('id', transferId)
+      .maybeSingle()
+
+    if (transferError) throw transferError
+    if (!transfer) return null
+
+    const { data: lines, error: linesError } = await supabase
+      .from('stock_transfer_lines')
+      .select('id, product_id, quantity, unit_cost_snapshot')
+      .eq('organization_id', organizationId)
+      .eq('transfer_id', transferId)
+      .order('created_at', { ascending: true })
+
+    if (linesError) throw linesError
+    const transferLines = lines ?? []
+    if (!transferLines.length) {
+      return { transfer: transfer as StockTransferRecord, lines: [] }
+    }
+
+    const productIds = [...new Set(transferLines.map(line => line.product_id))]
+    const { data: products, error: productsError } = await supabase
+      .from('products')
+      .select('id, name, brand, model, variant, sku')
+      .eq('organization_id', organizationId)
+      .in('id', productIds)
+
+    if (productsError) throw productsError
+
+    const productsById = new Map((products ?? []).map(product => [product.id, product]))
+    const detailedLines = transferLines.flatMap(line => {
+      const product = productsById.get(line.product_id)
+      // A missing product should not fabricate a label or silently alter quantities.
+      if (!product) return []
+      return [{
+        ...line,
+        unit_cost_snapshot: Number(line.unit_cost_snapshot),
+        product: {
+          name: product.name,
+          brand: product.brand,
+          model: product.model,
+          variant: product.variant,
+          sku: product.sku,
+        },
+      }]
+    })
+
+    return {
+      transfer: transfer as StockTransferRecord,
+      lines: detailedLines as StockTransferLineRecord[],
+    }
   },
 }
