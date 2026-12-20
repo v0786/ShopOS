@@ -143,7 +143,7 @@ DECLARE
   v_request_hash text;
   v_canonical_lines jsonb;
   v_line jsonb;
-  v_sale_line public.sale_lines;
+  v_sale_line record;
   v_tracks_imei boolean;
   v_tracks_serial boolean;
   v_product_id uuid;
@@ -389,7 +389,7 @@ BEGIN
     RAISE EXCEPTION 'Store access required' USING ERRCODE = '42501';
   END IF;
   IF p_idempotency_key IS NULL OR p_amount IS NULL OR p_amount <= 0
-     OR p_payment_method NOT IN ('cash','upi','card','bank_transfer','finance','other') THEN
+     OR p_payment_method IS NULL OR p_payment_method NOT IN ('cash','upi','card','bank_transfer','finance','other') THEN
     RAISE EXCEPTION 'Valid refund idempotency key, payment method, and amount are required' USING ERRCODE = '22023';
   END IF;
 
