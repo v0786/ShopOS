@@ -106,6 +106,7 @@ export function ServerStockBalancesPanel({
 
   const visibleBalances = loadedStoreId === storeId ? balances : []
   const lowStock = visibleBalances.filter(row => row.is_available && Number(row.quantity_on_hand) <= Number(row.reorder_level))
+  const inventoryValue = visibleBalances.reduce((sum, row) => sum + Number(row.inventory_value || 0), 0)
   const adjustableProducts = products.length
     ? products
     : visibleBalances.map(row => ({ id: row.product_id, name: row.product.name, variant: row.product.variant } as Pick<ProductRecord, 'id' | 'name' | 'variant'>))
@@ -118,7 +119,8 @@ export function ServerStockBalancesPanel({
         <button type="button" onClick={refresh} disabled={loading || !storeId}><RotateCw size={15} />Refresh</button>
       </div>
     </header>
-    <div className="server-stock-summary"><span><Package size={15} />{visibleBalances.length} products with branch balances</span><span className={lowStock.length ? 'warning' : 'healthy'}><CircleAlert size={15} />{lowStock.length} available products at or below reorder level</span></div>
+    <div className="server-stock-summary"><span><Package size={15} />{visibleBalances.length} products with branch balances</span><span className={lowStock.length ? 'warning' : 'healthy'}><CircleAlert size={15} />{lowStock.length} available products at or below reorder level</span><span>Estimated stock value: {money(inventoryValue)}</span></div>
+    <p className="server-stock-note">Costing uses moving weighted average from posted receipts. Legacy purchase-price values are estimates until fresh receipts establish a weighted cost.</p>
     {notice && <p className="server-stock-note" role="status">{notice}</p>}
     {error && <p className="server-stock-error" role="alert">{error}</p>}
     {canManage && showAdjust && <form className="server-stock-adjust" onSubmit={event => void submitAdjustment(event)}>
@@ -130,11 +132,11 @@ export function ServerStockBalancesPanel({
       <button type="submit" className="primary" disabled={saving}>{saving ? 'Saving…' : 'Apply adjustment'}</button>
     </form>}
     {!storeId ? <p className="server-stock-empty">Select a branch to view its stock balances.</p> : loading || loadedStoreId !== storeId && !error ? <p className="server-stock-empty" role="status">Loading branch stock…</p> : error ? null : visibleBalances.length ? <div className="server-stock-table-wrap">
-      <table className="server-stock-table"><thead><tr><th>PRODUCT</th><th>ON HAND</th><th>REORDER AT</th><th>SELLING PRICE</th><th>STATUS</th></tr></thead><tbody>
+      <table className="server-stock-table"><thead><tr><th>PRODUCT</th><th>ON HAND</th><th>AVG. COST</th><th>STOCK VALUE</th><th>REORDER AT</th><th>SELLING PRICE</th><th>STATUS</th></tr></thead><tbody>
         {visibleBalances.map(row => {
           const needsReorder = row.is_available && Number(row.quantity_on_hand) <= Number(row.reorder_level)
           const status = !row.is_available ? 'Unavailable' : needsReorder ? 'Reorder' : 'In stock'
-          return <tr key={row.product_id}><td><strong>{row.product.name}</strong><small>{[row.product.brand, row.product.model, row.product.variant].filter(Boolean).join(' · ') || row.product.sku || row.product.unit}</small></td><td>{Number(row.quantity_on_hand)} {row.product.unit}</td><td>{Number(row.reorder_level)}</td><td>{money(Number(row.selling_price))}</td><td><span className={`server-stock-pill ${!row.is_available ? 'unavailable' : needsReorder ? 'warning' : 'healthy'}`}>{status}</span></td></tr>
+          return <tr key={row.product_id}><td><strong>{row.product.name}</strong><small>{[row.product.brand, row.product.model, row.product.variant].filter(Boolean).join(' · ') || row.product.sku || row.product.unit}</small></td><td>{Number(row.quantity_on_hand)} {row.product.unit}</td><td>{Number(row.average_cost) > 0 ? money(Number(row.average_cost)) : '—'}{row.average_cost_source !== 'receipt_weighted_average' && <small>Estimate</small>}</td><td>{money(Number(row.inventory_value || 0))}</td><td>{Number(row.reorder_level)}</td><td>{money(Number(row.selling_price))}</td><td><span className={`server-stock-pill ${!row.is_available ? 'unavailable' : needsReorder ? 'warning' : 'healthy'}`}>{status}</span></td></tr>
         })}
       </tbody></table>
     </div> : <p className="server-stock-empty">No branch stock balances have been recorded in PostgreSQL yet.</p>}
