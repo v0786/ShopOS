@@ -10,7 +10,7 @@ CREATE TABLE public.sale_returns (
   reason text NOT NULL CHECK (char_length(trim(reason)) > 0),
   returned_units integer NOT NULL DEFAULT 0 CHECK (returned_units >= 0),
   refund_amount numeric(14,2) NOT NULL DEFAULT 0 CHECK (refund_amount >= 0),
-  refund_status text NOT NULL DEFAULT 'pending' CHECK (refund_status IN ('pending','partially_paid','paid')),
+  refund_status text NOT NULL DEFAULT 'pending' CHECK (refund_status IN ('pending','partially_paid','paid','not_required')),
   created_by uuid NOT NULL REFERENCES auth.users(id),
   created_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (organization_id, store_id, id),
@@ -341,7 +341,9 @@ BEGIN
   END LOOP;
 
   UPDATE public.sale_returns
-  SET returned_units = v_total_returned, refund_amount = v_total_refund
+  SET returned_units = v_total_returned,
+      refund_amount = v_total_refund,
+      refund_status = CASE WHEN v_total_refund = 0 THEN 'not_required' ELSE 'pending' END
   WHERE id = v_return_id;
 
   RETURN jsonb_build_object(
@@ -349,7 +351,7 @@ BEGIN
     'return_id', v_return_id,
     'returned_units', v_total_returned,
     'refund_amount', v_total_refund,
-    'refund_status', 'pending',
+    'refund_status', CASE WHEN v_total_refund = 0 THEN 'not_required' ELSE 'pending' END,
     'duplicate', false
   );
 END;
@@ -388,7 +390,7 @@ BEGIN
   IF NOT public.has_store_access(p_organization_id, p_store_id) THEN
     RAISE EXCEPTION 'Store access required' USING ERRCODE = '42501';
   END IF;
-  IF p_idempotency_key IS NULL OR p_amount IS NULL OR p_amount <= 0
+  IF p_idempotency_key IS NULL OR p_amount IS NULL OR p_amount <= 0 OR p_amount <> round(p_amount, 2)
      OR p_payment_method IS NULL OR p_payment_method NOT IN ('cash','upi','card','bank_transfer','finance','other') THEN
     RAISE EXCEPTION 'Valid refund idempotency key, payment method, and amount are required' USING ERRCODE = '22023';
   END IF;
