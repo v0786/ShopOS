@@ -240,7 +240,7 @@ export const salesService = {
     const paymentsBySale = new Map<string, SalePaymentRecord[]>()
     for (const payment of (paymentRows || []) as unknown as SalePaymentRecord[]) {
       const list = paymentsBySale.get(payment.sale_id) ?? []
-      list.push(payment)
+      list.push({ ...payment, reconciliation_enabled: !paymentsResult.error })
       paymentsBySale.set(payment.sale_id, list)
     }
 
