@@ -792,7 +792,9 @@ BEGIN
   END LOOP;
 
   UPDATE public.sale_returns
-  SET returned_units = v_total_returned, refund_amount = v_total_refund
+  SET returned_units = v_total_returned,
+      refund_amount = v_total_refund,
+      refund_status = CASE WHEN v_total_refund = 0 THEN 'not_required' ELSE 'pending' END
   WHERE id = v_return_id;
 
   RETURN jsonb_build_object(
@@ -800,7 +802,7 @@ BEGIN
     'return_id', v_return_id,
     'returned_units', v_total_returned,
     'refund_amount', v_total_refund,
-    'refund_status', 'pending',
+    'refund_status', CASE WHEN v_total_refund = 0 THEN 'not_required' ELSE 'pending' END,
     'duplicate', false
   );
 END;
