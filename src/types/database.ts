@@ -232,7 +232,7 @@ export interface SaleReturnRecord {
   reason: string
   returned_units: number
   refund_amount: number
-  refund_status: 'pending' | 'partially_paid' | 'paid'
+  refund_status: 'pending' | 'partially_paid' | 'paid' | 'not_required'
   created_by: string
   created_at: string
 }
