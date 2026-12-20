@@ -953,13 +953,14 @@ export default function MobileShopSection({
             <div className="shop-table-actions">
               {sale.payments.map(payment => <div key={payment.id}>
                 <small>{paymentLabels[payment.payment_method] || payment.payment_method}: {money(Number(payment.amount))} · {payment.status.replaceAll('_', ' ')}</small>
-                {canManageProducts && payment.status === 'recorded_unverified' && (confirmingPaymentId === payment.id
+                {canManageProducts && payment.status === 'recorded_unverified' && payment.reconciliation_enabled !== false && (confirmingPaymentId === payment.id
                   ? <form className="shop-inline-form" onSubmit={event => void handleConfirmSalePayment(event)}>
                       <input required minLength={3} aria-label="Payment confirmation note" value={paymentConfirmationNote} onChange={event => setPaymentConfirmationNote(event.target.value)} placeholder="How was it checked?" />
                       <button type="submit" className="shop-table-action" disabled={paymentConfirmBusy}>{paymentConfirmBusy ? 'Saving…' : 'Confirm'}</button>
                       <button type="button" className="shop-table-action" onClick={() => { setConfirmingPaymentId(null); setPaymentConfirmationNote(''); }}>Cancel</button>
                     </form>
                   : <button type="button" className="shop-table-action" onClick={() => { setConfirmingPaymentId(payment.id); setPaymentConfirmationNote(''); setPaymentConfirmErr(''); setPaymentConfirmMsg(''); }}>Confirm receipt</button>)}
+                {canManageProducts && payment.status === 'recorded_unverified' && payment.reconciliation_enabled === false && <small>Reconciliation migration pending</small>}
               </div>)}
             </div>
           </td>
