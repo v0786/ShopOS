@@ -1022,13 +1022,14 @@ export default function MobileShopSection({
             <td><strong>{money(Number(expense.amount))}</strong></td>
             <td><span className={`shop-status ${expense.status === 'voided' ? 'warning' : 'success'}`}>{expense.status === 'voided' ? 'Voided' : 'Posted'}</span></td>
             {canManageProducts && <td>
-              {expense.status === 'posted' && (expenseVoidId === expense.id
+              {expense.status === 'posted' && expense.audit_voids_enabled !== false && (expenseVoidId === expense.id
                 ? <form className="shop-inline-form" onSubmit={event => void handleVoidExpense(event)}>
                     <input aria-label="Reason for voiding expense" required minLength={3} value={expenseVoidReason} onChange={event => setExpenseVoidReason(event.target.value)} placeholder="Reason for voiding" />
                     <button type="submit" className="shop-table-action" disabled={expenseVoidBusy}>{expenseVoidBusy ? 'Voiding…' : 'Confirm void'}</button>
                     <button type="button" className="shop-table-action" onClick={() => { setExpenseVoidId(null); setExpenseVoidReason(''); }}>Cancel</button>
                   </form>
                 : <button type="button" className="shop-table-action" onClick={() => { setExpenseVoidId(expense.id); setExpenseVoidReason(''); }}>Void</button>)}
+              {canManageProducts && expense.status === 'posted' && expense.audit_voids_enabled === false && <small>Audit migration pending</small>}
             </td>}
           </tr>)}
         </Table>}
