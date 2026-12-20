@@ -6,7 +6,7 @@ import type { ProductRecord } from '../features/catalog/productService'
 import type { Store } from '../types/database'
 import './stock-transfers.css'
 
-type DraftLine = { productId: string; quantity: string }
+type DraftLine = { id: string; productId: string; quantity: string }
 
 export function StockTransferPanel({
   organizationId,
@@ -25,7 +25,7 @@ export function StockTransferPanel({
 }) {
   const [destinationStoreId, setDestinationStoreId] = useState('')
   const [reason, setReason] = useState('Branch replenishment')
-  const [lines, setLines] = useState<DraftLine[]>([{ productId: '', quantity: '1' }])
+  const [lines, setLines] = useState<DraftLine[]>([{ id: crypto.randomUUID(), productId: '', quantity: '1' }])
   const [balances, setBalances] = useState<StoreStockBalance[]>([])
   const [history, setHistory] = useState<StockTransferRecord[]>([])
   const [loading, setLoading] = useState(true)
@@ -131,7 +131,7 @@ export function StockTransferPanel({
       setNotice(result.duplicate
         ? 'This transfer was already posted. No duplicate stock movement was created.'
         : 'Stock transfer posted successfully. Both branch balances were updated atomically.')
-      setLines([{ productId: '', quantity: '1' }])
+      setLines([{ id: crypto.randomUUID(), productId: '', quantity: '1' }])
       setReason('Branch replenishment')
       setDestinationStoreId('')
       setIdempotencyKey(crypto.randomUUID())
@@ -158,14 +158,14 @@ export function StockTransferPanel({
       <div className="stock-transfer-lines">
         {lines.map((line, index) => {
           const available = Number(balanceByProduct.get(line.productId)?.quantity_on_hand ?? 0)
-          return <div className="stock-transfer-line" key={index}>
+          return <div className="stock-transfer-line" key={line.id}>
             <label>Product<select required value={line.productId} onChange={event => updateLine(index, { productId: event.target.value })}><option value="">Choose product</option>{products.map(product => <option key={product.id} value={product.id}>{product.name}{product.variant ? ` · ${product.variant}` : ''} · Available: {Number(balanceByProduct.get(product.id)?.quantity_on_hand ?? 0)}</option>)}</select></label>
             <label>Quantity<input required type="number" min="1" step="1" max={available || undefined} value={line.quantity} onChange={event => updateLine(index, { quantity: event.target.value })} /></label>
             <button type="button" className="stock-transfer-remove" aria-label={`Remove line ${index + 1}`} disabled={lines.length === 1} onClick={() => { rotateIdempotencyKey(); setLines(current => current.filter((_, i) => i !== index)) }}><Trash2 size={15} /></button>
           </div>
         })}
       </div>
-      <div className="stock-transfer-actions"><button type="button" onClick={() => { rotateIdempotencyKey(); setLines(current => [...current, { productId: '', quantity: '1' }]) }}><Plus size={15} />Add product</button><button type="submit" className="primary" disabled={saving || loading || !sourceStoreId || !otherStores.length}>{saving ? 'Posting transfer…' : 'Post stock transfer'}</button></div>
+      <div className="stock-transfer-actions"><button type="button" onClick={() => { rotateIdempotencyKey(); setLines(current => [...current, { id: crypto.randomUUID(), productId: '', quantity: '1' }]) }}><Plus size={15} />Add product</button><button type="submit" className="primary" disabled={saving || loading || !sourceStoreId || !otherStores.length}>{saving ? 'Posting transfer…' : 'Post stock transfer'}</button></div>
       <p className="stock-transfer-muted">Posting is immediate. Source stock is deducted and destination stock is increased in one database transaction. Both branches must be accessible to your account.</p>
     </form>}
     <div className="stock-transfer-history">
