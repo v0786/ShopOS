@@ -7,6 +7,7 @@ import { calculateInvoiceTax, type TaxBreakupRow } from '../features/billing/tax
 import { serializeCsv } from '../lib/csv';
 import { ProductCatalogPanel } from './ProductCatalogPanel';
 import { ServerStockBalancesPanel } from './ServerStockBalancesPanel';
+import { StockTransferPanel } from './StockTransferPanel';
 import { readTenantJson, scopedStorageKey, writeTenantJson } from '../lib/tenantStorage';
 import { productService, type ProductRecord } from '../features/catalog/productService';
 import { inventoryService, type StoreMovementWithProduct, type StoreStockBalance } from '../features/catalog/inventoryService';
@@ -23,6 +24,7 @@ import type {
   SaleRecord,
   StockReceiptRecord,
   SupplierRecord,
+  Store,
 } from '../types/database';
 import {
   ArrowDownToLine,
@@ -211,6 +213,7 @@ export default function MobileShopSection({
   onNavigate,
   organizationId,
   storeId,
+  stores = [],
   searchText = '',
   onSearchChange = () => {},
   shopProfile,
@@ -223,6 +226,7 @@ export default function MobileShopSection({
   onNavigate: (name: string) => void;
   organizationId: string;
   storeId: string;
+  stores?: Store[];
   searchText?: string;
   onSearchChange?: (value: string) => void;
   shopProfile: ShopBusinessProfile;
@@ -835,6 +839,7 @@ export default function MobileShopSection({
       <PageTitle eyebrow="CATALOG & STOCK" title="Phone inventory" description="Shared workspace catalog and PostgreSQL branch stock balances." />
       <ProductCatalogPanel key={organizationId} organizationId={organizationId} canManage={canManageProducts} onProductsChanged={triggerRefresh} />
       <ServerStockBalancesPanel key={`${organizationId}:${storeId}:${reloadTick}`} organizationId={organizationId} storeId={storeId} canManage={canManageProducts} products={serverProducts} onStockChanged={triggerRefresh} />
+      <StockTransferPanel key={`${organizationId}:${storeId}`} organizationId={organizationId} sourceStoreId={storeId} stores={stores} products={serverProducts} canManage={canManageProducts} onTransferred={triggerRefresh} />
     </>}
 
     {section === 'Stock In' && <>
