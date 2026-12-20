@@ -183,6 +183,18 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
       'supabase/migrations/20261215000003_phase4_inventory_and_sales_rpcs.sql'
     ), 'utf8')
     await db.exec(phase4RpcsMigration)
+
+    const phase4RecordsMigration = fs.readFileSync(path.resolve(
+      process.cwd(),
+      'supabase/migrations/20261215000004_phase4_customers_expenses_and_settings.sql'
+    ), 'utf8')
+    await db.exec(phase4RecordsMigration)
+
+    const expenseAuditMigration = fs.readFileSync(path.resolve(
+      process.cwd(),
+      'supabase/migrations/20261220000001_auditable_expense_voids.sql'
+    ), 'utf8')
+    await db.exec(expenseAuditMigration)
   }, 30_000)
 
   describe('Self-service Onboarding (create_organization_with_store)', () => {
@@ -1491,6 +1503,76 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
         )`,
         [JSON.stringify([{ product_id: APEX_SIMPLE_PRODUCT, quantity: 1 }])]
       )).rejects.toThrow(/Active organization membership required/)
+    })
+  })
+
+  describe('Auditable expense voids', () => {
+    it('preserves expense history, requires a reason, and restricts voiding to owners/admins', async () => {
+      const created = await queryAsUser(
+        APEX_OWNER,
+        `SELECT public.record_expense(
+          '${APEX_ORG}', '${APEX_STORE_DT}', 'Rent', 'December shop rent',
+          12500, 'bank_transfer', '2026-12-20', 'RENT-DEC-2026'
+        ) AS expense`
+      )
+      const expense = (created[0] as any).expense
+      expect(expense.status).toBe('posted')
+      expect(expense.void_reason).toBeNull()
+
+      await expect(queryAsUser(
+        APEX_ADMIN,
+        `SELECT public.void_expense(
+          '${APEX_ORG}', '${APEX_STORE_DT}', '${expense.id}', '  '
+        )`
+      )).rejects.toThrow(/void reason of at least 3 characters/)
+
+      const voided = await queryAsUser(
+        APEX_ADMIN,
+        `SELECT public.void_expense(
+          '${APEX_ORG}', '${APEX_STORE_DT}', '${expense.id}', 'Duplicate entry correction'
+        ) AS expense`
+      )
+      expect((voided[0] as any).expense).toMatchObject({
+        id: expense.id,
+        status: 'voided',
+        void_reason: 'Duplicate entry correction',
+        voided_by: APEX_ADMIN,
+      })
+      expect((voided[0] as any).expense.voided_at).toBeTruthy()
+
+      const retained = await queryAsUser(
+        APEX_OWNER,
+        `SELECT id, amount, status, void_reason
+         FROM public.expenses WHERE id = '${expense.id}'`
+      )
+      expect(retained).toEqual([{
+        id: expense.id,
+        amount: '12500.00',
+        status: 'voided',
+        void_reason: 'Duplicate entry correction',
+      }])
+
+      await expect(queryAsUser(
+        APEX_ADMIN,
+        `SELECT public.void_expense(
+          '${APEX_ORG}', '${APEX_STORE_DT}', '${expense.id}', 'Second attempt'
+        )`
+      )).rejects.toThrow(/already been voided/)
+
+      const second = await queryAsUser(
+        APEX_OWNER,
+        `SELECT public.record_expense(
+          '${APEX_ORG}', '${APEX_STORE_DT}', 'Courier', 'Parcel delivery',
+          250, 'cash', '2026-12-20', ''
+        ) AS expense`
+      )
+      const secondExpense = (second[0] as any).expense
+      await expect(queryAsUser(
+        APEX_STAFF1,
+        `SELECT public.void_expense(
+          '${APEX_ORG}', '${APEX_STORE_DT}', '${secondExpense.id}', 'Staff attempt'
+        )`
+      )).rejects.toThrow(/Only active organization owners or admins/)
     })
   })
 })
