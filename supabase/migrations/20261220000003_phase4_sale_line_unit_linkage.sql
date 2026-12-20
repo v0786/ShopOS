@@ -13,6 +13,19 @@ ALTER TABLE public.inventory_units
   ADD CONSTRAINT inventory_units_sale_line_fkey
   FOREIGN KEY (sale_line_id) REFERENCES public.sale_lines(id) ON DELETE RESTRICT;
 
+ALTER TABLE public.sale_lines
+  ADD CONSTRAINT sale_lines_sale_line_scope_unique
+  UNIQUE (organization_id, store_id, sale_id, id);
+
+ALTER TABLE public.inventory_units
+  ADD CONSTRAINT inventory_units_sale_line_scope_fkey
+  FOREIGN KEY (organization_id, store_id, sale_id, sale_line_id)
+  REFERENCES public.sale_lines(organization_id, store_id, sale_id, id) ON DELETE RESTRICT;
+
+CREATE INDEX inventory_units_sale_line_status_idx
+  ON public.inventory_units(organization_id, store_id, sale_id, sale_line_id, status)
+  WHERE sale_id IS NOT NULL;
+
 ALTER TABLE public.inventory_units
   ADD CONSTRAINT inventory_units_sale_link_pair_check
   CHECK ((sale_id IS NULL AND sale_line_id IS NULL) OR (sale_id IS NOT NULL AND sale_line_id IS NOT NULL));
