@@ -43,6 +43,7 @@ export type CreateSaleReturnInput = {
   storeId: string
   saleId: string
   reason: string
+  idempotencyKey: string
   lines: { product_id: string; quantity: number; unit_ids?: string[] }[]
 }
 
@@ -125,16 +126,23 @@ export const salesService = {
     return data as { sale_id: string; invoice_number: string; total: number; tax_total: number; duplicate: boolean }
   },
 
-  async createSaleReturn(input: CreateSaleReturnInput): Promise<{ sale_id: string; returned_units: number }> {
-    const { data, error } = await supabase.rpc('create_sale_return', {
+  async createSaleReturn(input: CreateSaleReturnInput): Promise<{ sale_id: string; returned_units: number; duplicate: boolean }> {
+    const requestHash = await computeRequestHash({
+      saleId: input.saleId,
+      reason: input.reason.trim(),
+      lines: input.lines,
+    })
+    const { data, error } = await supabase.rpc('create_sale_return_idempotent', {
       p_organization_id: input.organizationId,
       p_store_id: input.storeId,
       p_sale_id: input.saleId,
       p_reason: input.reason.trim(),
+      p_idempotency_key: input.idempotencyKey,
+      p_request_hash: requestHash,
       p_lines: input.lines,
     })
     if (error) throw error
-    return data as { sale_id: string; returned_units: number }
+    return data as { sale_id: string; returned_units: number; duplicate: boolean }
   },
 
   async listSales(organizationId: string, storeId: string, limit = 100): Promise<SaleRecord[]> {
