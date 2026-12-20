@@ -942,12 +942,17 @@ export default function MobileShopSection({
         <button type="submit" className="primary" disabled={returnBusy}>{returnBusy ? 'Processing…' : 'Confirm return'}</button>
         <button type="button" className="outline" onClick={() => setReturningSale(null)}>Cancel</button>
       </form>}
-      <Table headers={['INVOICE', 'CUSTOMER', 'DATE', 'AMOUNT', 'PAYMENT RECONCILIATION', 'ACTION']}>
+      <Table headers={['INVOICE', 'CUSTOMER', 'DATE', 'AMOUNT', 'COGS SNAPSHOT', 'PAYMENT RECONCILIATION', 'ACTION']}>
         {serverSales.map(sale => <tr key={sale.id}>
           <td><strong className="shop-mono">{sale.invoice_number}</strong></td>
           <td>{sale.customer_name_snapshot}</td>
           <td>{dateLabel(sale.created_at)}</td>
           <td><strong>{money(Number(sale.total))}</strong></td>
+          <td>
+            {sale.costing_status === 'unavailable' ? 'Not available' : money(Number(sale.cogs_total))}
+            <small>{sale.costing_status === 'calculated' ? 'Receipt-weighted cost' : sale.costing_status === 'partial' ? 'Estimate / partial cost' : 'Historical sale'}</small>
+            {Number(sale.returned_cogs_total) > 0 && <small>Returned COGS: {money(Number(sale.returned_cogs_total))}</small>}
+          </td>
           <td>
             <span className={`shop-status ${sale.payment_status === 'confirmed' ? 'success' : 'warning'}`}>{sale.payment_status.replaceAll('_', ' ')}</span>
             <div className="shop-table-actions">
