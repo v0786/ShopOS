@@ -207,6 +207,12 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
       'supabase/migrations/20261220000003_payment_reconciliation.sql'
     ), 'utf8')
     await db.exec(paymentReconciliationMigration)
+
+    const weightedAverageCostMigration = fs.readFileSync(path.resolve(
+      process.cwd(),
+      'supabase/migrations/20261220000004_weighted_average_inventory_costing.sql'
+    ), 'utf8')
+    await db.exec(weightedAverageCostMigration)
   }, 30_000)
 
   describe('Self-service Onboarding (create_organization_with_store)', () => {
