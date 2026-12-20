@@ -198,7 +198,31 @@ export const salesService = {
       .order('expense_date', { ascending: false })
       .order('created_at', { ascending: false })
       .limit(limit)
-    if (error) throw error
+    if (error) {
+      // Keep existing production databases readable until the additive audit migration is applied.
+      const missingAuditColumns =
+        error.code === '42703' ||
+        error.code === 'PGRST204' ||
+        /column .*status|schema cache/i.test(error.message)
+      if (!missingAuditColumns) throw error
+
+      const legacy = await supabase
+        .from('expenses')
+        .select('id, organization_id, store_id, category, description, amount, payment_method, expense_date, reference, recorded_by, created_at')
+        .eq('organization_id', organizationId)
+        .eq('store_id', storeId)
+        .order('expense_date', { ascending: false })
+        .order('created_at', { ascending: false })
+        .limit(limit)
+      if (legacy.error) throw legacy.error
+      return (legacy.data || []).map(expense => ({
+        ...expense,
+        status: 'posted' as const,
+        void_reason: null,
+        voided_by: null,
+        voided_at: null,
+      })) as unknown as ExpenseRecord[]
+    }
     return (data || []) as unknown as ExpenseRecord[]
   },
 
