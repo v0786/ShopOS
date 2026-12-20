@@ -1633,6 +1633,103 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
       )
       expect(saleStatus[0].payment_status).toBe('confirmed')
     })
+    })
+
+    it('uses moving weighted-average cost for inventory valuation and sale COGS snapshots', async () => {
+      await seedPhase4Catalog()
+
+      await queryAsUser(
+        APEX_OWNER,
+        `SELECT public.post_stock_receipt(
+          '${APEX_ORG}', '${APEX_STORE_DT}', 'Metro Distributors', NULL,
+          'COST-RECEIPT-001', '2026-12-20', 'manual',
+          '43000000-0000-0000-0000-000000000001', 'cost-receipt-hash-1', $1::jsonb
+        )`,
+        [JSON.stringify([{ product_id: APEX_SIMPLE_PRODUCT, quantity: 2, unit_cost: 250 }])]
+      )
+
+      await queryAsUser(
+        APEX_OWNER,
+        `SELECT public.post_stock_receipt(
+          '${APEX_ORG}', '${APEX_STORE_DT}', 'Metro Distributors', NULL,
+          'COST-RECEIPT-002', '2026-12-20', 'manual',
+          '43000000-0000-0000-0000-000000000002', 'cost-receipt-hash-2', $1::jsonb
+        )`,
+        [JSON.stringify([{ product_id: APEX_SIMPLE_PRODUCT, quantity: 2, unit_cost: 350 }])]
+      )
+
+      const balance = await queryAsUser(
+        APEX_OWNER,
+        `SELECT quantity_on_hand, average_cost, average_cost_source
+         FROM public.store_inventory
+         WHERE organization_id='${APEX_ORG}' AND store_id='${APEX_STORE_DT}'
+           AND product_id='${APEX_SIMPLE_PRODUCT}'`
+      )
+      expect(balance[0]).toEqual({
+        quantity_on_hand: 4,
+        average_cost: '300.0000',
+        average_cost_source: 'receipt_weighted_average',
+      })
+
+      const valuation = await queryAsUser(
+        APEX_OWNER,
+        `SELECT inventory_value FROM public.store_inventory_valuation
+         WHERE organization_id='${APEX_ORG}' AND store_id='${APEX_STORE_DT}'
+           AND product_id='${APEX_SIMPLE_PRODUCT}'`
+      )
+      expect(valuation[0].inventory_value).toBe('1200.00')
+
+      const sale = await queryAsUser(
+        APEX_STAFF1,
+        `SELECT public.create_sale(
+          '${APEX_ORG}', '${APEX_STORE_DT}', NULL, 'Costing Buyer', '', '',
+          '29', '', 'cash', '53000000-0000-0000-0000-000000000001', 'cost-sale-hash',
+          $1::jsonb
+        ) AS res`,
+        [JSON.stringify([{ product_id: APEX_SIMPLE_PRODUCT, quantity: 1 }])]
+      )
+      const saleId = (sale[0] as any).res.sale_id
+
+      const costSnapshot = await queryAsUser(
+        APEX_OWNER,
+        `SELECT unit_cost_snapshot, cost_source_snapshot, cogs_total
+         FROM public.sale_lines WHERE sale_id='${saleId}'`
+      )
+      expect(costSnapshot[0]).toEqual({
+        unit_cost_snapshot: '300.0000',
+        cost_source_snapshot: 'receipt_weighted_average',
+        cogs_total: '300.00',
+      })
+
+      const saleCost = await queryAsUser(
+        APEX_OWNER,
+        `SELECT cogs_total, returned_cogs_total, costing_status
+         FROM public.sales WHERE id='${saleId}'`
+      )
+      expect(saleCost[0]).toEqual({
+        cogs_total: '300.00',
+        returned_cogs_total: '0.00',
+        costing_status: 'calculated',
+      })
+
+      await queryAsUser(
+        APEX_ADMIN,
+        `SELECT public.create_sale_return(
+          '${APEX_ORG}', '${APEX_STORE_DT}', '${saleId}', 'Costing test return', $1::jsonb
+        )`,
+        [JSON.stringify([{ product_id: APEX_SIMPLE_PRODUCT, quantity: 1 }])]
+      )
+
+      const returnedCost = await queryAsUser(
+        APEX_OWNER,
+        `SELECT cogs_total, returned_cogs_total
+         FROM public.sales WHERE id='${saleId}'`
+      )
+      expect(returnedCost[0]).toEqual({
+        cogs_total: '300.00',
+        returned_cogs_total: '300.00',
+      })
+    })
   })
 
   describe('Auditable expense voids', () => {
