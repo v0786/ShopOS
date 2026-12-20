@@ -95,6 +95,12 @@ export function StockTransferPanel({
       return
     }
     const parsedLines = lines.map(line => ({ productId: line.productId, quantity: Number(line.quantity) }))
+    for (const line of parsedLines) {
+      if (!line.productId || !Number.isSafeInteger(line.quantity) || line.quantity <= 0) {
+        setError('Choose a product and enter a positive whole-number quantity for every line.')
+        return
+      }
+    }
     const requestedByProduct = new Map<string, number>()
     for (const line of parsedLines) {
       requestedByProduct.set(line.productId, (requestedByProduct.get(line.productId) ?? 0) + line.quantity)
@@ -108,12 +114,6 @@ export function StockTransferPanel({
       if (requested > available) {
         const productName = products.find(product => product.id === productId)?.name ?? 'Selected product'
         setError(`${productName}: only ${available} available in the source branch.`)
-        return
-      }
-    }
-    for (const line of parsedLines) {
-      if (!line.productId || !Number.isSafeInteger(line.quantity) || line.quantity <= 0) {
-        setError('Choose a product and enter a positive whole-number quantity for every line.')
         return
       }
     }
