@@ -283,9 +283,13 @@ export const salesService = {
         void_reason: null,
         voided_by: null,
         voided_at: null,
+        audit_voids_enabled: false,
       })) as unknown as ExpenseRecord[]
     }
-    return (data || []) as unknown as ExpenseRecord[]
+    return (data || []).map(expense => ({
+      ...expense,
+      audit_voids_enabled: true,
+    })) as unknown as ExpenseRecord[]
   },
 
   async recordExpense(input: RecordExpenseInput): Promise<ExpenseRecord> {
