@@ -55,8 +55,17 @@ export const stockTransferService = {
     validateInput(input)
 
     // Stable sorting keeps equivalent product selections hash-identical.
-    const lines = [...input.lines]
-      .map(line => ({ product_id: line.productId, quantity: line.quantity }))
+    // Aggregate duplicate product rows so the payload hash is stable even if
+    // the UI submits the same product on multiple cart rows.
+    const quantitiesByProduct = new Map<string, number>()
+    for (const line of input.lines) {
+      quantitiesByProduct.set(
+        line.productId,
+        (quantitiesByProduct.get(line.productId) ?? 0) + line.quantity,
+      )
+    }
+    const lines = [...quantitiesByProduct.entries()]
+      .map(([product_id, quantity]) => ({ product_id, quantity }))
       .sort((a, b) => a.product_id.localeCompare(b.product_id))
 
     const requestHash = await hashRequest({
