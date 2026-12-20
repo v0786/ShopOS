@@ -142,7 +142,7 @@ export const salesService = {
     return_id: string
     returned_units: number
     refund_amount: number
-    refund_status: 'pending' | 'partially_paid' | 'paid' | 'not_required'
+    refund_status: 'pending' | 'partially_paid' | 'paid' | 'not_required' | 'not_required'
     duplicate: boolean
   }> {
     const { data, error } = await supabase.rpc('create_sale_return_v2', {
@@ -166,7 +166,7 @@ export const salesService = {
 
   async listSaleReturns(organizationId: string, storeId: string): Promise<{
     id: string; sale_id: string; reason: string; returned_units: number;
-    refund_amount: number; refund_status: 'pending' | 'partially_paid' | 'paid'; created_at: string
+    refund_amount: number; refund_status: 'pending' | 'partially_paid' | 'paid' | 'not_required'; created_at: string
   }[]> {
     const { data, error } = await supabase
       .from('sale_returns')
@@ -174,10 +174,16 @@ export const salesService = {
       .eq('organization_id', organizationId)
       .eq('store_id', storeId)
       .order('created_at', { ascending: false })
-    if (error) throw error
+    if (error) {
+      if (isMissingSchemaObject(error)) {
+        console.warn('Sale return migrations are not installed in this database yet.')
+        return []
+      }
+      throw error
+    }
     return (data || []) as {
       id: string; sale_id: string; reason: string; returned_units: number;
-      refund_amount: number; refund_status: 'pending' | 'partially_paid' | 'paid'; created_at: string
+      refund_amount: number; refund_status: 'pending' | 'partially_paid' | 'paid' | 'not_required'; created_at: string
     }[]
   },
 
