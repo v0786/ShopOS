@@ -1633,7 +1633,6 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
       )
       expect(saleStatus[0].payment_status).toBe('confirmed')
     })
-    })
 
     it('uses moving weighted-average cost for inventory valuation and sale COGS snapshots', async () => {
       await seedPhase4Catalog()
