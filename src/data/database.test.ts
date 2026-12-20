@@ -1613,6 +1613,33 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
       )
       expect(phoneStock[0].quantity_on_hand).toBe(2)
 
+      // A non-tracked line can be returned partially without returning the entire invoice line.
+      const interSaleLine = await queryAsUser(
+        APEX_OWNER,
+        `SELECT id, quantity, taxable_value, tax_amount FROM public.sale_lines
+         WHERE organization_id='${APEX_ORG}' AND store_id='${APEX_STORE_DT}' AND sale_id='${interRes.sale_id}'`
+      )
+      expect(interSaleLine[0].quantity).toBe(2)
+      const partialReturn = await queryAsUser(
+        APEX_ADMIN,
+        `SELECT public.create_sale_return_v2(
+          '${APEX_ORG}', '${APEX_STORE_DT}', '${interRes.sale_id}', 'Partial customer return',
+          '51000000-0000-0000-0000-000000000004', $1::jsonb
+        ) AS res`,
+        [JSON.stringify([{ sale_line_id: interSaleLine[0].id, quantity: 1 }])]
+      )
+      expect((partialReturn[0] as any).res).toMatchObject({
+        returned_units: 1, refund_amount: 590, refund_status: 'pending', duplicate: false,
+      })
+      await expect(queryAsUser(
+        APEX_ADMIN,
+        `SELECT public.create_sale_return_v2(
+          '${APEX_ORG}', '${APEX_STORE_DT}', '${interRes.sale_id}', 'Too many items',
+          '51000000-0000-0000-0000-000000000005', $1::jsonb
+        )`,
+        [JSON.stringify([{ sale_line_id: interSaleLine[0].id, quantity: 2 }])]
+      )).rejects.toThrow(/Return quantity exceeds sold quantity/)
+
       // A pending refund payment is a liability record, not proof of money paid.
       const pendingRefund = await queryAsUser(
         APEX_ADMIN,
@@ -1623,6 +1650,14 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
       )
       const pendingRefundRes = (pendingRefund[0] as any).res
       expect(pendingRefundRes).toMatchObject({ status: 'pending', duplicate: false })
+      const pendingReplay = await queryAsUser(
+        APEX_ADMIN,
+        `SELECT public.record_sale_refund_payment(
+          '${APEX_ORG}', '${APEX_STORE_DT}', '${returnRes.return_id}',
+          '52000000-0000-0000-0000-000000000001', 'upi', 500, 'UPI-REF-1'
+        ) AS res`
+      )
+      expect((pendingReplay[0] as any).res).toMatchObject({ payment_id: pendingRefundRes.payment_id, duplicate: true })
       const pendingStatus = await queryAsUser(
         APEX_OWNER,
         `SELECT refund_status FROM public.sale_returns WHERE id='${returnRes.return_id}'`
@@ -1640,6 +1675,13 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
       expect((partialRefund[0] as any).res).toMatchObject({
         status: 'confirmed', return_refund_status: 'partially_paid', confirmed_return_amount: 500,
       })
+      await expect(queryAsUser(
+        APEX_ADMIN,
+        `SELECT public.record_sale_refund_payment(
+          '${APEX_ORG}', '${APEX_STORE_DT}', '${returnRes.return_id}',
+          '52000000-0000-0000-0000-000000000099', 'cash', 681, ''
+        )`
+      )).rejects.toThrow(/Refund payment exceeds the outstanding return liability/)
       const secondPending = await queryAsUser(
         APEX_ADMIN,
         `SELECT public.record_sale_refund_payment(
@@ -1655,6 +1697,11 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
       expect((fullRefund[0] as any).res).toMatchObject({
         status: 'confirmed', return_refund_status: 'paid', confirmed_return_amount: 1180,
       })
+      const fullRefundReplay = await queryAsUser(
+        APEX_ADMIN,
+        `SELECT public.confirm_sale_refund_payment('${APEX_ORG}', '${APEX_STORE_DT}', '${secondPaymentId}') AS res`
+      )
+      expect((fullRefundReplay[0] as any).res).toMatchObject({ status: 'confirmed', duplicate: true })
       const refundedSale = await queryAsUser(
         APEX_OWNER,
         `SELECT payment_status FROM public.sales WHERE id='${intraRes.sale_id}'`
