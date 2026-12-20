@@ -10,7 +10,7 @@ The stock transfer service exposes three operations:
 
 Read operations use the authenticated Supabase client and rely on the database's row-level security policies. `getById` also scopes the header, lines, and product lookup to the supplied organization ID. This is defense in depth, not a replacement for RLS.
 
-The details response does not invent product labels. If a product is no longer visible, its line is omitted rather than populated with fabricated product data. Product deletion is restricted by the transfer-line foreign key, so this should only occur for an inconsistent or policy-filtered response.
+The details response never invents product labels or silently drops quantities. If a product lookup is unexpectedly unavailable, the service fails the read with an explicit error so the caller does not display an incomplete transfer. Product deletion is restricted by the transfer-line foreign key.
 
 ## Example
 
