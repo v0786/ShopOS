@@ -262,6 +262,9 @@ export interface SaleRefundPaymentRecord {
   created_by: string
   confirmed_by: string | null
   confirmed_at: string | null
+  voided_by: string | null
+  voided_at: string | null
+  void_reason: string | null
   created_at: string
 }
 
