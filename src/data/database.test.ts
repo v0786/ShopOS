@@ -219,6 +219,16 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
       'supabase/migrations/20261220000001_phase4_expense_void_audit.sql'
     ), 'utf8')
     await db.exec(expenseVoidMigration)
+    const saleReturnsMigration = fs.readFileSync(path.resolve(
+      process.cwd(),
+      'supabase/migrations/20261220000002_phase4_sale_returns_and_refunds.sql'
+    ), 'utf8')
+    await db.exec(saleReturnsMigration)
+    const saleLineUnitLinkageMigration = fs.readFileSync(path.resolve(
+      process.cwd(),
+      'supabase/migrations/20261220000003_phase4_sale_line_unit_linkage.sql'
+    ), 'utf8')
+    await db.exec(saleLineUnitLinkageMigration)
   }, 30_000)
 
   describe('Self-service Onboarding (create_organization_with_store)', () => {
@@ -1541,28 +1551,61 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
       )
       expect(cableStock[0].quantity_on_hand).toBe(3)
 
-      // 4. Unit status 'sold' -> 'returned' via create_sale_return + over-return rejection
+      // 4. Idempotent partial-return workflow, sale-line-linked tracked units, and refund liability.
       const soldUnit = await queryAsUser(
         APEX_OWNER,
-        `SELECT status FROM public.inventory_units WHERE id='${unit1Id}'`
+        `SELECT status, sale_id, sale_line_id FROM public.inventory_units WHERE id='${unit1Id}'`
       )
-      expect(soldUnit[0].status).toBe('sold')
+      expect(soldUnit[0]).toMatchObject({ status: 'sold', sale_id: intraRes.sale_id })
+      const intraSaleLine = await queryAsUser(
+        APEX_OWNER,
+        `SELECT id, quantity, taxable_value, tax_amount FROM public.sale_lines
+         WHERE organization_id='${APEX_ORG}' AND store_id='${APEX_STORE_DT}' AND sale_id='${intraRes.sale_id}'`
+      )
+      const intraSaleLineId = intraSaleLine[0].id
+      expect(soldUnit[0].sale_line_id).toBe(intraSaleLineId)
 
+      const returnLines = JSON.stringify([{ sale_line_id: intraSaleLineId, quantity: 1, unit_ids: [unit1Id] }])
+      const returnKey = '51000000-0000-0000-0000-000000000001'
       const returned = await queryAsUser(
         APEX_ADMIN,
-        `SELECT public.create_sale_return(
-          '${APEX_ORG}', '${APEX_STORE_DT}', '${intraRes.sale_id}', 'Customer return', $1::jsonb
+        `SELECT public.create_sale_return_v2(
+          '${APEX_ORG}', '${APEX_STORE_DT}', '${intraRes.sale_id}', 'Customer return',
+          '${returnKey}', $1::jsonb
         ) AS res`,
-        [JSON.stringify([{ product_id: APEX_TRACKED_PRODUCT, quantity: 1, unit_ids: [unit1Id] }])]
+        [returnLines]
       )
-      expect((returned[0] as any).res).toEqual({ sale_id: intraRes.sale_id, returned_units: 1 })
+      const returnRes = (returned[0] as any).res
+      expect(returnRes).toMatchObject({
+        sale_id: intraRes.sale_id, returned_units: 1, refund_amount: 1180,
+        refund_status: 'pending', duplicate: false,
+      })
+
+      const returnReplay = await queryAsUser(
+        APEX_ADMIN,
+        `SELECT public.create_sale_return_v2(
+          '${APEX_ORG}', '${APEX_STORE_DT}', '${intraRes.sale_id}', 'Customer return',
+          '${returnKey}', $1::jsonb
+        ) AS res`,
+        [returnLines]
+      )
+      expect((returnReplay[0] as any).res).toMatchObject({
+        return_id: returnRes.return_id, duplicate: true, refund_amount: 1180,
+      })
+      await expect(queryAsUser(
+        APEX_ADMIN,
+        `SELECT public.create_sale_return_v2(
+          '${APEX_ORG}', '${APEX_STORE_DT}', '${intraRes.sale_id}', 'Changed reason',
+          '${returnKey}', $1::jsonb
+        ) AS res`,
+        [returnLines]
+      )).rejects.toThrow(/Idempotency key reused with a different return payload/)
 
       const returnedUnit = await queryAsUser(
         APEX_OWNER,
         `SELECT status FROM public.inventory_units WHERE id='${unit1Id}'`
       )
       expect(returnedUnit[0].status).toBe('returned')
-
       const phoneStock = await queryAsUser(
         APEX_OWNER,
         `SELECT quantity_on_hand FROM public.store_inventory
@@ -1570,22 +1613,72 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
       )
       expect(phoneStock[0].quantity_on_hand).toBe(2)
 
-      // Over-return rejection
-      await expect(queryAsUser(
+      // A pending refund payment is a liability record, not proof of money paid.
+      const pendingRefund = await queryAsUser(
         APEX_ADMIN,
-        `SELECT public.create_sale_return(
-          '${APEX_ORG}', '${APEX_STORE_DT}', '${intraRes.sale_id}', 'Duplicate return', $1::jsonb
-        )`,
-        [JSON.stringify([{ product_id: APEX_TRACKED_PRODUCT, quantity: 1 }])]
-      )).rejects.toThrow(/Return quantity exceeds sold quantity/)
+        `SELECT public.record_sale_refund_payment(
+          '${APEX_ORG}', '${APEX_STORE_DT}', '${returnRes.return_id}',
+          '52000000-0000-0000-0000-000000000001', 'upi', 500, 'UPI-REF-1'
+        ) AS res`
+      )
+      const pendingRefundRes = (pendingRefund[0] as any).res
+      expect(pendingRefundRes).toMatchObject({ status: 'pending', duplicate: false })
+      const pendingStatus = await queryAsUser(
+        APEX_OWNER,
+        `SELECT refund_status FROM public.sale_returns WHERE id='${returnRes.return_id}'`
+      )
+      expect(pendingStatus[0].refund_status).toBe('pending')
 
-      // Staff cannot process returns
       await expect(queryAsUser(
         APEX_STAFF1,
-        `SELECT public.create_sale_return(
-          '${APEX_ORG}', '${APEX_STORE_DT}', '${interRes.sale_id}', 'Staff return', $1::jsonb
+        `SELECT public.confirm_sale_refund_payment('${APEX_ORG}', '${APEX_STORE_DT}', '${pendingRefundRes.payment_id}')`
+      )).rejects.toThrow(/Only active organization owners or admins/)
+      const partialRefund = await queryAsUser(
+        APEX_ADMIN,
+        `SELECT public.confirm_sale_refund_payment('${APEX_ORG}', '${APEX_STORE_DT}', '${pendingRefundRes.payment_id}') AS res`
+      )
+      expect((partialRefund[0] as any).res).toMatchObject({
+        status: 'confirmed', return_refund_status: 'partially_paid', confirmed_return_amount: 500,
+      })
+      const secondPending = await queryAsUser(
+        APEX_ADMIN,
+        `SELECT public.record_sale_refund_payment(
+          '${APEX_ORG}', '${APEX_STORE_DT}', '${returnRes.return_id}',
+          '52000000-0000-0000-0000-000000000002', 'cash', 680, ''
+        ) AS res`
+      )
+      const secondPaymentId = (secondPending[0] as any).res.payment_id
+      const fullRefund = await queryAsUser(
+        APEX_ADMIN,
+        `SELECT public.confirm_sale_refund_payment('${APEX_ORG}', '${APEX_STORE_DT}', '${secondPaymentId}') AS res`
+      )
+      expect((fullRefund[0] as any).res).toMatchObject({
+        status: 'confirmed', return_refund_status: 'paid', confirmed_return_amount: 1180,
+      })
+      const refundedSale = await queryAsUser(
+        APEX_OWNER,
+        `SELECT payment_status FROM public.sales WHERE id='${intraRes.sale_id}'`
+      )
+      expect(refundedSale[0].payment_status).toBe('refunded')
+
+      // Over-return rejection uses cumulative sale-line quantities.
+      await expect(queryAsUser(
+        APEX_ADMIN,
+        `SELECT public.create_sale_return_v2(
+          '${APEX_ORG}', '${APEX_STORE_DT}', '${intraRes.sale_id}', 'Duplicate return',
+          '51000000-0000-0000-0000-000000000002', $1::jsonb
         )`,
-        [JSON.stringify([{ product_id: APEX_SIMPLE_PRODUCT, quantity: 1 }])]
+        [JSON.stringify([{ sale_line_id: intraSaleLineId, quantity: 1 }])]
+      )).rejects.toThrow(/Return quantity exceeds sold quantity/)
+
+      // Staff cannot process returns.
+      await expect(queryAsUser(
+        APEX_STAFF1,
+        `SELECT public.create_sale_return_v2(
+          '${APEX_ORG}', '${APEX_STORE_DT}', '${interRes.sale_id}', 'Staff return',
+          '51000000-0000-0000-0000-000000000003', $1::jsonb
+        )`,
+        [JSON.stringify([{ sale_line_id: '00000000-0000-0000-0000-000000000001', quantity: 1 }])]
       )).rejects.toThrow(/Only active organization owners or admins/)
 
       // 5. Unassigned-branch denial (APEX_STAFF2 is assigned to APEX_STORE_WST, not APEX_STORE_DT)
