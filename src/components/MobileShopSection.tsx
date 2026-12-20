@@ -326,6 +326,11 @@ export default function MobileShopSection({
   const [returningSale, setReturningSale] = useState<SaleRecord | null>(null);
   const [returnReason, setReturnReason] = useState('');
   const [returnIdempotencyKey, setReturnIdempotencyKey] = useState(() => crypto.randomUUID());
+  const [confirmingPaymentId, setConfirmingPaymentId] = useState<string | null>(null);
+  const [paymentConfirmationNote, setPaymentConfirmationNote] = useState('');
+  const [paymentConfirmBusy, setPaymentConfirmBusy] = useState(false);
+  const [paymentConfirmErr, setPaymentConfirmErr] = useState('');
+  const [paymentConfirmMsg, setPaymentConfirmMsg] = useState('');
   const [returnBusy, setReturnBusy] = useState(false);
   const [returnNotice, setReturnNotice] = useState('');
   const [returnError, setReturnError] = useState('');
@@ -722,6 +727,36 @@ export default function MobileShopSection({
     }
   };
 
+  const handleConfirmSalePayment = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!storeId || !confirmingPaymentId) return;
+    if (paymentConfirmationNote.trim().length < 3) {
+      setPaymentConfirmErr('Add a short note describing how the payment was checked.');
+      return;
+    }
+    setPaymentConfirmBusy(true);
+    setPaymentConfirmErr('');
+    setPaymentConfirmMsg('');
+    try {
+      const result = await salesService.confirmSalePayment({
+        organizationId,
+        storeId,
+        paymentId: confirmingPaymentId,
+        confirmationNote: paymentConfirmationNote,
+      });
+      setPaymentConfirmMsg(result.duplicate
+        ? 'This payment was already confirmed.'
+        : `Payment confirmed. Outstanding balance: ${money(result.remaining_amount)}.`);
+      setConfirmingPaymentId(null);
+      setPaymentConfirmationNote('');
+      triggerRefresh();
+    } catch (cause) {
+      setPaymentConfirmErr(cause instanceof Error ? cause.message : 'Could not confirm payment.');
+    } finally {
+      setPaymentConfirmBusy(false);
+    }
+  };
+
   const handleVoidExpense = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!storeId || !expenseVoidId) return;
@@ -899,14 +934,37 @@ export default function MobileShopSection({
       <div className="shop-metrics"><Metric label="Saved invoices" value={String(serverSales.length)} note="Stored in PostgreSQL" icon={FileText} /><Metric label="Sales recorded" value={money(salesRecorded)} note="Server invoice totals" icon={Check} tone="mint" /></div>
       {returnNotice && <p className="shop-footnote" role="status">{returnNotice}</p>}
       {returnError && <p className="shop-form-error" role="alert">{returnError}</p>}
+      {paymentConfirmMsg && <p className="shop-footnote" role="status">{paymentConfirmMsg}</p>}
+      {paymentConfirmErr && <p className="shop-form-error" role="alert">{paymentConfirmErr}</p>}
       {returningSale && <form className="card shop-inline-panel shop-inline-form" onSubmit={event => void handleReturnSale(event)}>
         <strong>Return {returningSale.invoice_number} ({returningSale.lines.reduce((sum, l) => sum + l.quantity, 0)} unit(s))</strong>
         <input required value={returnReason} onChange={event => setReturnReason(event.target.value)} placeholder="Return reason (e.g. Defective / customer return)" />
         <button type="submit" className="primary" disabled={returnBusy}>{returnBusy ? 'Processing…' : 'Confirm return'}</button>
         <button type="button" className="outline" onClick={() => setReturningSale(null)}>Cancel</button>
       </form>}
-      <Table headers={['INVOICE', 'CUSTOMER', 'DATE', 'AMOUNT', 'PAYMENT', 'ACTION']}>
-        {serverSales.map(sale => <tr key={sale.id}><td><strong className="shop-mono">{sale.invoice_number}</strong></td><td>{sale.customer_name_snapshot}</td><td>{dateLabel(sale.created_at)}</td><td><strong>{money(Number(sale.total))}</strong></td><td><span className="shop-status neutral">{paymentLabels[sale.payment_method] || sale.payment_method} · {sale.payment_status.replaceAll('_', ' ')}</span></td><td><div className="shop-table-actions"><button className="shop-table-action" onClick={() => setActiveInvoice(toPrintableInvoice(sale, effectiveShop))}><Printer size={15}/>Print</button>{canManageProducts && <button className="shop-table-action" onClick={() => { setReturningSale(sale); setReturnReason(''); setReturnIdempotencyKey(crypto.randomUUID()); setReturnError(''); setReturnNotice(''); }}><RotateCcw size={14}/>Return</button>}</div></td></tr>)}
+      <Table headers={['INVOICE', 'CUSTOMER', 'DATE', 'AMOUNT', 'PAYMENT RECONCILIATION', 'ACTION']}>
+        {serverSales.map(sale => <tr key={sale.id}>
+          <td><strong className="shop-mono">{sale.invoice_number}</strong></td>
+          <td>{sale.customer_name_snapshot}</td>
+          <td>{dateLabel(sale.created_at)}</td>
+          <td><strong>{money(Number(sale.total))}</strong></td>
+          <td>
+            <span className={`shop-status ${sale.payment_status === 'confirmed' ? 'success' : 'warning'}`}>{sale.payment_status.replaceAll('_', ' ')}</span>
+            <div className="shop-table-actions">
+              {sale.payments.map(payment => <div key={payment.id}>
+                <small>{paymentLabels[payment.payment_method] || payment.payment_method}: {money(Number(payment.amount))} · {payment.status.replaceAll('_', ' ')}</small>
+                {canManageProducts && payment.status === 'recorded_unverified' && (confirmingPaymentId === payment.id
+                  ? <form className="shop-inline-form" onSubmit={event => void handleConfirmSalePayment(event)}>
+                      <input required minLength={3} aria-label="Payment confirmation note" value={paymentConfirmationNote} onChange={event => setPaymentConfirmationNote(event.target.value)} placeholder="How was it checked?" />
+                      <button type="submit" className="shop-table-action" disabled={paymentConfirmBusy}>{paymentConfirmBusy ? 'Saving…' : 'Confirm'}</button>
+                      <button type="button" className="shop-table-action" onClick={() => { setConfirmingPaymentId(null); setPaymentConfirmationNote(''); }}>Cancel</button>
+                    </form>
+                  : <button type="button" className="shop-table-action" onClick={() => { setConfirmingPaymentId(payment.id); setPaymentConfirmationNote(''); setPaymentConfirmErr(''); setPaymentConfirmMsg(''); }}>Confirm receipt</button>)}
+              </div>)}
+            </div>
+          </td>
+          <td><div className="shop-table-actions"><button className="shop-table-action" onClick={() => setActiveInvoice(toPrintableInvoice(sale, effectiveShop))}><Printer size={15}/>Print</button>{canManageProducts && <button className="shop-table-action" onClick={() => { setReturningSale(sale); setReturnReason(''); setReturnIdempotencyKey(crypto.randomUUID()); setReturnError(''); setReturnNotice(''); }}><RotateCcw size={14}/>Return</button>}</div></td>
+        </tr>)}
       </Table>{!serverSales.length && <p className="shop-empty">No invoices posted for this branch yet.</p>}
     </>}
 
