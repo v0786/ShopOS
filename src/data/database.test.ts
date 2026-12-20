@@ -1475,6 +1475,15 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
         sale_id: intraRes.sale_id, returned_units: 1, duplicate: true,
       })
 
+      await expect(queryAsUser(
+        APEX_ADMIN,
+        `SELECT public.create_sale_return_idempotent(
+          '${APEX_ORG}', '${APEX_STORE_DT}', '${intraRes.sale_id}', 'Customer return',
+          '51000000-0000-0000-0000-000000000001', 'different-request-hash', $1::jsonb
+        )`,
+        [returnLines]
+      )).rejects.toThrow(/Return idempotency key reused with a different payload/)
+
       const returnedUnit = await queryAsUser(
         APEX_OWNER,
         `SELECT status FROM public.inventory_units WHERE id='${unit1Id}'`
