@@ -1719,6 +1719,21 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
       `)).rejects.toThrow(/already voided/)
       const retained = await queryAsUser(APEX_OWNER, `SELECT id, status FROM public.expenses WHERE id='${expenseId}'`)
       expect(retained).toEqual([{ id: expenseId, status: 'voided' }])
+      const legacyExpense = await queryAsUser(APEX_STAFF1, `
+        SELECT id FROM public.record_expense(
+          '${APEX_ORG}', '${APEX_STORE_DT}', 'Rent', 'Legacy client test', 500,
+          'cash', '2026-12-15', 'LEGACY-EXP-1'
+        )
+      `)
+      await queryAsUser(APEX_ADMIN, `
+        SELECT public.delete_expense('${APEX_ORG}', '${APEX_STORE_DT}', '${legacyExpense[0].id}')
+      `)
+      const legacyRetained = await queryAsUser(APEX_OWNER, `
+        SELECT status, void_reason FROM public.expenses WHERE id='${legacyExpense[0].id}'
+      `)
+      expect(legacyRetained).toEqual([{
+        status: 'voided', void_reason: 'Voided through legacy delete action',
+      }])
     })
   })
 })
