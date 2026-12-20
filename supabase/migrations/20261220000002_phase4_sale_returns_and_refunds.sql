@@ -192,13 +192,13 @@ BEGIN
   END IF;
 
   -- The database computes the hash from normalized inputs; clients cannot forge a matching hash.
-  v_request_hash := md5(jsonb_build_object(
+  v_request_hash := encode(sha256(convert_to(jsonb_build_object(
     'organization_id', p_organization_id,
     'store_id', p_store_id,
     'sale_id', p_sale_id,
     'reason', trim(p_reason),
     'lines', v_canonical_lines
-  )::text);
+  )::text, 'UTF8')), 'hex');
 
   SELECT * INTO v_sale
   FROM public.sales
@@ -401,10 +401,10 @@ BEGIN
     RAISE EXCEPTION 'Sale return not found' USING ERRCODE = 'P0002';
   END IF;
 
-  v_hash := md5(jsonb_build_object(
+  v_hash := encode(sha256(convert_to(jsonb_build_object(
     'return_id', p_sale_return_id, 'method', p_payment_method,
     'amount', p_amount, 'external_reference', coalesce(trim(p_external_reference),'')
-  )::text);
+  )::text, 'UTF8')), 'hex');
   SELECT * INTO v_existing
   FROM public.sale_refund_payments
   WHERE organization_id = p_organization_id AND store_id = p_store_id
