@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { ArrowLeftRight, RotateCw, Plus, Trash2 } from 'lucide-react'
+import { RotateCw, Plus, Trash2 } from 'lucide-react'
 import { stockTransferService, type StockTransferRecord } from '../features/catalog/stockTransferService'
 import { inventoryService, type StoreStockBalance } from '../features/catalog/inventoryService'
 import type { ProductRecord } from '../features/catalog/productService'
