@@ -178,13 +178,34 @@ export const salesService = {
   },
 
   async listSales(organizationId: string, storeId: string, limit = 100): Promise<SaleRecord[]> {
-    const { data: sales, error: salesError } = await supabase
+    let { data: sales, error: salesError } = await supabase
       .from('sales')
-      .select('id, organization_id, store_id, customer_id, invoice_number, customer_name_snapshot, customer_phone_snapshot, customer_address_snapshot, customer_state_code_snapshot, customer_gstin_snapshot, taxable_subtotal, discount_total, tax_total, total, tax_snapshot, payment_method, payment_status, created_at')
+      .select('id, organization_id, store_id, customer_id, invoice_number, customer_name_snapshot, customer_phone_snapshot, customer_address_snapshot, customer_state_code_snapshot, customer_gstin_snapshot, taxable_subtotal, discount_total, tax_total, total, tax_snapshot, payment_method, payment_status, cogs_total, returned_cogs_total, costing_status, created_at')
       .eq('organization_id', organizationId)
       .eq('store_id', storeId)
       .order('created_at', { ascending: false })
       .limit(limit)
+
+    if (salesError && (
+      salesError.code === '42703' ||
+      salesError.code === 'PGRST204' ||
+      /cogs_total|costing_status|schema cache/i.test(salesError.message)
+    )) {
+      const legacy = await supabase
+        .from('sales')
+        .select('id, organization_id, store_id, customer_id, invoice_number, customer_name_snapshot, customer_phone_snapshot, customer_address_snapshot, customer_state_code_snapshot, customer_gstin_snapshot, taxable_subtotal, discount_total, tax_total, total, tax_snapshot, payment_method, payment_status, created_at')
+        .eq('organization_id', organizationId)
+        .eq('store_id', storeId)
+        .order('created_at', { ascending: false })
+        .limit(limit)
+      sales = (legacy.data || []).map(row => ({
+        ...row,
+        cogs_total: 0,
+        returned_cogs_total: 0,
+        costing_status: 'unavailable',
+      }))
+      salesError = legacy.error
+    }
     if (salesError) throw salesError
 
     const rows = (sales || []) as unknown as Omit<SaleRecord, 'lines' | 'payments'>[]
@@ -194,7 +215,7 @@ export const salesService = {
     const [linesResult, paymentsResult] = await Promise.all([
       supabase
         .from('sale_lines')
-        .select('id, sale_id, product_id, product_name_snapshot, variant_snapshot, hsn_snapshot, quantity, unit_price, taxable_value, tax_amount, tax_rate, tax_category')
+        .select('id, sale_id, product_id, product_name_snapshot, variant_snapshot, hsn_snapshot, quantity, unit_price, taxable_value, tax_amount, tax_rate, tax_category, unit_cost_snapshot, cost_source_snapshot, cogs_total')
         .eq('organization_id', organizationId)
         .eq('store_id', storeId)
         .in('sale_id', saleIds),
@@ -205,7 +226,28 @@ export const salesService = {
         .eq('store_id', storeId)
         .in('sale_id', saleIds),
     ])
-    if (linesResult.error) throw linesResult.error
+    let lineRows = linesResult.data
+    if (linesResult.error) {
+      const missingCostColumns =
+        linesResult.error.code === '42703' ||
+        linesResult.error.code === 'PGRST204' ||
+        /unit_cost_snapshot|cost_source_snapshot|schema cache/i.test(linesResult.error.message)
+      if (!missingCostColumns) throw linesResult.error
+
+      const legacyLines = await supabase
+        .from('sale_lines')
+        .select('id, sale_id, product_id, product_name_snapshot, variant_snapshot, hsn_snapshot, quantity, unit_price, taxable_value, tax_amount, tax_rate, tax_category')
+        .eq('organization_id', organizationId)
+        .eq('store_id', storeId)
+        .in('sale_id', saleIds)
+      if (legacyLines.error) throw legacyLines.error
+      lineRows = (legacyLines.data || []).map(line => ({
+        ...line,
+        unit_cost_snapshot: 0,
+        cost_source_snapshot: 'unknown',
+        cogs_total: 0,
+      }))
+    }
 
     let paymentRows = paymentsResult.data
     if (paymentsResult.error) {
@@ -231,7 +273,7 @@ export const salesService = {
     }
 
     const linesBySale = new Map<string, SaleLineRecord[]>()
-    for (const line of (linesResult.data || []) as unknown as SaleLineRecord[]) {
+    for (const line of (lineRows || []) as unknown as SaleLineRecord[]) {
       const list = linesBySale.get(line.sale_id) ?? []
       list.push(line)
       linesBySale.set(line.sale_id, list)
