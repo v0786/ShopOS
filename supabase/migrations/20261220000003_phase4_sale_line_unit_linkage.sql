@@ -630,13 +630,13 @@ BEGIN
   END IF;
 
   -- The database computes the hash from normalized inputs; clients cannot forge a matching hash.
-  v_request_hash := md5(jsonb_build_object(
+  v_request_hash := encode(sha256(convert_to(jsonb_build_object(
     'organization_id', p_organization_id,
     'store_id', p_store_id,
     'sale_id', p_sale_id,
     'reason', trim(p_reason),
     'lines', v_canonical_lines
-  )::text);
+  )::text, 'UTF8')), 'hex');
 
   SELECT * INTO v_sale
   FROM public.sales
