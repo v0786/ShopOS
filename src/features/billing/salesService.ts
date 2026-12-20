@@ -54,6 +54,13 @@ export type VoidExpenseInput = {
   reason: string
 }
 
+export type ConfirmSalePaymentInput = {
+  organizationId: string
+  storeId: string
+  paymentId: string
+  confirmationNote: string
+}
+
 export type RecordExpenseInput = {
   organizationId: string
   storeId: string
@@ -143,6 +150,31 @@ export const salesService = {
     })
     if (error) throw error
     return data as { sale_id: string; returned_units: number; duplicate: boolean }
+  },
+
+  async confirmSalePayment(input: ConfirmSalePaymentInput): Promise<{
+    payment_id: string
+    sale_id: string
+    confirmed_amount: number
+    remaining_amount: number
+    sale_payment_status: SaleRecord['payment_status']
+    duplicate: boolean
+  }> {
+    const { data, error } = await supabase.rpc('confirm_sale_payment', {
+      p_organization_id: input.organizationId,
+      p_store_id: input.storeId,
+      p_payment_id: input.paymentId,
+      p_confirmation_note: input.confirmationNote.trim(),
+    })
+    if (error) throw error
+    return data as {
+      payment_id: string
+      sale_id: string
+      confirmed_amount: number
+      remaining_amount: number
+      sale_payment_status: SaleRecord['payment_status']
+      duplicate: boolean
+    }
   },
 
   async listSales(organizationId: string, storeId: string, limit = 100): Promise<SaleRecord[]> {
