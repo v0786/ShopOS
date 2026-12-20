@@ -325,6 +325,7 @@ export default function MobileShopSection({
   // Return modal/inline state
   const [returningSale, setReturningSale] = useState<SaleRecord | null>(null);
   const [returnReason, setReturnReason] = useState('');
+  const [returnIdempotencyKey, setReturnIdempotencyKey] = useState(() => crypto.randomUUID());
   const [returnBusy, setReturnBusy] = useState(false);
   const [returnNotice, setReturnNotice] = useState('');
   const [returnError, setReturnError] = useState('');
@@ -706,11 +707,13 @@ export default function MobileShopSection({
         storeId,
         saleId: returningSale.id,
         reason: returnReason,
+        idempotencyKey: returnIdempotencyKey,
         lines: returningSale.lines.map(line => ({ product_id: line.product_id, quantity: Number(line.quantity) })),
       });
       setReturnNotice(`Recorded return of ${result.returned_units} unit(s) for ${returningSale.invoice_number}.`);
       setReturningSale(null);
       setReturnReason('');
+      setReturnIdempotencyKey(crypto.randomUUID());
       triggerRefresh();
     } catch (cause) {
       setReturnError(cause instanceof Error ? cause.message : 'Sale return could not be processed.');
@@ -903,7 +906,7 @@ export default function MobileShopSection({
         <button type="button" className="outline" onClick={() => setReturningSale(null)}>Cancel</button>
       </form>}
       <Table headers={['INVOICE', 'CUSTOMER', 'DATE', 'AMOUNT', 'PAYMENT', 'ACTION']}>
-        {serverSales.map(sale => <tr key={sale.id}><td><strong className="shop-mono">{sale.invoice_number}</strong></td><td>{sale.customer_name_snapshot}</td><td>{dateLabel(sale.created_at)}</td><td><strong>{money(Number(sale.total))}</strong></td><td><span className="shop-status neutral">{paymentLabels[sale.payment_method] || sale.payment_method} · {sale.payment_status.replaceAll('_', ' ')}</span></td><td><div className="shop-table-actions"><button className="shop-table-action" onClick={() => setActiveInvoice(toPrintableInvoice(sale, effectiveShop))}><Printer size={15}/>Print</button>{canManageProducts && <button className="shop-table-action" onClick={() => { setReturningSale(sale); setReturnError(''); setReturnNotice(''); }}><RotateCcw size={14}/>Return</button>}</div></td></tr>)}
+        {serverSales.map(sale => <tr key={sale.id}><td><strong className="shop-mono">{sale.invoice_number}</strong></td><td>{sale.customer_name_snapshot}</td><td>{dateLabel(sale.created_at)}</td><td><strong>{money(Number(sale.total))}</strong></td><td><span className="shop-status neutral">{paymentLabels[sale.payment_method] || sale.payment_method} · {sale.payment_status.replaceAll('_', ' ')}</span></td><td><div className="shop-table-actions"><button className="shop-table-action" onClick={() => setActiveInvoice(toPrintableInvoice(sale, effectiveShop))}><Printer size={15}/>Print</button>{canManageProducts && <button className="shop-table-action" onClick={() => { setReturningSale(sale); setReturnReason(''); setReturnIdempotencyKey(crypto.randomUUID()); setReturnError(''); setReturnNotice(''); }}><RotateCcw size={14}/>Return</button>}</div></td></tr>)}
       </Table>{!serverSales.length && <p className="shop-empty">No invoices posted for this branch yet.</p>}
     </>}
 
