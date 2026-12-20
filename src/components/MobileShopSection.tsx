@@ -351,6 +351,9 @@ export default function MobileShopSection({
   const [expenseBusy, setExpenseBusy] = useState(false);
   const [expenseErr, setExpenseErr] = useState('');
   const [expenseMsg, setExpenseMsg] = useState('');
+  const [expenseVoidId, setExpenseVoidId] = useState<string | null>(null);
+  const [expenseVoidReason, setExpenseVoidReason] = useState('');
+  const [expenseVoidBusy, setExpenseVoidBusy] = useState(false);
 
   const availableBalances = useMemo(
     () => serverBalances.filter(item => item.is_available && Number(item.quantity_on_hand) > 0),
@@ -470,7 +473,10 @@ export default function MobileShopSection({
 
   const reportTotal = reportRows.reduce((sum, row) => sum + row.amount, 0);
   const reportUnits = reportRows.reduce((sum, row) => sum + row.units, 0);
-  const reportExpenseTotal = reportExpenses.reduce((sum, item) => sum + Number(item.amount), 0);
+  // Voided expenses remain visible for audit but are excluded from operating totals.
+  const reportExpenseTotal = reportExpenses
+    .filter(item => item.status === 'posted')
+    .reduce((sum, item) => sum + Number(item.amount), 0);
   const reportAverage = reportRows.length ? Math.round(reportTotal / reportRows.length) : 0;
   const reportPayments = ['UPI', 'Card', 'Cash', 'Finance', 'Bank transfer'].map(method => ({
     method,
@@ -713,6 +719,34 @@ export default function MobileShopSection({
     }
   };
 
+  const handleVoidExpense = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!storeId || !expenseVoidId) return;
+    if (expenseVoidReason.trim().length < 3) {
+      setExpenseErr('Enter a reason of at least 3 characters.');
+      return;
+    }
+    setExpenseVoidBusy(true);
+    setExpenseErr('');
+    setExpenseMsg('');
+    try {
+      await salesService.voidExpense({
+        organizationId,
+        storeId,
+        expenseId: expenseVoidId,
+        reason: expenseVoidReason,
+      });
+      setExpenseVoidId(null);
+      setExpenseVoidReason('');
+      setExpenseMsg('Expense voided. Its original financial record has been preserved.');
+      triggerRefresh();
+    } catch (cause) {
+      setExpenseErr(cause instanceof Error ? cause.message : 'Could not void expense.');
+    } finally {
+      setExpenseVoidBusy(false);
+    }
+  };
+
   const handleRecordExpense = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!storeId) { setExpenseErr('Select a branch first.'); return; }
@@ -918,8 +952,24 @@ export default function MobileShopSection({
           <input required type="date" value={expenseForm.expenseDate} onChange={event => setExpenseForm({ ...expenseForm, expenseDate: event.target.value })} />
           <button type="submit" className="primary" disabled={expenseBusy}>{expenseBusy ? 'Saving…' : 'Record expense'}</button>
         </form>
-        {reportExpenses.length > 0 && <Table headers={['DATE', 'CATEGORY', 'DESCRIPTION', 'METHOD', 'AMOUNT', ...(canManageProducts ? ['ACTION'] : [])]}>
-          {reportExpenses.map(expense => <tr key={expense.id}><td>{dateLabel(expense.expense_date)}</td><td><strong>{expense.category}</strong></td><td>{expense.description || '—'}</td><td>{expense.payment_method}</td><td><strong>{money(Number(expense.amount))}</strong></td>{canManageProducts && <td><button type="button" className="shop-table-action" onClick={() => void salesService.deleteExpense(organizationId, storeId, expense.id).then(triggerRefresh).catch(err => setExpenseErr(err instanceof Error ? err.message : 'Delete failed'))}>Remove</button></td>}</tr>)}
+        {reportExpenses.length > 0 && <Table headers={['DATE', 'CATEGORY', 'DESCRIPTION', 'METHOD', 'AMOUNT', 'STATUS', ...(canManageProducts ? ['ACTION'] : [])]}>
+          {reportExpenses.map(expense => <tr key={expense.id}>
+            <td>{dateLabel(expense.expense_date)}</td>
+            <td><strong>{expense.category}</strong></td>
+            <td>{expense.description || '—'}{expense.status === 'voided' && <small>Reason: {expense.void_reason}</small>}</td>
+            <td>{expense.payment_method}</td>
+            <td><strong>{money(Number(expense.amount))}</strong></td>
+            <td><span className={`shop-status ${expense.status === 'voided' ? 'warning' : 'success'}`}>{expense.status === 'voided' ? 'Voided' : 'Posted'}</span></td>
+            {canManageProducts && <td>
+              {expense.status === 'posted' && (expenseVoidId === expense.id
+                ? <form className="shop-inline-form" onSubmit={event => void handleVoidExpense(event)}>
+                    <input aria-label="Reason for voiding expense" required minLength={3} value={expenseVoidReason} onChange={event => setExpenseVoidReason(event.target.value)} placeholder="Reason for voiding" />
+                    <button type="submit" className="shop-table-action" disabled={expenseVoidBusy}>{expenseVoidBusy ? 'Voiding…' : 'Confirm void'}</button>
+                    <button type="button" className="shop-table-action" onClick={() => { setExpenseVoidId(null); setExpenseVoidReason(''); }}>Cancel</button>
+                  </form>
+                : <button type="button" className="shop-table-action" onClick={() => { setExpenseVoidId(expense.id); setExpenseVoidReason(''); }}>Void</button>)}
+            </td>}
+          </tr>)}
         </Table>}
       </article>
 
