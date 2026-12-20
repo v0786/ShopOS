@@ -89,3 +89,11 @@
 - Return quantity fields now start at zero to prevent accidental full returns; tracked unit choices must be explicitly selected.
 - Return idempotency keys remain stable for an unchanged retry and rotate when request details change.
 - CI was configured to trigger on stacked feature PRs and run the focused sale-return/refund database regression. The first run failed before any job step executed; logs were unavailable, so no test result is claimed.
+
+
+### Refund lifecycle hardening
+- Added reason-required voiding for pending refund payment records; voided allocations no longer reserve the refund liability.
+- Added owner/admin authorization and audit fields for voided payments.
+- Added regression coverage for denied staff void attempts and persisted void reason.
+- Added explicit zero-value return state (`not_required`) and rejects refund amounts with fractional precision beyond paise.
+- Existing workspace loading now tolerates a staged rollout where the new return tables have not yet been installed; return actions remain unavailable until the migration is applied.
