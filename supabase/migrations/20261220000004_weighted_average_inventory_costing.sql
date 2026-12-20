@@ -2,10 +2,13 @@
 -- This is an operational costing method; landed costs and statutory adjustments remain separate.
 
 ALTER TABLE public.store_inventory
-  ADD COLUMN average_cost numeric(14,4) NOT NULL DEFAULT 0;
+  ADD COLUMN average_cost numeric(14,4) NOT NULL DEFAULT 0,
+  ADD COLUMN average_cost_source text NOT NULL DEFAULT 'legacy_purchase_price'
+    CHECK (average_cost_source IN ('legacy_purchase_price', 'receipt_weighted_average', 'manual_estimate'));
 
 UPDATE public.store_inventory
-SET average_cost = coalesce(purchase_price, 0);
+SET average_cost = coalesce(purchase_price, 0),
+    average_cost_source = 'legacy_purchase_price';
 
 CREATE TABLE public.inventory_cost_receipts (
   organization_id uuid NOT NULL,
@@ -94,6 +97,7 @@ BEGIN
 
   UPDATE public.store_inventory
   SET average_cost = v_new_average,
+      average_cost_source = 'receipt_weighted_average',
       updated_at = now()
   WHERE organization_id = NEW.organization_id
     AND store_id = NEW.store_id
@@ -112,6 +116,8 @@ EXECUTE FUNCTION public.apply_weighted_average_receipt_cost();
 
 ALTER TABLE public.sale_lines
   ADD COLUMN unit_cost_snapshot numeric(14,4) NOT NULL DEFAULT 0,
+  ADD COLUMN cost_source_snapshot text NOT NULL DEFAULT 'unknown'
+    CHECK (cost_source_snapshot IN ('unknown', 'legacy_purchase_price', 'receipt_weighted_average', 'manual_estimate')),
   ADD COLUMN cogs_total numeric(14,2) NOT NULL DEFAULT 0;
 
 ALTER TABLE public.sales
@@ -125,20 +131,21 @@ RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
-AS $$
+AS $
 BEGIN
-  SELECT coalesce(average_cost, 0)
-  INTO NEW.unit_cost_snapshot
+  SELECT coalesce(average_cost, 0), average_cost_source
+  INTO NEW.unit_cost_snapshot, NEW.cost_source_snapshot
   FROM public.store_inventory
   WHERE organization_id = NEW.organization_id
     AND store_id = NEW.store_id
     AND product_id = NEW.product_id;
 
   NEW.unit_cost_snapshot := coalesce(NEW.unit_cost_snapshot, 0);
+  NEW.cost_source_snapshot := coalesce(NEW.cost_source_snapshot, 'unknown');
   NEW.cogs_total := round(NEW.unit_cost_snapshot * NEW.quantity, 2);
   RETURN NEW;
 END;
-$$;
+$;
 
 CREATE TRIGGER sale_line_cost_snapshot_before_insert
 BEFORE INSERT ON public.sale_lines
@@ -155,7 +162,7 @@ BEGIN
   UPDATE public.sales
   SET cogs_total = cogs_total + NEW.cogs_total,
       costing_status = CASE
-        WHEN NEW.unit_cost_snapshot <= 0 THEN 'partial'
+        WHEN NEW.unit_cost_snapshot <= 0 OR NEW.cost_source_snapshot IN ('unknown', 'legacy_purchase_price', 'manual_estimate') THEN 'partial'
         WHEN costing_status = 'unavailable' THEN 'calculated'
         ELSE costing_status
       END
@@ -237,9 +244,13 @@ FROM public.sales;
 GRANT SELECT ON public.store_inventory_valuation, public.sales_cost_summary TO authenticated;
 
 COMMENT ON COLUMN public.store_inventory.average_cost IS
-  'Moving weighted-average unit cost from posted supplier receipts; operational estimate excluding separately tracked landed costs.';
+  'Moving weighted-average unit cost from posted supplier receipts; legacy rows are seeded from purchase_price and remain marked as estimates until receipts establish weighted cost.';
+COMMENT ON COLUMN public.store_inventory.average_cost_source IS
+  'Identifies whether cost comes from legacy purchase_price, posted receipt-weighted averaging, or a manual estimate.';
 COMMENT ON COLUMN public.sale_lines.unit_cost_snapshot IS
   'Immutable moving weighted-average unit cost captured when the sale line was posted.';
+COMMENT ON COLUMN public.sale_lines.cost_source_snapshot IS
+  'Source quality of the cost snapshot; legacy/manual estimates are marked partial in sale costing.';
 COMMENT ON COLUMN public.sales.costing_status IS
   'unavailable for historical/unpriced stock, partial when any line has no cost, calculated when line costs are known.';
 
