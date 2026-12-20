@@ -224,6 +224,47 @@ export interface SaleRecord {
   payments: SalePaymentRecord[]
 }
 
+export interface SaleReturnRecord {
+  id: string
+  organization_id: string
+  store_id: string
+  sale_id: string
+  reason: string
+  returned_units: number
+  refund_amount: number
+  refund_status: 'pending' | 'partially_paid' | 'paid'
+  created_by: string
+  created_at: string
+}
+
+export interface SaleReturnLineRecord {
+  id: string
+  organization_id: string
+  store_id: string
+  sale_id: string
+  sale_return_id: string
+  sale_line_id: string
+  product_id: string
+  quantity: number
+  refund_amount: number
+  created_at: string
+}
+
+export interface SaleRefundPaymentRecord {
+  id: string
+  organization_id: string
+  store_id: string
+  sale_return_id: string
+  payment_method: SalePaymentMethod
+  amount: number
+  external_reference: string
+  status: 'pending' | 'confirmed' | 'voided'
+  created_by: string
+  confirmed_by: string | null
+  confirmed_at: string | null
+  created_at: string
+}
+
 export interface ExpenseRecord {
   id: string
   organization_id: string
