@@ -464,7 +464,7 @@ export default function MobileShopSection({
     .sort((a, b) => b.date.localeCompare(a.date)), [serverSales, reportStartDate, reportEndDate]);
 
   const reportExpenses = useMemo(
-    () => serverExpenses.filter(expense => expense.expense_date >= reportStartDate && expense.expense_date <= reportEndDate),
+    () => serverExpenses.filter(expense => expense.status === 'posted' && expense.expense_date >= reportStartDate && expense.expense_date <= reportEndDate),
     [serverExpenses, reportStartDate, reportEndDate],
   );
 
@@ -919,7 +919,7 @@ export default function MobileShopSection({
           <button type="submit" className="primary" disabled={expenseBusy}>{expenseBusy ? 'Saving…' : 'Record expense'}</button>
         </form>
         {reportExpenses.length > 0 && <Table headers={['DATE', 'CATEGORY', 'DESCRIPTION', 'METHOD', 'AMOUNT', ...(canManageProducts ? ['ACTION'] : [])]}>
-          {reportExpenses.map(expense => <tr key={expense.id}><td>{dateLabel(expense.expense_date)}</td><td><strong>{expense.category}</strong></td><td>{expense.description || '—'}</td><td>{expense.payment_method}</td><td><strong>{money(Number(expense.amount))}</strong></td>{canManageProducts && <td><button type="button" className="shop-table-action" onClick={() => void salesService.deleteExpense(organizationId, storeId, expense.id).then(triggerRefresh).catch(err => setExpenseErr(err instanceof Error ? err.message : 'Delete failed'))}>Remove</button></td>}</tr>)}
+          {reportExpenses.map(expense => <tr key={expense.id}><td>{dateLabel(expense.expense_date)}</td><td><strong>{expense.category}</strong></td><td>{expense.description || '—'}</td><td>{expense.payment_method}</td><td><strong>{money(Number(expense.amount))}</strong></td>{canManageProducts && <td><button type="button" className="shop-table-action" onClick={() => { const reason = window.prompt('Why is this expense being voided?'); if (reason?.trim()) void salesService.voidExpense(organizationId, storeId, expense.id, reason).then(triggerRefresh).catch(err => setExpenseErr(err instanceof Error ? err.message : 'Void failed')); }}>Void</button></td>}</tr>)}
         </Table>}
       </article>
 
