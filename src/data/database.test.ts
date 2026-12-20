@@ -214,6 +214,11 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
       'supabase/migrations/20261216000002_phase4_server_sale_idempotency.sql'
     ), 'utf8')
     await db.exec(serverSaleIdempotencyMigration)
+    const expenseVoidMigration = fs.readFileSync(path.resolve(
+      process.cwd(),
+      'supabase/migrations/20261220000001_phase4_expense_void_audit.sql'
+    ), 'utf8')
+    await db.exec(expenseVoidMigration)
   }, 30_000)
 
   describe('Self-service Onboarding (create_organization_with_store)', () => {
@@ -1693,16 +1698,42 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
         VALUES ('${APEX_ORG}', '${APEX_STORE_DT}', 'Utilities', 100, 'cash', '${APEX_STAFF1}')
       `)).rejects.toThrow(/permission denied/)
 
-      const staffVisible = await queryAsUser(APEX_STAFF1, `SELECT id FROM public.expenses`)
-      const otherBranchVisible = await queryAsUser(APEX_STAFF2, `SELECT id FROM public.expenses`)
-      expect(staffVisible).toEqual([{ id: expenseId }])
+      const staffVisible = await queryAsUser(APEX_STAFF1, `SELECT id, status FROM public.expenses`)
+      const otherBranchVisible = await queryAsUser(APEX_STAFF2, `SELECT id, status FROM public.expenses`)
+      expect(staffVisible).toEqual([{ id: expenseId, status: 'posted' }])
       expect(otherBranchVisible).toHaveLength(0)
       await expect(queryAsUser(APEX_STAFF1, `
-        SELECT public.delete_expense('${APEX_ORG}', '${APEX_STORE_DT}', '${expenseId}')
+        SELECT public.void_expense('${APEX_ORG}', '${APEX_STORE_DT}', '${expenseId}', 'Incorrect entry')
       `)).rejects.toThrow(/Only active organization owners or admins/)
-    })
 
-    // Known blocker: `delete_expense` currently hard-deletes rows. The test intentionally does not
-    // encode admin deletion as an approved accounting-history contract pending an explicit policy.
+      const voided = await queryAsUser(APEX_ADMIN, `
+        SELECT id, status, void_reason, voided_by, voided_at IS NOT NULL AS has_voided_at
+        FROM public.void_expense('${APEX_ORG}', '${APEX_STORE_DT}', '${expenseId}', 'Duplicate invoice')
+      `)
+      expect(voided[0]).toMatchObject({
+        id: expenseId, status: 'voided', void_reason: 'Duplicate invoice',
+        voided_by: APEX_ADMIN, has_voided_at: true,
+      })
+      await expect(queryAsUser(APEX_OWNER, `
+        SELECT public.void_expense('${APEX_ORG}', '${APEX_STORE_DT}', '${expenseId}', 'Second void')
+      `)).rejects.toThrow(/already voided/)
+      const retained = await queryAsUser(APEX_OWNER, `SELECT id, status FROM public.expenses WHERE id='${expenseId}'`)
+      expect(retained).toEqual([{ id: expenseId, status: 'voided' }])
+      const legacyExpense = await queryAsUser(APEX_STAFF1, `
+        SELECT id FROM public.record_expense(
+          '${APEX_ORG}', '${APEX_STORE_DT}', 'Rent', 'Legacy client test', 500,
+          'cash', '2026-12-15', 'LEGACY-EXP-1'
+        )
+      `)
+      await queryAsUser(APEX_ADMIN, `
+        SELECT public.delete_expense('${APEX_ORG}', '${APEX_STORE_DT}', '${legacyExpense[0].id}')
+      `)
+      const legacyRetained = await queryAsUser(APEX_OWNER, `
+        SELECT status, void_reason FROM public.expenses WHERE id='${legacyExpense[0].id}'
+      `)
+      expect(legacyRetained).toEqual([{
+        status: 'voided', void_reason: 'Voided through legacy delete action',
+      }])
+    })
   })
 })
