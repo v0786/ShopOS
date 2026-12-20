@@ -47,3 +47,38 @@
 - Repository files were inspected through GitHub.
 - Type placement was corrected by source inspection; TypeScript checks were not executable through the connected GitHub repository interface.
 - No production database migration, deployment, or merge to main was performed.
+
+
+## 2026-12-20 — Phase 4: idempotent sale returns and refund liabilities
+
+### Scope
+- Add return headers and line records with sale-line-level quantity accounting and database-generated canonical request hashes.
+- Make return retries idempotent and reject idempotency-key payload changes.
+- Calculate proportional refund liability from the original sale-line taxable value and tax amount, including exact residual allocation on the final partial return.
+- Restore inventory and write stock movements against the unique return record rather than the original sale ID.
+- Bind sold IMEI/serial units to their exact sale line and require that relationship when returning tracked products.
+- Add pending refund payment records and owner/admin-only confirmation; update return and sale refund status only after confirmation.
+- Fail closed on the legacy sale-return RPC so older clients cannot create untracked returns.
+- Update the invoice UI for partial quantities, remaining returnable quantities, tracked-unit selection, and pending-liability messaging.
+- Add PGlite regression coverage for idempotency, payload mismatch, over-return, unit linkage, refund pending/partial/paid states, and authorization.
+
+### Files changed
+- `supabase/migrations/20261220000002_phase4_sale_returns_and_refunds.sql`
+- `supabase/migrations/20261220000003_phase4_sale_line_unit_linkage.sql`
+- `src/features/billing/salesService.ts`
+- `src/components/MobileShopSection.tsx`
+- `src/types/database.ts`
+- `src/data/database.test.ts`
+- `docs/AUDIT.md`
+- `docs/implementation-plan.md`
+
+### Verification
+- Source and migration order were inspected through GitHub.
+- PGlite migration/test coverage was updated but has not yet been executed in this environment.
+- Typecheck, lint, and production build have not yet been executed.
+- No production Supabase migration, production deployment, or merge to `main` was performed.
+
+### Remaining Phase 4 work
+- Validate and run the complete database migration suite and repair any SQL/test failures.
+- Add UI for recording and confirming pending refund payments and displaying return history.
+- Harden receipt idempotency, POS payment verification/settlement, inventory valuation, purchasing/supplier ledger, transfers, and accounting.
