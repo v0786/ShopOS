@@ -29,3 +29,21 @@
 - Inventory costing and valuation.
 - Purchasing/supplier ledger, branch transfers, and reconciliation/reporting.
 - Full database migration suite, typecheck, lint, build, and independent review.
+
+
+## 2026-12-20 — Approved full ShopOS feature expansion
+
+### Scope
+- Record the approved Vasy-benchmarked expansion into a complete modular business operating system.
+- Define requirements for POS, inventory, procurement, accounting, CRM, multi-branch operations, reporting, AI operator, offline/device workflows, India-first integrations, and industry modules.
+- Establish dependencies, phase exit criteria, security rules, and truthful implementation status vocabulary.
+- Correct an expense audit type placement issue: void metadata belongs to ExpenseRecord, not StoreAssignment.
+
+### Files changed
+- `docs/vasy-feature-expansion.md`
+- `src/types/database.ts`
+
+### Verification
+- Repository files were inspected through GitHub.
+- Type placement was corrected by source inspection; TypeScript checks were not executable through the connected GitHub repository interface.
+- No production database migration, deployment, or merge to main was performed.
