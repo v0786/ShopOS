@@ -131,6 +131,14 @@ BEGIN
     RAISE EXCEPTION 'Transfer lines must be a non-empty array' USING ERRCODE = '22023';
   END IF;
 
+  -- Serialize retries for the same organization/source-branch/idempotency key.
+  -- This makes a concurrent replay return the first committed transfer instead
+  -- of surfacing a unique-constraint error to the second request.
+  PERFORM pg_advisory_xact_lock(hashtextextended(
+    p_organization_id::text || ':' || p_source_store_id::text || ':' || p_idempotency_key::text,
+    0
+  ));
+
   SELECT id, request_hash INTO v_existing
   FROM public.stock_transfers
   WHERE organization_id = p_organization_id
