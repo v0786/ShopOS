@@ -200,13 +200,35 @@ export const salesService = {
         .in('sale_id', saleIds),
       supabase
         .from('sale_payments')
-        .select('id, sale_id, payment_method, amount, status, external_reference, created_at')
+        .select('id, sale_id, payment_method, amount, status, external_reference, created_at, confirmation_note, confirmed_by, confirmed_at')
         .eq('organization_id', organizationId)
         .eq('store_id', storeId)
         .in('sale_id', saleIds),
     ])
     if (linesResult.error) throw linesResult.error
-    if (paymentsResult.error) throw paymentsResult.error
+
+    let paymentRows = paymentsResult.data
+    if (paymentsResult.error) {
+      const missingConfirmationColumns =
+        paymentsResult.error.code === '42703' ||
+        paymentsResult.error.code === 'PGRST204' ||
+        /confirmation_note|confirmed_by|confirmed_at|schema cache/i.test(paymentsResult.error.message)
+      if (!missingConfirmationColumns) throw paymentsResult.error
+
+      const legacyPayments = await supabase
+        .from('sale_payments')
+        .select('id, sale_id, payment_method, amount, status, external_reference, created_at')
+        .eq('organization_id', organizationId)
+        .eq('store_id', storeId)
+        .in('sale_id', saleIds)
+      if (legacyPayments.error) throw legacyPayments.error
+      paymentRows = (legacyPayments.data || []).map(payment => ({
+        ...payment,
+        confirmation_note: null,
+        confirmed_by: null,
+        confirmed_at: null,
+      }))
+    }
 
     const linesBySale = new Map<string, SaleLineRecord[]>()
     for (const line of (linesResult.data || []) as unknown as SaleLineRecord[]) {
@@ -216,7 +238,7 @@ export const salesService = {
     }
 
     const paymentsBySale = new Map<string, SalePaymentRecord[]>()
-    for (const payment of (paymentsResult.data || []) as unknown as SalePaymentRecord[]) {
+    for (const payment of (paymentRows || []) as unknown as SalePaymentRecord[]) {
       const list = paymentsBySale.get(payment.sale_id) ?? []
       list.push(payment)
       paymentsBySale.set(payment.sale_id, list)
