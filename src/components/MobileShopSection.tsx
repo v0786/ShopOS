@@ -1035,6 +1035,62 @@ export default function MobileShopSection({
         <button type="submit" className="primary" disabled={returnBusy || !Object.values(returnQuantities).some(quantity => quantity > 0)}>{returnBusy ? 'Processing…' : 'Confirm return'}</button>
         <button type="button" className="outline" onClick={() => setReturningSale(null)}>Cancel</button>
       </form>}
+      {serverReturns.length > 0 && <section className="card shop-inline-panel">
+        <div className="card-heading"><h2>Returns & refund liabilities</h2></div>
+        <p className="shop-footnote">Returns restore stock and create a refund liability. A refund becomes paid only after an authorized owner/admin confirms the actual payment.</p>
+        {refundNotice && <p className="shop-footnote" role="status">{refundNotice}</p>}
+        {refundError && <p className="shop-form-error" role="alert">{refundError}</p>}
+        {serverReturns.map(returnRecord => {
+          const sale = serverSales.find(item => item.id === returnRecord.sale_id);
+          const payments = serverRefundPayments.filter(item => item.sale_return_id === returnRecord.id);
+          const allocated = payments.filter(item => item.status === 'pending' || item.status === 'confirmed')
+            .reduce((sum, item) => sum + Number(item.amount), 0);
+          const confirmed = payments.filter(item => item.status === 'confirmed')
+            .reduce((sum, item) => sum + Number(item.amount), 0);
+          const available = Math.max(0, Number(returnRecord.refund_amount) - allocated);
+          const draft = refundDrafts[returnRecord.id];
+          return <div key={returnRecord.id} className="shop-inline-panel">
+            <div className="shop-total-line">
+              <strong>{sale?.invoice_number ?? returnRecord.sale_id.slice(0, 8)} · {returnRecord.returned_units} unit(s)</strong>
+              <span className="shop-status neutral">{returnRecord.refund_status.replaceAll('_', ' ')}</span>
+            </div>
+            <p className="shop-footnote">{returnRecord.reason} · Liability {money(Number(returnRecord.refund_amount))} · Confirmed {money(confirmed)} · Pending {money(Math.max(0, allocated - confirmed))}</p>
+            {payments.map(payment => <div key={payment.id} className="shop-total-line">
+              <span>{payment.payment_method.toUpperCase()} · {money(Number(payment.amount))} · {payment.status}{payment.external_reference ? ` · ${payment.external_reference}` : ''}</span>
+              {canManageProducts && payment.status === 'pending' && <button type="button" className="shop-table-action" disabled={refundBusyId === payment.id} onClick={() => void handleConfirmRefundPayment(payment)}>{refundBusyId === payment.id ? 'Confirming…' : 'Confirm paid'}</button>}
+            </div>)}
+            {canManageProducts && available > 0 && !draft && <button type="button" className="outline" onClick={() => setRefundDrafts(current => ({
+              ...current,
+              [returnRecord.id]: {
+                amount: available.toFixed(2), method: 'upi', reference: '', idempotencyKey: crypto.randomUUID(),
+              },
+            }))}>Record refund payment</button>}
+            {canManageProducts && draft && <form className="shop-inline-form" onSubmit={event => void handleRecordRefundPayment(event, returnRecord)}>
+              <input aria-label="Refund amount" type="number" min="0.01" max={available} step="0.01" required value={draft.amount}
+                onChange={event => setRefundDrafts(current => ({
+                  ...current,
+                  [returnRecord.id]: { ...draft, amount: event.target.value, idempotencyKey: crypto.randomUUID() },
+                }))} />
+              <select aria-label="Refund payment method" value={draft.method} onChange={event => setRefundDrafts(current => ({
+                ...current,
+                [returnRecord.id]: { ...draft, method: event.target.value as SalePaymentMethod, idempotencyKey: crypto.randomUUID() },
+              }))}>
+                <option value="upi">UPI</option><option value="cash">Cash</option><option value="card">Card</option>
+                <option value="bank_transfer">Bank transfer</option><option value="other">Other</option>
+              </select>
+              <input aria-label="Refund reference" value={draft.reference} placeholder="Payment reference (optional)"
+                onChange={event => setRefundDrafts(current => ({
+                  ...current,
+                  [returnRecord.id]: { ...draft, reference: event.target.value, idempotencyKey: crypto.randomUUID() },
+                }))} />
+              <button type="submit" className="primary" disabled={refundBusyId === returnRecord.id}>{refundBusyId === returnRecord.id ? 'Recording…' : 'Record pending payment'}</button>
+              <button type="button" className="outline" onClick={() => setRefundDrafts(current => {
+                const next = { ...current }; delete next[returnRecord.id]; return next;
+              })}>Cancel</button>
+            </form>}
+          </div>;
+        })}
+      </section>}
       <Table headers={['INVOICE', 'CUSTOMER', 'DATE', 'AMOUNT', 'PAYMENT', 'ACTION']}>
         {serverSales.map(sale => <tr key={sale.id}><td><strong className="shop-mono">{sale.invoice_number}</strong></td><td>{sale.customer_name_snapshot}</td><td>{dateLabel(sale.created_at)}</td><td><strong>{money(Number(sale.total))}</strong></td><td><span className="shop-status neutral">{paymentLabels[sale.payment_method] || sale.payment_method} · {sale.payment_status.replaceAll('_', ' ')}</span></td><td><div className="shop-table-actions"><button className="shop-table-action" onClick={() => setActiveInvoice(toPrintableInvoice(sale, effectiveShop))}><Printer size={15}/>Print</button>{canManageProducts && <button className="shop-table-action" onClick={() => void openSaleReturn(sale)}><RotateCcw size={14}/>Return</button>}</div></td></tr>)}
       </Table>{!serverSales.length && <p className="shop-empty">No invoices posted for this branch yet.</p>}
