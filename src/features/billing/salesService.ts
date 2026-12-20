@@ -165,12 +165,12 @@ export const salesService = {
   },
 
   async listSaleReturns(organizationId: string, storeId: string): Promise<{
-    id: string; sale_id: string; reason: string; returned_units: number;
-    refund_amount: number; refund_status: 'pending' | 'partially_paid' | 'paid' | 'not_required'; created_at: string
+    id: string; organization_id: string; store_id: string; sale_id: string; reason: string; returned_units: number;
+    refund_amount: number; created_by: string; refund_status: 'pending' | 'partially_paid' | 'paid' | 'not_required'; created_at: string
   }[]> {
     const { data, error } = await supabase
       .from('sale_returns')
-      .select('id, sale_id, reason, returned_units, refund_amount, refund_status, created_at')
+      .select('id, organization_id, store_id, sale_id, reason, returned_units, refund_amount, refund_status, created_by, created_at')
       .eq('organization_id', organizationId)
       .eq('store_id', storeId)
       .order('created_at', { ascending: false })
@@ -182,19 +182,19 @@ export const salesService = {
       throw error
     }
     return (data || []) as {
-      id: string; sale_id: string; reason: string; returned_units: number;
-      refund_amount: number; refund_status: 'pending' | 'partially_paid' | 'paid' | 'not_required'; created_at: string
+      id: string; organization_id: string; store_id: string; sale_id: string; reason: string; returned_units: number;
+      refund_amount: number; created_by: string; refund_status: 'pending' | 'partially_paid' | 'paid' | 'not_required'; created_at: string
     }[]
   },
 
   async listSaleRefundPayments(organizationId: string, storeId: string, returnIds: string[]): Promise<{
-    id: string; sale_return_id: string; payment_method: SalePaymentMethod; amount: number;
-    external_reference: string; status: 'pending' | 'confirmed' | 'voided'; created_at: string
+    id: string; organization_id: string; store_id: string; sale_return_id: string; payment_method: SalePaymentMethod; amount: number;
+    external_reference: string; status: 'pending' | 'confirmed' | 'voided'; created_by: string; confirmed_by: string | null; confirmed_at: string | null; created_at: string
   }[]> {
     if (!returnIds.length) return []
     const { data, error } = await supabase
       .from('sale_refund_payments')
-      .select('id, sale_return_id, payment_method, amount, external_reference, status, created_at')
+      .select('id, organization_id, store_id, sale_return_id, payment_method, amount, external_reference, status, created_by, confirmed_by, confirmed_at, created_at')
       .eq('organization_id', organizationId)
       .eq('store_id', storeId)
       .in('sale_return_id', returnIds)
@@ -207,8 +207,8 @@ export const salesService = {
       throw error
     }
     return (data || []) as {
-      id: string; sale_return_id: string; payment_method: SalePaymentMethod; amount: number;
-      external_reference: string; status: 'pending' | 'confirmed' | 'voided'; created_at: string
+      id: string; organization_id: string; store_id: string; sale_return_id: string; payment_method: SalePaymentMethod; amount: number;
+      external_reference: string; status: 'pending' | 'confirmed' | 'voided'; created_by: string; confirmed_by: string | null; confirmed_at: string | null; created_at: string
     }[]
   },
 
