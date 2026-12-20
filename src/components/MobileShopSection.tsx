@@ -830,6 +830,24 @@ export default function MobileShopSection({
     }
   };
 
+  const handleVoidRefundPayment = async (payment: SaleRefundPaymentRecord) => {
+    if (!storeId) return;
+    const reason = window.prompt('Why are you voiding this pending refund payment?');
+    if (!reason?.trim()) return;
+    setRefundBusyId(payment.id);
+    setRefundError('');
+    setRefundNotice('');
+    try {
+      await salesService.voidRefundPayment(organizationId, storeId, payment.id, reason);
+      setRefundNotice('Pending refund payment voided. The return liability remains open.');
+      triggerRefresh();
+    } catch (cause) {
+      setRefundError(cause instanceof Error ? cause.message : 'Pending refund payment could not be voided.');
+    } finally {
+      setRefundBusyId('');
+    }
+  };
+
   const handleConfirmRefundPayment = async (payment: SaleRefundPaymentRecord) => {
     if (!storeId) return;
     setRefundBusyId(payment.id);
@@ -1062,7 +1080,10 @@ export default function MobileShopSection({
             <p className="shop-footnote">{returnRecord.reason} · Liability {money(Number(returnRecord.refund_amount))} · Confirmed {money(confirmed)} · Pending {money(Math.max(0, allocated - confirmed))}</p>
             {payments.map(payment => <div key={payment.id} className="shop-total-line">
               <span>{payment.payment_method.toUpperCase()} · {money(Number(payment.amount))} · {payment.status}{payment.external_reference ? ` · ${payment.external_reference}` : ''}</span>
-              {canManageProducts && payment.status === 'pending' && <button type="button" className="shop-table-action" disabled={refundBusyId === payment.id} onClick={() => void handleConfirmRefundPayment(payment)}>{refundBusyId === payment.id ? 'Confirming…' : 'Confirm paid'}</button>}
+              {canManageProducts && payment.status === 'pending' && <div className="shop-table-actions">
+                <button type="button" className="shop-table-action" disabled={refundBusyId === payment.id} onClick={() => void handleConfirmRefundPayment(payment)}>{refundBusyId === payment.id ? 'Working…' : 'Confirm paid'}</button>
+                <button type="button" className="shop-table-action" disabled={refundBusyId === payment.id} onClick={() => void handleVoidRefundPayment(payment)}>Void pending</button>
+              </div>}
             </div>)}
             {canManageProducts && available > 0 && !draft && <button type="button" className="outline" onClick={() => setRefundDrafts(current => ({
               ...current,
