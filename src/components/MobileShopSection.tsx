@@ -1009,6 +1009,7 @@ export default function MobileShopSection({
             <input aria-label={`Return quantity for ${line.product_name_snapshot}`} type="number" min="0" max={maxQuantity} step="1" value={returnQuantities[line.id] ?? 0}
               onChange={event => {
                 const next = Math.max(0, Math.min(maxQuantity, Math.floor(Number(event.target.value) || 0)));
+                setReturnIdempotencyKey(crypto.randomUUID());
                 setReturnQuantities(current => ({ ...current, [line.id]: next }));
                 setReturnUnitSelections(current => ({ ...current, [line.id]: (current[line.id] ?? []).slice(0, next) }));
               }} />
@@ -1018,12 +1019,15 @@ export default function MobileShopSection({
                 const checked = selectedUnits.includes(unit.id);
                 return <label key={unit.id}>
                   <input type="checkbox" checked={checked} disabled={!checked && selectedUnits.length >= Number(returnQuantities[line.id] ?? 0)}
-                    onChange={() => setReturnUnitSelections(current => ({
+                    onChange={() => {
+                      setReturnIdempotencyKey(crypto.randomUUID());
+                      setReturnUnitSelections(current => ({
                       ...current,
                       [line.id]: checked
                         ? (current[line.id] ?? []).filter(id => id !== unit.id)
                         : [...(current[line.id] ?? []), unit.id],
-                    }))} />
+                    }));
+                    }} />
                   <span>{unitLabel}</span>
                 </label>;
               })}
@@ -1032,7 +1036,7 @@ export default function MobileShopSection({
             </div>}
           </div>;
         })}
-        <input required value={returnReason} onChange={event => setReturnReason(event.target.value)} placeholder="Return reason (e.g. Defective / customer return)" />
+        <input required value={returnReason} onChange={event => { setReturnIdempotencyKey(crypto.randomUUID()); setReturnReason(event.target.value); }} placeholder="Return reason (e.g. Defective / customer return)" />
         <button type="submit" className="primary" disabled={returnBusy || !Object.values(returnQuantities).some(quantity => quantity > 0)}>{returnBusy ? 'Processing…' : 'Confirm return'}</button>
         <button type="button" className="outline" onClick={() => setReturningSale(null)}>Cancel</button>
       </form>}
