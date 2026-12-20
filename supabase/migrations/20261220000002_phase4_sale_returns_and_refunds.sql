@@ -60,6 +60,9 @@ CREATE TABLE public.sale_refund_payments (
   created_by uuid NOT NULL REFERENCES auth.users(id),
   confirmed_by uuid REFERENCES auth.users(id),
   confirmed_at timestamptz,
+  voided_by uuid REFERENCES auth.users(id),
+  voided_at timestamptz,
+  void_reason text,
   created_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (organization_id, store_id, id),
   UNIQUE (organization_id, store_id, idempotency_key),
@@ -68,8 +71,9 @@ CREATE TABLE public.sale_refund_payments (
   FOREIGN KEY (organization_id, store_id)
     REFERENCES public.stores(organization_id, id) ON DELETE RESTRICT,
   CHECK (
-    (status = 'confirmed' AND confirmed_by IS NOT NULL AND confirmed_at IS NOT NULL)
-    OR (status <> 'confirmed' AND confirmed_by IS NULL AND confirmed_at IS NULL)
+    (status = 'pending' AND confirmed_by IS NULL AND confirmed_at IS NULL AND voided_by IS NULL AND voided_at IS NULL AND void_reason IS NULL)
+    OR (status = 'confirmed' AND confirmed_by IS NOT NULL AND confirmed_at IS NOT NULL AND voided_by IS NULL AND voided_at IS NULL AND void_reason IS NULL)
+    OR (status = 'voided' AND confirmed_by IS NULL AND confirmed_at IS NULL AND voided_by IS NOT NULL AND voided_at IS NOT NULL AND char_length(trim(void_reason)) > 0)
   )
 );
 CREATE INDEX sale_refund_payments_return_idx
@@ -441,6 +445,58 @@ $$;
 
 REVOKE ALL ON FUNCTION public.record_sale_refund_payment(uuid,uuid,uuid,uuid,text,numeric,text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.record_sale_refund_payment(uuid,uuid,uuid,uuid,text,numeric,text) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.void_sale_refund_payment(
+  p_organization_id uuid,
+  p_store_id uuid,
+  p_payment_id uuid,
+  p_reason text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $
+DECLARE
+  v_payment public.sale_refund_payments;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Not authenticated' USING ERRCODE = '28000';
+  END IF;
+  IF NOT public.has_org_role(p_organization_id, ARRAY['owner','admin']) THEN
+    RAISE EXCEPTION 'Only active organization owners or admins can void refund payments' USING ERRCODE = '42501';
+  END IF;
+  IF NOT public.has_store_access(p_organization_id, p_store_id) THEN
+    RAISE EXCEPTION 'Store access required' USING ERRCODE = '42501';
+  END IF;
+  IF p_reason IS NULL OR char_length(trim(p_reason)) = 0 THEN
+    RAISE EXCEPTION 'A reason is required to void a pending refund payment' USING ERRCODE = '22023';
+  END IF;
+
+  SELECT * INTO v_payment
+  FROM public.sale_refund_payments
+  WHERE organization_id = p_organization_id AND store_id = p_store_id AND id = p_payment_id
+  FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Refund payment not found' USING ERRCODE = 'P0002';
+  END IF;
+  IF v_payment.status = 'voided' THEN
+    RETURN jsonb_build_object('payment_id', v_payment.id, 'status', 'voided', 'duplicate', true);
+  END IF;
+  IF v_payment.status <> 'pending' THEN
+    RAISE EXCEPTION 'Only pending refund payments can be voided' USING ERRCODE = '23514';
+  END IF;
+
+  UPDATE public.sale_refund_payments
+  SET status = 'voided', voided_by = auth.uid(), voided_at = now(), void_reason = trim(p_reason)
+  WHERE id = v_payment.id;
+
+  RETURN jsonb_build_object('payment_id', v_payment.id, 'status', 'voided', 'duplicate', false);
+END;
+$;
+
+REVOKE ALL ON FUNCTION public.void_sale_refund_payment(uuid,uuid,uuid,text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.void_sale_refund_payment(uuid,uuid,uuid,text) TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.confirm_sale_refund_payment(
   p_organization_id uuid,
