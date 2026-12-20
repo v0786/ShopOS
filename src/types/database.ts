@@ -190,6 +190,9 @@ export interface SalePaymentRecord {
   status: 'recorded_unverified' | 'confirmed' | 'refunded'
   external_reference: string | null
   created_at: string
+  confirmation_note: string | null
+  confirmed_by: string | null
+  confirmed_at: string | null
 }
 
 export interface SaleRecord {
@@ -218,7 +221,7 @@ export interface SaleRecord {
     igst_total?: number
   }
   payment_method: SalePaymentMethod
-  payment_status: 'recorded_unverified' | 'confirmed' | 'partially_refunded' | 'refunded'
+  payment_status: 'recorded_unverified' | 'partially_paid' | 'confirmed' | 'partially_refunded' | 'refunded'
   created_at: string
   lines: SaleLineRecord[]
   payments: SalePaymentRecord[]
