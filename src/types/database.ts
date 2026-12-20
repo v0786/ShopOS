@@ -46,10 +46,6 @@ export interface StoreAssignment {
   store_id: string
   user_id: string
   created_at: string
-  status: 'posted' | 'voided'
-  voided_at: string | null
-  voided_by: string | null
-  void_reason: string | null
 }
 
 export interface PlatformAdmin {
