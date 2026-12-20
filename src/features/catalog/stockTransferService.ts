@@ -180,11 +180,13 @@ export const stockTransferService = {
     if (productsError) throw productsError
 
     const productsById = new Map((products ?? []).map(product => [product.id, product]))
-    const detailedLines = transferLines.flatMap(line => {
+    const detailedLines = transferLines.map(line => {
       const product = productsById.get(line.product_id)
-      // A missing product should not fabricate a label or silently alter quantities.
-      if (!product) return []
-      return [{
+      // Never hide a transfer quantity when its product lookup is inconsistent.
+      if (!product) {
+        throw new Error(`Product ${line.product_id} is unavailable while loading transfer details.`)
+      }
+      return {
         ...line,
         unit_cost_snapshot: Number(line.unit_cost_snapshot),
         product: {
@@ -194,7 +196,7 @@ export const stockTransferService = {
           variant: product.variant,
           sku: product.sku,
         },
-      }]
+      }
     })
 
     return {
