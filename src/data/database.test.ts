@@ -201,6 +201,12 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
       'supabase/migrations/20261220000002_sale_return_idempotency.sql'
     ), 'utf8')
     await db.exec(saleReturnIdempotencyMigration)
+
+    const paymentReconciliationMigration = fs.readFileSync(path.resolve(
+      process.cwd(),
+      'supabase/migrations/20261220000003_payment_reconciliation.sql'
+    ), 'utf8')
+    await db.exec(paymentReconciliationMigration)
   }, 30_000)
 
   describe('Self-service Onboarding (create_organization_with_store)', () => {
@@ -1534,6 +1540,92 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
         )`,
         [JSON.stringify([{ product_id: APEX_SIMPLE_PRODUCT, quantity: 1 }])]
       )).rejects.toThrow(/Active organization membership required/)
+    })
+
+    it('reconciles split payments and keeps duplicate confirmations idempotent', async () => {
+      await seedPhase4Catalog()
+
+      await queryAsUser(
+        APEX_OWNER,
+        `SELECT public.post_stock_receipt(
+          '${APEX_ORG}', '${APEX_STORE_DT}', 'Metro Distributors', NULL,
+          'PAY-RECEIPT-001', '2026-12-20', 'manual',
+          '42000000-0000-0000-0000-000000000001', 'pay-receipt-hash', $1::jsonb
+        )`,
+        [JSON.stringify([{ product_id: APEX_SIMPLE_PRODUCT, quantity: 2, unit_cost: 250 }])]
+      )
+
+      const sale = await queryAsUser(
+        APEX_STAFF1,
+        `SELECT public.create_sale(
+          '${APEX_ORG}', '${APEX_STORE_DT}', NULL, 'Payment Test Buyer', '', '',
+          '29', '', 'cash', '52000000-0000-0000-0000-000000000001', 'payment-sale-hash',
+          $1::jsonb, $2::jsonb
+        ) AS res`,
+        [
+          JSON.stringify([{ product_id: APEX_SIMPLE_PRODUCT, quantity: 1 }]),
+          JSON.stringify([
+            { payment_method: 'cash', amount: 200 },
+            { payment_method: 'upi', amount: 390 },
+          ]),
+        ]
+      )
+      const saleResult = (sale[0] as any).res
+      expect(saleResult.total).toBe(590)
+
+      const payments = await queryAsUser(
+        APEX_OWNER,
+        `SELECT id, amount FROM public.sale_payments
+         WHERE sale_id = '${saleResult.sale_id}' ORDER BY amount`
+      )
+      expect(payments).toHaveLength(2)
+
+      await expect(queryAsUser(
+        APEX_STAFF1,
+        `SELECT public.confirm_sale_payment(
+          '${APEX_ORG}', '${APEX_STORE_DT}', '${payments[0].id}', 'Cash checked'
+        )`
+      )).rejects.toThrow(/Only active organization owners or admins/)
+
+      const partial = await queryAsUser(
+        APEX_OWNER,
+        `SELECT public.confirm_sale_payment(
+          '${APEX_ORG}', '${APEX_STORE_DT}', '${payments[0].id}', 'Cash counted at closing'
+        ) AS res`
+      )
+      expect((partial[0] as any).res).toMatchObject({
+        confirmed_amount: 200,
+        remaining_amount: 390,
+        sale_payment_status: 'partially_paid',
+        duplicate: false,
+      })
+
+      const complete = await queryAsUser(
+        APEX_ADMIN,
+        `SELECT public.confirm_sale_payment(
+          '${APEX_ORG}', '${APEX_STORE_DT}', '${payments[1].id}', 'UPI settlement checked'
+        ) AS res`
+      )
+      expect((complete[0] as any).res).toMatchObject({
+        confirmed_amount: 590,
+        remaining_amount: 0,
+        sale_payment_status: 'confirmed',
+        duplicate: false,
+      })
+
+      const replay = await queryAsUser(
+        APEX_ADMIN,
+        `SELECT public.confirm_sale_payment(
+          '${APEX_ORG}', '${APEX_STORE_DT}', '${payments[1].id}', 'Duplicate confirmation'
+        ) AS res`
+      )
+      expect((replay[0] as any).res.duplicate).toBe(true)
+
+      const saleStatus = await queryAsUser(
+        APEX_OWNER,
+        `SELECT payment_status FROM public.sales WHERE id = '${saleResult.sale_id}'`
+      )
+      expect(saleStatus[0].payment_status).toBe('confirmed')
     })
   })
 
