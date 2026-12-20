@@ -134,7 +134,7 @@ export const salesService = {
     return_id: string
     returned_units: number
     refund_amount: number
-    refund_status: 'pending' | 'partially_paid' | 'paid'
+    refund_status: 'pending' | 'partially_paid' | 'paid' | 'not_required'
     duplicate: boolean
   }> {
     const { data, error } = await supabase.rpc('create_sale_return_v2', {
