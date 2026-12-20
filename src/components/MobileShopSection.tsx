@@ -2,11 +2,12 @@ import type React from 'react';
 import { indianStates } from './mobileShopData';
 import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 const StockIntakePanel = lazy(() => import('./StockIntakePanel'));
-import type { IntakeCatalogProduct, StockReceipt } from '../features/stock-intake/stockIntake';
+import { buildStockReceiptPostingLines, type IntakeCatalogProduct, type StockReceipt } from '../features/stock-intake/stockIntake';
 import { calculateInvoiceTax, type TaxBreakupRow } from '../features/billing/tax';
 import { serializeCsv } from '../lib/csv';
 import { ProductCatalogPanel } from './ProductCatalogPanel';
 import { ServerStockBalancesPanel } from './ServerStockBalancesPanel';
+import { StockTransferPanel } from './StockTransferPanel';
 import { readTenantJson, scopedStorageKey, writeTenantJson } from '../lib/tenantStorage';
 import { productService, type ProductRecord } from '../features/catalog/productService';
 import { inventoryService, type StoreMovementWithProduct, type StoreStockBalance } from '../features/catalog/inventoryService';
@@ -23,6 +24,7 @@ import type {
   SaleRecord,
   StockReceiptRecord,
   SupplierRecord,
+  Store,
 } from '../types/database';
 import {
   ArrowDownToLine,
@@ -211,6 +213,7 @@ export default function MobileShopSection({
   onNavigate,
   organizationId,
   storeId,
+  stores = [],
   searchText = '',
   onSearchChange = () => {},
   shopProfile,
@@ -223,6 +226,7 @@ export default function MobileShopSection({
   onNavigate: (name: string) => void;
   organizationId: string;
   storeId: string;
+  stores?: Store[];
   searchText?: string;
   onSearchChange?: (value: string) => void;
   shopProfile: ShopBusinessProfile;
@@ -615,30 +619,7 @@ export default function MobileShopSection({
 
   const handlePostReceipt = async (receipt: StockReceipt): Promise<boolean> => {
     if (!storeId) throw new Error('Select a branch before posting a stock receipt.');
-    const grouped = new Map<string, { product_id: string; quantity: number; unit_cost: number; units: { imei?: string; serial_number?: string }[] }>();
-    for (const line of receipt.lines) {
-      const productId = line.productId
-        || serverProducts.find(product => (product.model || product.name) === line.model && product.variant === line.variant)?.id;
-      if (!productId) throw new Error(`Product "${line.model}" was not found in the workspace catalog.`);
-      const product = serverProducts.find(item => item.id === productId);
-      const isTracked = Boolean(product?.tracks_imei || product?.tracks_serial);
-      const unitEntry = isTracked
-        ? { ...(line.imeis[0]?.trim() ? { imei: line.imeis[0].trim() } : {}), ...(line.serialNumbers[0]?.trim() ? { serial_number: line.serialNumbers[0].trim() } : {}) }
-        : null;
-      const existing = grouped.get(productId);
-      if (existing) {
-        existing.quantity += line.quantity;
-        existing.unit_cost = Number(line.unitCost);
-        if (unitEntry) existing.units.push(unitEntry);
-      } else {
-        grouped.set(productId, {
-          product_id: productId,
-          quantity: line.quantity,
-          unit_cost: Number(line.unitCost),
-          units: unitEntry ? [unitEntry] : [],
-        });
-      }
-    }
+    const postingLines = buildStockReceiptPostingLines(receipt.lines, intakeProducts);
 
     await stockIntakeService.postReceipt({
       organizationId,
@@ -649,12 +630,7 @@ export default function MobileShopSection({
       invoiceDate: receipt.invoiceDate,
       intakeMethod: receipt.method,
       idempotencyKey: receipt.id,
-      lines: [...grouped.values()].map(item => ({
-        product_id: item.product_id,
-        quantity: item.quantity,
-        unit_cost: item.unit_cost,
-        ...(item.units.length ? { units: item.units } : {}),
-      })),
+      lines: postingLines,
     });
     triggerRefresh();
     return true;
@@ -835,6 +811,7 @@ export default function MobileShopSection({
       <PageTitle eyebrow="CATALOG & STOCK" title="Phone inventory" description="Shared workspace catalog and PostgreSQL branch stock balances." />
       <ProductCatalogPanel key={organizationId} organizationId={organizationId} canManage={canManageProducts} onProductsChanged={triggerRefresh} />
       <ServerStockBalancesPanel key={`${organizationId}:${storeId}:${reloadTick}`} organizationId={organizationId} storeId={storeId} canManage={canManageProducts} products={serverProducts} onStockChanged={triggerRefresh} />
+      <StockTransferPanel key={`${organizationId}:${storeId}`} organizationId={organizationId} sourceStoreId={storeId} stores={stores} products={serverProducts} canManage={canManageProducts} onTransferred={triggerRefresh} />
     </>}
 
     {section === 'Stock In' && <>

@@ -83,6 +83,18 @@ describe('stockTransferService', () => {
     expect(rpcMock).not.toHaveBeenCalled()
   })
 
+  it('rejects duplicate-line totals that exceed the safe integer range', async () => {
+    await expect(stockTransferService.create({
+      ...baseInput,
+      lines: [
+        { productId: 'product-a', quantity: Number.MAX_SAFE_INTEGER },
+        { productId: 'product-a', quantity: 1 },
+      ],
+    })).rejects.toThrow('Combined quantity for a product exceeds the safe whole-number limit.')
+
+    expect(rpcMock).not.toHaveBeenCalled()
+  })
+
   it('rejects transfers to the same branch before calling the database', async () => {
     await expect(stockTransferService.create({
       ...baseInput,

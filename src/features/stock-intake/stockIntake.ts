@@ -286,3 +286,75 @@ export function suggestInvoiceDraft(text: string, products: IntakeCatalogProduct
   const supplier = lines.find(value => /(?:mobiles?|distributors?|electronics?|traders?|communications?)/i.test(value) && !/invoice|gstin|date|phone/i.test(value)) ?? '';
   return { supplier, invoiceNumber: invoiceMatch?.[1] ?? '', invoiceDate, lines: [line] };
 }
+
+
+export type StockReceiptPostingLine = {
+  product_id: string
+  quantity: number
+  unit_cost: number
+  units?: { imei?: string; serial_number?: string }[]
+}
+
+/**
+ * Groups intake rows only when both product and unit cost match.
+ * Keeping different costs in separate receipt lines preserves the exact
+ * receipt value used by the database's moving weighted-average calculation.
+ */
+export function buildStockReceiptPostingLines(
+  lines: IntakeLine[],
+  products: IntakeCatalogProduct[],
+): StockReceiptPostingLine[] {
+  const grouped = new Map<string, StockReceiptPostingLine>()
+
+  for (const line of lines) {
+    const product = line.productId
+      ? products.find(item => item.id === line.productId)
+      : products.find(item => item.model === line.model && item.variant === line.variant)
+    const productId = product?.id
+    if (!productId) throw new Error(`Product "${line.model}" was not found in the workspace catalog.`)
+
+    const quantity = Number(line.quantity)
+    if (!Number.isSafeInteger(quantity) || quantity <= 0) {
+      throw new Error(`Product "${line.model}" requires a positive whole-number quantity.`)
+    }
+
+    const unitCostCents = Math.round(Number(line.unitCost) * 100)
+    if (!Number.isSafeInteger(unitCostCents) || unitCostCents <= 0) {
+      throw new Error(`Product "${line.model}" requires a valid unit cost greater than zero.`)
+    }
+
+    const isTracked = Boolean(product?.tracksImei || product?.tracksSerial)
+    if (isTracked && quantity !== 1) {
+      throw new Error(`Tracked product "${line.model}" must be entered one unit per row.`)
+    }
+
+    const key = `${productId}:${unitCostCents}`
+    const existing = grouped.get(key)
+    if (existing) {
+      const nextQuantity = existing.quantity + quantity
+      if (!Number.isSafeInteger(nextQuantity)) {
+        throw new Error(`Combined quantity for "${line.model}" exceeds the safe whole-number limit.`)
+      }
+      existing.quantity = nextQuantity
+    } else {
+      grouped.set(key, {
+        product_id: productId,
+        quantity,
+        unit_cost: unitCostCents / 100,
+        ...(isTracked ? { units: [] } : {}),
+      })
+    }
+
+    if (isTracked) {
+      const target = grouped.get(key)!
+      target.units!.push({
+        ...(line.imeis[0]?.trim() ? { imei: line.imeis[0].trim() } : {}),
+        ...(line.serialNumbers[0]?.trim() ? { serial_number: line.serialNumbers[0].trim() } : {}),
+      })
+    }
+  }
+
+  return [...grouped.values()].sort((a, b) =>
+    a.product_id.localeCompare(b.product_id) || a.unit_cost - b.unit_cost,
+  )
+}

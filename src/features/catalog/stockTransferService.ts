@@ -14,6 +14,16 @@ export type CreateStockTransferInput = {
   lines: StockTransferLineInput[]
 }
 
+export type StockTransferRecord = {
+  id: string
+  organization_id: string
+  source_store_id: string
+  destination_store_id: string
+  reason: string
+  transferred_by: string
+  transferred_at: string
+}
+
 export type CreateStockTransferResult = {
   transfer_id: string
   duplicate: boolean
@@ -59,10 +69,11 @@ export const stockTransferService = {
     // the UI submits the same product on multiple cart rows.
     const quantitiesByProduct = new Map<string, number>()
     for (const line of input.lines) {
-      quantitiesByProduct.set(
-        line.productId,
-        (quantitiesByProduct.get(line.productId) ?? 0) + line.quantity,
-      )
+      const total = (quantitiesByProduct.get(line.productId) ?? 0) + line.quantity
+      if (!Number.isSafeInteger(total)) {
+        throw new Error('Combined quantity for a product exceeds the safe whole-number limit.')
+      }
+      quantitiesByProduct.set(line.productId, total)
     }
     const lines = [...quantitiesByProduct.entries()]
       .map(([product_id, quantity]) => ({ product_id, quantity }))
@@ -89,7 +100,7 @@ export const stockTransferService = {
     return data as CreateStockTransferResult
   },
 
-  async listForStore(organizationId: string, storeId: string, limit = 50) {
+  async listForStore(organizationId: string, storeId: string, limit = 50): Promise<StockTransferRecord[]> {
     const { data, error } = await supabase
       .from('stock_transfers')
       .select('id, organization_id, source_store_id, destination_store_id, reason, transferred_by, transferred_at')
@@ -98,6 +109,6 @@ export const stockTransferService = {
       .order('transferred_at', { ascending: false })
       .limit(limit)
     if (error) throw error
-    return data ?? []
+    return (data ?? []) as StockTransferRecord[]
   },
 }
