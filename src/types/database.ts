@@ -243,4 +243,5 @@ export interface ExpenseRecord {
   void_reason: string | null
   voided_by: string | null
   voided_at: string | null
+  audit_voids_enabled?: boolean
 }
