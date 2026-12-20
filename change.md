@@ -97,3 +97,11 @@
 - Added regression coverage for denied staff void attempts and persisted void reason.
 - Added explicit zero-value return state (`not_required`) and rejects refund amounts with fractional precision beyond paise.
 - Existing workspace loading now tolerates a staged rollout where the new return tables have not yet been installed; return actions remain unavailable until the migration is applied.
+
+
+### Final Phase 4 return-workflow review
+- Added composite foreign-key enforcement so a tracked IMEI/serial unit cannot be linked to a sale line from a different sale, organization or branch.
+- Added an index for querying sold units by sale line.
+- Service history queries now include the complete actor/confirmation/void audit fields and tolerate missing return tables during staged rollout.
+- Vercel preview build on commit `d4c7780` completed successfully, including `tsc -b && vite build`.
+- GitHub Actions still could not execute: the latest job was created and immediately failed with `runner_id=0`, empty runner name and zero steps. No database test result is claimed.
