@@ -240,4 +240,8 @@ export interface ExpenseRecord {
   reference: string
   recorded_by: string
   created_at: string
+  status: 'posted' | 'voided'
+  voided_at: string | null
+  voided_by: string | null
+  void_reason: string | null
 }
