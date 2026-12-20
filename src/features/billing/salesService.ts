@@ -185,7 +185,7 @@ export const salesService = {
   async listExpenses(organizationId: string, storeId: string, limit = 100): Promise<ExpenseRecord[]> {
     const { data, error } = await supabase
       .from('expenses')
-      .select('id, organization_id, store_id, category, description, amount, payment_method, expense_date, reference, recorded_by, created_at')
+      .select('id, organization_id, store_id, category, description, amount, payment_method, expense_date, reference, recorded_by, created_at, status, voided_at, voided_by, void_reason')
       .eq('organization_id', organizationId)
       .eq('store_id', storeId)
       .order('expense_date', { ascending: false })
@@ -210,11 +210,12 @@ export const salesService = {
     return data as unknown as ExpenseRecord
   },
 
-  async deleteExpense(organizationId: string, storeId: string, expenseId: string): Promise<void> {
-    const { error } = await supabase.rpc('delete_expense', {
+  async voidExpense(organizationId: string, storeId: string, expenseId: string, reason: string): Promise<void> {
+    const { error } = await supabase.rpc('void_expense', {
       p_organization_id: organizationId,
       p_store_id: storeId,
       p_expense_id: expenseId,
+      p_reason: reason,
     })
     if (error) throw error
   },
