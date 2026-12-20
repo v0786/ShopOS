@@ -193,6 +193,7 @@ export interface SalePaymentRecord {
   confirmation_note: string | null
   confirmed_by: string | null
   confirmed_at: string | null
+  reconciliation_enabled?: boolean
 }
 
 export interface SaleRecord {
