@@ -180,6 +180,9 @@ export interface SaleLineRecord {
   tax_amount: number
   tax_rate: number
   tax_category: 'taxable' | 'zero_rated' | 'exempt' | 'non_taxable'
+  unit_cost_snapshot: number
+  cost_source_snapshot: 'unknown' | 'legacy_purchase_price' | 'receipt_weighted_average' | 'manual_estimate'
+  cogs_total: number
 }
 
 export interface SalePaymentRecord {
@@ -223,6 +226,9 @@ export interface SaleRecord {
   }
   payment_method: SalePaymentMethod
   payment_status: 'recorded_unverified' | 'partially_paid' | 'confirmed' | 'partially_refunded' | 'refunded'
+  cogs_total: number
+  returned_cogs_total: number
+  costing_status: 'unavailable' | 'partial' | 'calculated'
   created_at: string
   lines: SaleLineRecord[]
   payments: SalePaymentRecord[]
