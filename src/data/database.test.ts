@@ -1631,6 +1631,34 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
       expect((partialReturn[0] as any).res).toMatchObject({
         returned_units: 1, refund_amount: 590, refund_status: 'pending', duplicate: false,
       })
+      const partialReturnId = (partialReturn[0] as any).res.return_id
+      const voidCandidate = await queryAsUser(
+        APEX_ADMIN,
+        `SELECT public.record_sale_refund_payment(
+          '${APEX_ORG}', '${APEX_STORE_DT}', '${partialReturnId}',
+          '52000000-0000-0000-0000-000000000003', 'cash', 100, 'CASH-VOID-1'
+        ) AS res`
+      )
+      const voidCandidateId = (voidCandidate[0] as any).res.payment_id
+      await expect(queryAsUser(
+        APEX_STAFF1,
+        `SELECT public.void_sale_refund_payment(
+          '${APEX_ORG}', '${APEX_STORE_DT}', '${voidCandidateId}', 'Incorrect entry'
+        )`
+      )).rejects.toThrow(/Only active organization owners or admins/)
+      const voidedRefund = await queryAsUser(
+        APEX_ADMIN,
+        `SELECT public.void_sale_refund_payment(
+          '${APEX_ORG}', '${APEX_STORE_DT}', '${voidCandidateId}', 'Incorrect payment reference'
+        ) AS res`
+      )
+      expect((voidedRefund[0] as any).res).toMatchObject({ status: 'voided', duplicate: false })
+      const voidedRefundRow = await queryAsUser(
+        APEX_OWNER,
+        `SELECT status, void_reason FROM public.sale_refund_payments WHERE id='${voidCandidateId}'`
+      )
+      expect(voidedRefundRow[0]).toMatchObject({ status: 'voided', void_reason: 'Incorrect payment reference' })
+
       await expect(queryAsUser(
         APEX_ADMIN,
         `SELECT public.create_sale_return_v2(
