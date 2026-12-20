@@ -46,6 +46,13 @@ export type CreateSaleReturnInput = {
   lines: { product_id: string; quantity: number; unit_ids?: string[] }[]
 }
 
+export type VoidExpenseInput = {
+  organizationId: string
+  storeId: string
+  expenseId: string
+  reason: string
+}
+
 export type RecordExpenseInput = {
   organizationId: string
   storeId: string
@@ -210,12 +217,14 @@ export const salesService = {
     return data as unknown as ExpenseRecord
   },
 
-  async deleteExpense(organizationId: string, storeId: string, expenseId: string): Promise<void> {
-    const { error } = await supabase.rpc('delete_expense', {
-      p_organization_id: organizationId,
-      p_store_id: storeId,
-      p_expense_id: expenseId,
+  async voidExpense(input: VoidExpenseInput): Promise<ExpenseRecord> {
+    const { data, error } = await supabase.rpc('void_expense', {
+      p_organization_id: input.organizationId,
+      p_store_id: input.storeId,
+      p_expense_id: input.expenseId,
+      p_reason: input.reason.trim(),
     })
     if (error) throw error
+    return data as unknown as ExpenseRecord
   },
 }
