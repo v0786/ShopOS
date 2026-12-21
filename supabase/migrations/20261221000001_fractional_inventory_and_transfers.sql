@@ -53,49 +53,8 @@ ALTER TABLE public.sale_lines
 ALTER TABLE public.inventory_cost_receipts
   ALTER COLUMN received_quantity TYPE numeric(14,3) USING received_quantity::numeric;
 
-CREATE TABLE public.stock_transfers (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  organization_id uuid NOT NULL,
-  source_store_id uuid NOT NULL,
-  destination_store_id uuid NOT NULL,
-  idempotency_key uuid NOT NULL,
-  request_hash text NOT NULL,
-  reason text NOT NULL DEFAULT '',
-  created_by uuid NOT NULL REFERENCES auth.users(id),
-  created_at timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (organization_id, id),
-  UNIQUE (organization_id, source_store_id, idempotency_key),
-  FOREIGN KEY (organization_id, source_store_id) REFERENCES public.stores(organization_id, id) ON DELETE RESTRICT,
-  FOREIGN KEY (organization_id, destination_store_id) REFERENCES public.stores(organization_id, id) ON DELETE RESTRICT,
-  CHECK (source_store_id <> destination_store_id)
-);
-CREATE TABLE public.stock_transfer_lines (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  organization_id uuid NOT NULL,
-  transfer_id uuid NOT NULL,
-  product_id uuid NOT NULL,
-  quantity numeric(14,3) NOT NULL CHECK (quantity > 0),
-  created_at timestamptz NOT NULL DEFAULT now(),
-  FOREIGN KEY (organization_id, transfer_id) REFERENCES public.stock_transfers(organization_id, id) ON DELETE RESTRICT,
-  FOREIGN KEY (organization_id, product_id) REFERENCES public.products(organization_id, id) ON DELETE RESTRICT
-);
-ALTER TABLE public.stock_transfers ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.stock_transfer_lines ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "assigned_users_read_stock_transfers" ON public.stock_transfers
-  FOR SELECT TO authenticated
-  USING (public.has_store_access(organization_id, source_store_id)
-    OR public.has_store_access(organization_id, destination_store_id));
-CREATE POLICY "assigned_users_read_stock_transfer_lines" ON public.stock_transfer_lines
-  FOR SELECT TO authenticated
-  USING (EXISTS (
-    SELECT 1 FROM public.stock_transfers t
-    WHERE t.organization_id = stock_transfer_lines.organization_id
-      AND t.id = stock_transfer_lines.transfer_id
-      AND (public.has_store_access(t.organization_id, t.source_store_id)
-        OR public.has_store_access(t.organization_id, t.destination_store_id))
-  ));
-REVOKE ALL ON TABLE public.stock_transfers, public.stock_transfer_lines FROM anon, authenticated;
-GRANT SELECT ON TABLE public.stock_transfers, public.stock_transfer_lines TO authenticated;
+ALTER TABLE public.stock_transfer_lines
+  ALTER COLUMN quantity TYPE numeric(14,3) USING quantity::numeric;
 
 CREATE OR REPLACE FUNCTION public.post_stock_receipt_quantity(
   p_organization_id uuid,
@@ -295,86 +254,137 @@ CREATE OR REPLACE FUNCTION public.transfer_store_stock_quantity(
   p_reason text,
   p_lines jsonb
 )
-RETURNS uuid
+RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public
 AS $$
 DECLARE
   v_transfer_id uuid;
-  v_existing_hash text;
-  v_hash text;
-  v_line jsonb;
+  v_existing record;
+  v_line record;
   v_product public.products%ROWTYPE;
   v_qty numeric(14,3);
   v_source_qty numeric(14,3);
+  v_source_cost numeric(14,4);
+  v_destination_qty numeric(14,3);
+  v_destination_cost numeric(14,4);
+  v_new_qty numeric(14,3);
+  v_hash text;
+  v_line_count integer := 0;
 BEGIN
   IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Not authenticated' USING ERRCODE = '28000'; END IF;
-  IF p_source_store_id=p_destination_store_id
+  IF p_source_store_id IS NULL OR p_destination_store_id IS NULL
+    OR p_source_store_id=p_destination_store_id
+    OR NOT public.is_active_member(p_organization_id)
     OR NOT public.has_store_access(p_organization_id,p_source_store_id)
-    OR NOT public.has_store_access(p_organization_id,p_destination_store_id)
-    OR NOT public.has_org_role(p_organization_id,ARRAY['owner','admin']) THEN
-    RAISE EXCEPTION 'Owner/admin access to both different branches is required' USING ERRCODE = '42501';
+    OR NOT public.has_store_access(p_organization_id,p_destination_store_id) THEN
+    RAISE EXCEPTION 'Access to both different branches is required' USING ERRCODE = '42501';
   END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.stores
+    WHERE organization_id=p_organization_id
+      AND id IN (p_source_store_id,p_destination_store_id)
+      AND is_active GROUP BY organization_id HAVING count(*)=2
+  ) THEN RAISE EXCEPTION 'Both branches must be active in this organization' USING ERRCODE = '42501'; END IF;
   IF NOT public.has_workspace_entitlement(p_organization_id,'inventory') THEN
     RAISE EXCEPTION 'Workspace inventory entitlement is unavailable' USING ERRCODE = '42501';
   END IF;
-  IF p_idempotency_key IS NULL OR jsonb_typeof(p_lines)<>'array' OR jsonb_array_length(p_lines)=0 THEN
-    RAISE EXCEPTION 'Transfer key and non-empty lines are required' USING ERRCODE = '22023';
+  IF p_idempotency_key IS NULL OR p_reason IS NULL OR length(trim(p_reason))<3
+    OR jsonb_typeof(p_lines)<>'array' OR jsonb_array_length(p_lines)=0 THEN
+    RAISE EXCEPTION 'Transfer key, reason and non-empty lines are required' USING ERRCODE = '22023';
   END IF;
 
-  v_hash:=md5(jsonb_build_object('destination',p_destination_store_id,'reason',coalesce(p_reason,''),'lines',p_lines)::text);
-  SELECT id,request_hash INTO v_transfer_id,v_existing_hash FROM public.stock_transfers
+  v_hash:=md5(jsonb_build_object(
+    'destination',p_destination_store_id,'reason',trim(p_reason),'lines',p_lines
+  )::text);
+  PERFORM pg_advisory_xact_lock(hashtextextended(
+    p_organization_id::text||':'||p_source_store_id::text||':'||p_idempotency_key::text,0
+  ));
+  SELECT id,request_hash INTO v_existing FROM public.stock_transfers
   WHERE organization_id=p_organization_id AND source_store_id=p_source_store_id
     AND idempotency_key=p_idempotency_key;
   IF FOUND THEN
-    IF v_existing_hash<>v_hash THEN RAISE EXCEPTION 'Idempotency key reused with different transfer' USING ERRCODE = '23505'; END IF;
-    RETURN v_transfer_id;
+    IF v_existing.request_hash<>v_hash THEN
+      RAISE EXCEPTION 'Idempotency key reused with different transfer' USING ERRCODE = '23505';
+    END IF;
+    RETURN jsonb_build_object('transfer_id',v_existing.id,'duplicate',true);
   END IF;
 
+  IF EXISTS (
+    SELECT 1 FROM jsonb_array_elements(p_lines) AS item
+    WHERE nullif(item->>'product_id','') IS NULL
+      OR coalesce((item->>'quantity')::numeric,0)<=0
+  ) THEN RAISE EXCEPTION 'Each transfer line requires a product and positive quantity' USING ERRCODE = '22023'; END IF;
+
   INSERT INTO public.stock_transfers (
-    organization_id,source_store_id,destination_store_id,idempotency_key,request_hash,reason,created_by
+    organization_id,source_store_id,destination_store_id,idempotency_key,
+    request_hash,reason,transferred_by
   ) VALUES (
-    p_organization_id,p_source_store_id,p_destination_store_id,p_idempotency_key,v_hash,coalesce(trim(p_reason),''),auth.uid()
+    p_organization_id,p_source_store_id,p_destination_store_id,p_idempotency_key,
+    v_hash,trim(p_reason),auth.uid()
   ) RETURNING id INTO v_transfer_id;
 
   FOR v_line IN
-    SELECT value FROM jsonb_array_elements(p_lines) ORDER BY (value->>'product_id')::uuid
+    SELECT (item->>'product_id')::uuid AS product_id,
+      sum((item->>'quantity')::numeric)::numeric(14,3) AS quantity
+    FROM jsonb_array_elements(p_lines) AS item
+    GROUP BY (item->>'product_id')::uuid
+    ORDER BY (item->>'product_id')::uuid
   LOOP
     SELECT * INTO v_product FROM public.products
-    WHERE organization_id=p_organization_id AND id=(v_line->>'product_id')::uuid AND is_active;
+    WHERE organization_id=p_organization_id AND id=v_line.product_id AND is_active;
     IF NOT FOUND THEN RAISE EXCEPTION 'Transfer product is not active in this organization' USING ERRCODE = '23503'; END IF;
-    v_qty:=(v_line->>'quantity')::numeric;
-    IF v_qty<=0 OR round(v_qty,v_product.quantity_decimal_places)<>v_qty THEN
-      RAISE EXCEPTION 'Transfer quantity is invalid for product unit precision' USING ERRCODE = '22023';
+    v_qty:=v_line.quantity;
+    IF round(v_qty,v_product.quantity_decimal_places)<>v_qty THEN
+      RAISE EXCEPTION 'Transfer quantity precision exceeds product unit precision' USING ERRCODE = '22023';
     END IF;
 
-    SELECT quantity_on_hand INTO v_source_qty FROM public.store_inventory
+    SELECT quantity_on_hand,average_cost INTO v_source_qty,v_source_cost
+    FROM public.store_inventory
     WHERE organization_id=p_organization_id AND store_id=p_source_store_id
       AND product_id=v_product.id FOR UPDATE;
-    IF NOT FOUND OR v_source_qty<v_qty THEN RAISE EXCEPTION 'Insufficient source stock for %',v_product.name USING ERRCODE = '23514'; END IF;
+    IF NOT FOUND OR v_source_qty<v_qty THEN
+      RAISE EXCEPTION 'Insufficient source stock for product %',v_product.name USING ERRCODE = '23514';
+    END IF;
+
+    SELECT quantity_on_hand,average_cost INTO v_destination_qty,v_destination_cost
+    FROM public.store_inventory
+    WHERE organization_id=p_organization_id AND store_id=p_destination_store_id
+      AND product_id=v_product.id FOR UPDATE;
+
+    INSERT INTO public.stock_transfer_lines (
+      organization_id,source_store_id,transfer_id,product_id,quantity,unit_cost_snapshot
+    ) VALUES (
+      p_organization_id,p_source_store_id,v_transfer_id,v_product.id,v_qty,coalesce(v_source_cost,0)
+    );
 
     UPDATE public.store_inventory SET quantity_on_hand=quantity_on_hand-v_qty,updated_at=now()
     WHERE organization_id=p_organization_id AND store_id=p_source_store_id AND product_id=v_product.id;
 
+    v_new_qty:=coalesce(v_destination_qty,0)+v_qty;
     INSERT INTO public.store_inventory (
-      organization_id,store_id,product_id,quantity_on_hand,reorder_level,selling_price,purchase_price,is_available
+      organization_id,store_id,product_id,quantity_on_hand,average_cost,
+      average_cost_source,selling_price,purchase_price,is_available
     ) VALUES (
-      p_organization_id,p_destination_store_id,v_product.id,v_qty,0,
+      p_organization_id,p_destination_store_id,v_product.id,v_new_qty,
+      coalesce(v_source_cost,0),'receipt_weighted_average',
       v_product.default_selling_price,v_product.default_purchase_price,true
     )
     ON CONFLICT (organization_id,store_id,product_id) DO UPDATE
-    SET quantity_on_hand=public.store_inventory.quantity_on_hand+EXCLUDED.quantity_on_hand,
-        is_available=true,updated_at=now();
-
-    INSERT INTO public.stock_transfer_lines (organization_id,transfer_id,product_id,quantity)
-    VALUES (p_organization_id,v_transfer_id,v_product.id,v_qty);
+    SET quantity_on_hand=v_new_qty,
+      average_cost=CASE WHEN v_new_qty=0 THEN 0 ELSE round(
+        (coalesce(public.store_inventory.quantity_on_hand,0)*coalesce(public.store_inventory.average_cost,0)
+          +v_qty*coalesce(v_source_cost,0))/v_new_qty,4) END,
+      average_cost_source='receipt_weighted_average',updated_at=now();
 
     INSERT INTO public.stock_movements (
       organization_id,store_id,product_id,quantity_delta,movement_type,source_type,source_id,reason,actor_id
     ) VALUES
-      (p_organization_id,p_source_store_id,v_product.id,-v_qty,'transfer_out','stock_transfer',v_transfer_id,coalesce(trim(p_reason),''),auth.uid()),
-      (p_organization_id,p_destination_store_id,v_product.id,v_qty,'transfer_in','stock_transfer',v_transfer_id,coalesce(trim(p_reason),''),auth.uid());
+      (p_organization_id,p_source_store_id,v_product.id,-v_qty,'transfer_out','stock_transfer',v_transfer_id,trim(p_reason),auth.uid()),
+      (p_organization_id,p_destination_store_id,v_product.id,v_qty,'transfer_in','stock_transfer',v_transfer_id,trim(p_reason),auth.uid());
+    v_line_count:=v_line_count+1;
   END LOOP;
-  RETURN v_transfer_id;
+
+  RETURN jsonb_build_object('transfer_id',v_transfer_id,'duplicate',false,'line_count',v_line_count);
 END;
 $$;
 
