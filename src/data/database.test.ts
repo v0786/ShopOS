@@ -261,6 +261,18 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
       'supabase/migrations/20261221000008_supplier_purchase_orders_price_tiers.sql'
     ), 'utf8')
     await db.exec(supplierPurchasingPricingMigration)
+
+    const restaurantReservationsMigration = fs.readFileSync(path.resolve(
+      process.cwd(),
+      'supabase/migrations/20261221000009_restaurant_reservations.sql'
+    ), 'utf8')
+    await db.exec(restaurantReservationsMigration)
+
+    const restaurantKitchenTicketsMigration = fs.readFileSync(path.resolve(
+      process.cwd(),
+      'supabase/migrations/20261221000010_restaurant_kitchen_stations_tickets.sql'
+    ), 'utf8')
+    await db.exec(restaurantKitchenTicketsMigration)
   }, 30_000)
 
   describe('Universal industry and fractional transaction foundations', () => {
@@ -288,6 +300,44 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
         WHERE table_schema='public' AND table_name='sale_lines' AND column_name='quantity'
       `)
       expect(quantityType.rows[0]?.data_type).toBe('numeric')
+    })
+  })
+
+  describe('Restaurant independent kitchen station tickets', () => {
+    it('creates one ticket per prep station and advances the order only when every station is ready', async () => {
+      const grillItem='78000000-0000-0000-0000-000000000101'
+      const drinksItem='78000000-0000-0000-0000-000000000102'
+      await queryAsUser(APEX_OWNER,
+        "INSERT INTO public.restaurant_menu_items(id,organization_id,name,category,price,prep_station) VALUES ('"+grillItem+"','"+APEX_ORG+"','Paneer Tikka','Starter',180,'Grill'),('"+drinksItem+"','"+APEX_ORG+"','Lime Soda','Drinks',60,'Bar')"
+      )
+      const created=await queryAsUser(APEX_OWNER,
+        "SELECT public.create_restaurant_order('"+APEX_ORG+"','"+APEX_STORE_DT+"','78000000-0000-0000-0000-000000000103',NULL,'takeaway','Guest','',$1::jsonb) AS result",
+        [JSON.stringify([{menu_item_id:grillItem,quantity:1},{menu_item_id:drinksItem,quantity:2}])])
+      const orderId=(created[0] as any).result.order_id
+      const tickets=await queryAsUser(APEX_OWNER,
+        "SELECT id,station_name,status FROM public.restaurant_kitchen_tickets WHERE order_id='"+orderId+"' ORDER BY station_name")
+      expect(tickets).toEqual([
+        {id:expect.any(String),station_name:'Bar',status:'queued'},
+        {id:expect.any(String),station_name:'Grill',status:'queued'},
+      ])
+      await queryAsUser(APEX_OWNER,
+        "SELECT public.update_restaurant_kitchen_ticket_status('"+APEX_ORG+"','"+APEX_STORE_DT+"','"+tickets[0].id+"','preparing')")
+      await queryAsUser(APEX_OWNER,
+        "SELECT public.update_restaurant_kitchen_ticket_status('"+APEX_ORG+"','"+APEX_STORE_DT+"','"+tickets[0].id+"','ready')")
+      let order=await queryAsUser(APEX_OWNER,"SELECT status FROM public.restaurant_orders WHERE id='"+orderId+"'")
+      expect(order[0].status).toBe('preparing')
+      await queryAsUser(APEX_OWNER,
+        "SELECT public.update_restaurant_kitchen_ticket_status('"+APEX_ORG+"','"+APEX_STORE_DT+"','"+tickets[1].id+"','preparing')")
+      await queryAsUser(APEX_OWNER,
+        "SELECT public.update_restaurant_kitchen_ticket_status('"+APEX_ORG+"','"+APEX_STORE_DT+"','"+tickets[1].id+"','ready')")
+      order=await queryAsUser(APEX_OWNER,"SELECT status FROM public.restaurant_orders WHERE id='"+orderId+"'")
+      expect(order[0].status).toBe('ready')
+      const finalTickets=await queryAsUser(APEX_OWNER,
+        "SELECT status FROM public.restaurant_kitchen_tickets WHERE order_id='"+orderId+"' ORDER BY station_name")
+      expect(finalTickets.map(row=>row.status)).toEqual(['ready','ready'])
+      await expect(queryAsUser(APEX_OWNER,
+        "SELECT public.update_restaurant_kitchen_ticket_status('"+APEX_ORG+"','"+APEX_STORE_DT+"','"+tickets[0].id+"','preparing')"
+      )).rejects.toThrow(/Invalid kitchen ticket state transition/)
     })
   })
 
