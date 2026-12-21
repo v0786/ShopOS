@@ -2204,6 +2204,88 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
         "SELECT full_name FROM public.clinic_patients WHERE id='" + patientId + "'")
       expect(crossTenant).toEqual([])
     })
+
+  describe('Supplier purchasing, price tiers and restaurant recipes', () => {
+    it('creates, approves and partially receives purchase orders without duplicate stock or payable entries', async () => {
+      const supplierId='77000000-0000-0000-0000-000000000101'
+      const productId='77000000-0000-0000-0000-000000000102'
+      await queryAsUser(APEX_OWNER,
+        "INSERT INTO public.suppliers(id,organization_id,name,phone) VALUES ('"+supplierId+"','"+APEX_ORG+"','Fresh Foods','9999999999')")
+      await queryAsUser(APEX_OWNER,
+        "INSERT INTO public.products(id,organization_id,name,unit,is_taxable,default_selling_price,default_purchase_price) VALUES ('"+productId+"','"+APEX_ORG+"','PO Rice','kg',false,60,30)")
+      const order=await queryAsUser(APEX_OWNER,
+        "SELECT public.create_purchase_order('"+APEX_ORG+"','"+APEX_STORE_DT+"','"+supplierId+"','PO-TEST-001',NULL,'Weekly replenishment',$1::jsonb) AS id",
+        [JSON.stringify([{product_id:productId,quantity:10,unit_cost:30}])])
+      await queryAsUser(APEX_OWNER,
+        "SELECT public.approve_purchase_order('"+APEX_ORG+"','"+APEX_STORE_DT+"','"+order[0].id+"')")
+      const receiveSql="SELECT public.receive_purchase_order('"+APEX_ORG+"','"+APEX_STORE_DT+"','"+order[0].id+"','SUP-INV-001','2026-12-21','77000000-0000-0000-0000-000000000111',$1::jsonb,$2::jsonb) AS result"
+      const received=await queryAsUser(APEX_OWNER,receiveSql,[
+        JSON.stringify([{product_id:productId,quantity:4,unit_cost:30}]),
+        JSON.stringify([{product_id:productId,batch_code:'PO-RICE-LOT',expires_on:'2027-06-30'}]),
+      ])
+      expect((received[0] as any).result.status).toBe('partially_received')
+      const retry=await queryAsUser(APEX_OWNER,receiveSql,[
+        JSON.stringify([{product_id:productId,quantity:4,unit_cost:30}]),
+        JSON.stringify([{product_id:productId,batch_code:'PO-RICE-LOT',expires_on:'2027-06-30'}]),
+      ])
+      expect((retry[0] as any).result.duplicate).toBe(true)
+      const line=await queryAsUser(APEX_OWNER,
+        "SELECT quantity_ordered,quantity_received FROM public.purchase_order_lines WHERE purchase_order_id='"+order[0].id+"'")
+      expect(line[0]).toEqual({quantity_ordered:'10.000',quantity_received:'4.000'})
+      const payable=await queryAsUser(APEX_OWNER,
+        "SELECT sum(amount) AS balance FROM public.supplier_ledger_entries WHERE organization_id='"+APEX_ORG+"' AND store_id='"+APEX_STORE_DT+"' AND supplier_id='"+supplierId+"'")
+      expect(payable[0].balance).toBe('120.00')
+      await queryAsUser(APEX_OWNER,
+        "SELECT public.record_supplier_payment('"+APEX_ORG+"','"+APEX_STORE_DT+"','"+supplierId+"',50,'UPI-REF-1','77000000-0000-0000-0000-000000000112')")
+      const afterPayment=await queryAsUser(APEX_OWNER,
+        "SELECT sum(amount) AS balance FROM public.supplier_ledger_entries WHERE organization_id='"+APEX_ORG+"' AND store_id='"+APEX_STORE_DT+"' AND supplier_id='"+supplierId+"'")
+      expect(afterPayment[0].balance).toBe('70.00')
+    })
+
+    it('applies the configured wholesale price tier at invoice posting', async () => {
+      const productId='77000000-0000-0000-0000-000000000121'
+      await queryAsUser(APEX_OWNER,
+        "INSERT INTO public.products(id,organization_id,name,unit,is_taxable,default_selling_price,default_purchase_price) VALUES ('"+productId+"','"+APEX_ORG+"','Wholesale Sugar','kg',false,50,20)")
+      await queryAsUser(APEX_OWNER,
+        "SELECT public.post_stock_receipt_with_batches('"+APEX_ORG+"','"+APEX_STORE_DT+"','Sugar Supplier',NULL,'SUGAR-INV','2026-12-21','manual','77000000-0000-0000-0000-000000000122','sugar-receipt-hash',$1::jsonb,'[]'::jsonb,'[]'::jsonb)",
+        [JSON.stringify([{product_id:productId,quantity:10,unit_cost:20}])])
+      await queryAsUser(APEX_OWNER,
+        "INSERT INTO public.product_price_tiers(organization_id,store_id,product_id,tier_code,minimum_quantity,unit_price) VALUES ('"+APEX_ORG+"','"+APEX_STORE_DT+"','"+productId+"','wholesale',5,30)")
+      const sale=await queryAsUser(APEX_OWNER,
+        "SELECT public.create_sale_quantity('"+APEX_ORG+"','"+APEX_STORE_DT+"',NULL,'Wholesale Buyer','','','','','cash','77000000-0000-0000-0000-000000000123','wholesale-sale-hash',$1::jsonb,NULL,'wholesale') AS result",
+        [JSON.stringify([{product_id:productId,quantity:5}])])
+      expect(Number((sale[0] as any).result.total)).toBe(150)
+      const line=await queryAsUser(APEX_OWNER,
+        "SELECT unit_price FROM public.sale_lines WHERE sale_id='"+(sale[0] as any).result.sale_id+"'")
+      expect(line[0].unit_price).toBe('30.00')
+    })
+
+    it('uses restaurant recipes to consume ingredients and snapshot recipe COGS', async () => {
+      const menuProductId='77000000-0000-0000-0000-000000000131'
+      const ingredientId='77000000-0000-0000-0000-000000000132'
+      const menuItemId='77000000-0000-0000-0000-000000000133'
+      await queryAsUser(APEX_OWNER,
+        "INSERT INTO public.products(id,organization_id,name,unit,is_taxable,default_selling_price,default_purchase_price) VALUES ('"+menuProductId+"','"+APEX_ORG+"','Veg Thali','piece',false,120,0),('"+ingredientId+"','"+APEX_ORG+"','Rice Ingredient','kg',false,0,10)")
+      await queryAsUser(APEX_OWNER,
+        "SELECT public.post_stock_receipt_with_batches('"+APEX_ORG+"','"+APEX_STORE_DT+"','Kitchen Supplier',NULL,'RICE-ING-INV','2026-12-21','manual','77000000-0000-0000-0000-000000000134','rice-ing-hash',$1::jsonb,'[]'::jsonb,'[]'::jsonb)",
+        [JSON.stringify([{product_id:ingredientId,quantity:10,unit_cost:10}])])
+      await queryAsUser(APEX_OWNER,
+        "INSERT INTO public.restaurant_menu_items(id,organization_id,name,category,price,inventory_product_id) VALUES ('"+menuItemId+"','"+APEX_ORG+"','Veg Thali','Meals',120,'"+menuProductId+"')")
+      await queryAsUser(APEX_OWNER,
+        "SELECT public.save_restaurant_recipe('"+APEX_ORG+"','"+APEX_STORE_DT+"','"+menuItemId+"','Cook rice per portion',$1::jsonb)",
+        [JSON.stringify([{product_id:ingredientId,quantity_per_serving:0.25}])])
+      const sale=await queryAsUser(APEX_OWNER,
+        "SELECT public.create_sale_quantity('"+APEX_ORG+"','"+APEX_STORE_DT+"',NULL,'Restaurant Guest','','','','','cash','77000000-0000-0000-0000-000000000135','recipe-sale-hash',$1::jsonb,NULL,'retail') AS result",
+        [JSON.stringify([{product_id:menuProductId,quantity:2}])])
+      expect(Number((sale[0] as any).result.total)).toBe(240)
+      const inventory=await queryAsUser(APEX_OWNER,
+        "SELECT quantity_on_hand FROM public.store_inventory WHERE organization_id='"+APEX_ORG+"' AND store_id='"+APEX_STORE_DT+"' AND product_id='"+ingredientId+"'")
+      expect(inventory[0].quantity_on_hand).toBe('9.500')
+      const saleLine=await queryAsUser(APEX_OWNER,
+        "SELECT unit_cost_snapshot,cogs_total FROM public.sale_lines WHERE sale_id='"+(sale[0] as any).result.sale_id+"'")
+      expect(saleLine[0]).toEqual({unit_cost_snapshot:'2.5000',cogs_total:'5.00'})
+    })
+  })
   })
 
 })
