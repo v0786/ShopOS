@@ -67,6 +67,34 @@ CREATE INDEX stock_batch_transfer_allocations_pending_idx
   WHERE destination_batch_id IS NULL;
 REVOKE ALL ON public.stock_batch_transfer_allocations FROM PUBLIC, anon, authenticated;
 
+-- Immutable batch-level audit trail: each invoice/receipt/transfer/write-off can
+-- be traced to the exact lot quantities it consumed or introduced.
+CREATE TABLE public.stock_batch_movements (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  organization_id uuid NOT NULL,
+  store_id uuid NOT NULL,
+  product_id uuid NOT NULL,
+  stock_movement_id uuid NOT NULL REFERENCES public.stock_movements(id) ON DELETE RESTRICT,
+  stock_batch_id uuid NOT NULL REFERENCES public.stock_batches(id) ON DELETE RESTRICT,
+  quantity_delta numeric(14,3) NOT NULL CHECK (quantity_delta <> 0),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (stock_movement_id, stock_batch_id),
+  FOREIGN KEY (organization_id, store_id)
+    REFERENCES public.stores(organization_id, id) ON DELETE RESTRICT,
+  FOREIGN KEY (organization_id, product_id)
+    REFERENCES public.products(organization_id, id) ON DELETE RESTRICT
+);
+CREATE INDEX stock_batch_movements_batch_idx
+  ON public.stock_batch_movements(organization_id, store_id, stock_batch_id, created_at DESC);
+CREATE INDEX stock_batch_movements_source_idx
+  ON public.stock_batch_movements(stock_movement_id);
+ALTER TABLE public.stock_batch_movements ENABLE ROW LEVEL SECURITY;
+CREATE POLICY stock_batch_movements_branch_read ON public.stock_batch_movements
+  FOR SELECT TO authenticated
+  USING (public.is_active_member(organization_id) AND public.has_store_access(organization_id, store_id));
+REVOKE ALL ON public.stock_batch_movements FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON public.stock_batch_movements TO authenticated;
+
 
 ALTER TABLE public.stock_batches ENABLE ROW LEVEL SECURITY;
 CREATE POLICY stock_batches_branch_read ON public.stock_batches
@@ -191,7 +219,14 @@ DECLARE
   v_include_expired boolean := false;
 BEGIN
   IF NEW.movement_type = 'receipt' AND NEW.source_type = 'stock_receipt' THEN
-    RETURN NEW; -- The receipt-line trigger already created the batch.
+    INSERT INTO public.stock_batch_movements (
+      organization_id,store_id,product_id,stock_movement_id,stock_batch_id,quantity_delta
+    )
+    SELECT NEW.organization_id,NEW.store_id,NEW.product_id,NEW.id,b.id,b.received_quantity
+    FROM public.stock_batches b
+    WHERE b.organization_id=NEW.organization_id AND b.store_id=NEW.store_id
+      AND b.product_id=NEW.product_id AND b.receipt_id=NEW.source_id;
+    RETURN NEW; -- Receipt-line trigger already created the batch records.
   END IF;
 
   IF NEW.quantity_delta < 0 THEN
@@ -247,6 +282,11 @@ BEGIN
       UPDATE public.stock_batches
       SET remaining_quantity = remaining_quantity - v_take
       WHERE id = v_batch.id;
+      INSERT INTO public.stock_batch_movements (
+        organization_id,store_id,product_id,stock_movement_id,stock_batch_id,quantity_delta
+      ) VALUES (
+        NEW.organization_id,NEW.store_id,NEW.product_id,NEW.id,v_batch.id,-v_take
+      );
       v_needed := v_needed - v_take;
     END LOOP;
 
@@ -259,9 +299,16 @@ BEGIN
         USING ERRCODE = '23514';
     END IF;
   ELSIF NEW.quantity_delta > 0 AND NEW.movement_type = 'transfer_in' THEN
-    -- Destination batches are created from source lots in the transfer_out
-    -- trigger. This branch intentionally does not duplicate them.
-    NULL;
+    -- Source trigger created the destination batches; attach them to this
+    -- destination movement for complete batch-level transfer traceability.
+    INSERT INTO public.stock_batch_movements (
+      organization_id,store_id,product_id,stock_movement_id,stock_batch_id,quantity_delta
+    )
+    SELECT NEW.organization_id,NEW.store_id,NEW.product_id,NEW.id,b.id,b.received_quantity
+    FROM public.stock_batches b
+    WHERE b.organization_id=NEW.organization_id AND b.store_id=NEW.store_id
+      AND b.product_id=NEW.product_id AND b.source_type='transfer_in'
+      AND b.source_id=NEW.source_id;
   ELSIF NEW.quantity_delta > 0 AND NEW.movement_type IN ('return','adjustment') THEN
     INSERT INTO public.stock_batches (
       organization_id, store_id, product_id, batch_code, supplier_lot,
@@ -277,7 +324,13 @@ BEGIN
       coalesce(si.average_cost, si.purchase_price, 0), NEW.created_at, NEW.actor_id, false
     FROM public.store_inventory si
     WHERE si.organization_id = NEW.organization_id
-      AND si.store_id = NEW.store_id AND si.product_id = NEW.product_id;
+      AND si.store_id = NEW.store_id AND si.product_id = NEW.product_id
+    RETURNING id INTO v_destination_batch_id;
+    INSERT INTO public.stock_batch_movements (
+      organization_id,store_id,product_id,stock_movement_id,stock_batch_id,quantity_delta
+    ) VALUES (
+      NEW.organization_id,NEW.store_id,NEW.product_id,NEW.id,v_destination_batch_id,NEW.quantity_delta
+    );
   END IF;
   RETURN NEW;
 END;
