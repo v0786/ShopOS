@@ -298,7 +298,7 @@ RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
-AS $
+AS $function$
 DECLARE
   v_batch public.stock_batches%ROWTYPE;
 BEGIN
@@ -335,7 +335,7 @@ BEGIN
   WHERE id=p_batch_id;
   RETURN jsonb_build_object('batch_id',p_batch_id,'released',true);
 END;
-$;
+$function$;
 
 REVOKE ALL ON FUNCTION public.release_stock_batch(uuid,uuid,uuid,text,date,date) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.release_stock_batch(uuid,uuid,uuid,text,date,date) TO authenticated;
