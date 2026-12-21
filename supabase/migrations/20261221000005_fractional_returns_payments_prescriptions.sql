@@ -611,7 +611,18 @@ BEGIN
     IF v_existing.request_hash<>p_request_hash OR v_existing.sale_id<>p_sale_id THEN
       RAISE EXCEPTION 'Payment idempotency key reused with a different payload' USING ERRCODE='23505';
     END IF;
-    RETURN jsonb_build_object('payment_id',v_existing.id,'amount',v_existing.amount,'duplicate',true);
+    -- Return the current outstanding balance on retries so clients receive the
+    -- same response contract as a first-time allocation without recording twice.
+    SELECT total INTO v_remaining FROM public.sales
+    WHERE organization_id=p_organization_id AND store_id=p_store_id AND id=p_sale_id;
+    IF NOT FOUND THEN RAISE EXCEPTION 'Sale not found' USING ERRCODE='P0002'; END IF;
+    SELECT coalesce(sum(amount),0) INTO v_allocated FROM public.sale_payments
+    WHERE organization_id=p_organization_id AND store_id=p_store_id
+      AND sale_id=p_sale_id AND status<>'refunded';
+    RETURN jsonb_build_object(
+      'payment_id',v_existing.id,'amount',v_existing.amount,
+      'remaining_amount',greatest(v_remaining-v_allocated,0),'duplicate',true
+    );
   END IF;
   SELECT * INTO v_sale FROM public.sales
   WHERE organization_id=p_organization_id AND store_id=p_store_id AND id=p_sale_id FOR UPDATE;
