@@ -243,6 +243,12 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
       'supabase/migrations/20261221000005_fractional_returns_payments_prescriptions.sql'
     ), 'utf8')
     await db.exec(fractionalReturnsPaymentsMigration)
+
+    const verticalSharedEngineMigration = fs.readFileSync(path.resolve(
+      process.cwd(),
+      'supabase/migrations/20261221000006_vertical_shared_engine_wiring.sql'
+    ), 'utf8')
+    await db.exec(verticalSharedEngineMigration)
   }, 30_000)
 
   describe('Universal industry and fractional transaction foundations', () => {
@@ -254,14 +260,16 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
           to_regclass('public.clinic_patients') IS NOT NULL AS clinic_patients,
           to_regclass('public.clinic_appointments') IS NOT NULL AS clinic_appointments,
           to_regclass('public.clinic_prescriptions') IS NOT NULL AS clinic_prescriptions,
+          to_regclass('public.restaurant_order_lines') IS NOT NULL AS restaurant_lines,
           to_regprocedure('public.create_sale_return_quantity(uuid,uuid,uuid,text,uuid,text,jsonb)') IS NOT NULL AS fractional_returns,
           to_regprocedure('public.allocate_sale_payment(uuid,uuid,uuid,uuid,text,text,numeric,text)') IS NOT NULL AS payment_allocation,
-          to_regprocedure('public.create_sale_quantity(uuid,uuid,uuid,text,text,text,text,text,text,uuid,text,jsonb,jsonb)') IS NOT NULL AS fractional_sales
+          to_regprocedure('public.create_sale_quantity(uuid,uuid,uuid,text,text,text,text,text,text,uuid,text,jsonb,jsonb)') IS NOT NULL AS fractional_sales,
+          to_regprocedure('public.create_clinic_patient(uuid,uuid,text,text,text,date)') IS NOT NULL AS clinic_crm_link
       `)
       expect(schema.rows[0]).toEqual({
         restaurant_menu: true, restaurant_orders: true,
-        clinic_patients: true, clinic_appointments: true, clinic_prescriptions: true,
-        fractional_returns: true, payment_allocation: true, fractional_sales: true,
+        clinic_patients: true, clinic_appointments: true, clinic_prescriptions: true, restaurant_lines: true,
+        fractional_returns: true, payment_allocation: true, fractional_sales: true, clinic_crm_link: true,
       })
       const quantityType = await db.query(`
         SELECT data_type FROM information_schema.columns
