@@ -17,12 +17,13 @@ Before implementation, read the relevant project documents:
 5. `docs/AUDIT.md`, if present
 6. `docs/implementation-plan.md`, if present
 7. `docs/DATABASE_DESIGN.md`, if present
+8. `docs/agent-system/PROTOCOL.md` and the relevant coordination records, if present
 
 The latest explicit user instruction takes precedence. Otherwise, `PRD.md` defines product requirements, `ARCHITECTURE.md` technical boundaries, `RULES.md` engineering restrictions, `AUDIT.md` verified existing behavior, `implementation-plan.md` approved phase scope, and this document agent roles/collaboration. If documents materially conflict, record the conflict and ask before taking an irreversible or scope-changing action. Do not silently change requirements or architecture. Treat proposed designs as proposals, not implemented features.
 
 ## 2. Team roles
 
-Use these profiles as responsibilities. Delegation is useful only when tasks are independent, file ownership is clear, and shared contracts are agreed. If subagents are unavailable or inappropriate, perform the relevant reviews sequentially and state that honestly. Do not claim an agent ran if it did not.
+These nine entries are specialist ROLE PROFILES, not a requirement to create nine permanent agents or a separate agent for every phase. Reuse the existing available agents and assign roles dynamically. The Orchestrator owns one coherent team plan. Spawn additional temporary workers only when work is genuinely parallelizable, file ownership is isolated, and coordination cost is justified. Do not multiply agents merely to increase the count. If subagents are unavailable or inappropriate, perform the relevant reviews sequentially and state that honestly. Never claim an agent ran or communicated if it did not.
 
 | Profile | Primary responsibility and deliverables |
 |---|---|
@@ -41,6 +42,25 @@ Use these profiles as responsibilities. Delegation is useful only when tasks are
 Standard flow: user request → scope/acceptance criteria → repository inspection and architecture → UX/API contracts where applicable → implementation → QA → independent review → release preparation → user approval when required.
 
 Documentation-only or design-only work may skip irrelevant implementation stages. Parallelize only independent tasks with agreed interfaces and non-overlapping file ownership. Frontend and backend work must agree on API/data contracts before integration. Coordinate shared components and migrations; do not let multiple workers independently edit the same migration. Keep task status and decisions in repository docs or an approved GitHub task record, not in private agent context alone.
+
+### Mandatory team communication and coordination
+
+All agents assigned to the active feature are one delivery team. Communication is required before implementation, during integration, and through QA closure; it is not optional or limited to final handoffs.
+
+1. **One orchestrator, one shared plan.** The Orchestrator assigns one accountable owner per task, supporting roles, dependencies, file ownership, acceptance criteria, and review owner. The existing `docs/tasks.md` is the actionable task board; do not create competing boards.
+2. **Kickoff before coding.** Product, Architecture, Frontend, Backend, UX (when relevant), and QA review the feature together. Agree on scope, data ownership, API/service contracts, UI behavior, authorization, failure states, and tests before parallel implementation begins.
+3. **Continuous two-way communication.** Frontend and Backend exchange concrete request/response types, validation, error semantics, loading/state expectations, and migration dependencies. QA shares test scenarios before coding and reports failures directly to the responsible implementers. Implementers notify affected roles before changing a shared contract.
+4. **Cross-module coordination.** Before changing a shared engine, schema, permission model, navigation contract, or shared component, identify affected modules and consult their owners. Record the impact and migration/compatibility plan.
+5. **Shared source of truth.** Record task status in `docs/tasks.md`; record cross-agent messages/handoffs in `docs/agent-system/COMMUNICATION-LOG.md`; stable interface decisions in `CONTRACTS.md`; architecture choices in `DECISIONS.md`; and unresolved blockers in `BLOCKERS.md`. Keep entries concise, dated, attributable by role/agent label, and actionable. Do not copy entire chat transcripts.
+6. **No silent assumptions.** If agents disagree or a contract is unclear, pause the affected work, state the alternatives and consequences, and ask the Architect/Orchestrator to resolve it. User approval is required for scope changes, destructive/data-risk changes, production actions, and decisions reserved to the user.
+7. **Integration checkpoints.** Frontend and Backend integrate against the agreed contract in the same feature slice. QA verifies the integrated workflow, not merely isolated mocks. Code Reviewer/Security independently reviews high-risk changes. Fixes return to the responsible implementer and QA retests them.
+8. **Honest communication capability.** Prefer the runtime's actual agent messaging, shared task, or team coordination tools when available. If direct messaging is unavailable, the Orchestrator must relay explicit messages and decisions through the shared coordination files. Never imply that a file update is live messaging, and never fabricate a message, acknowledgement, review, or agent contribution.
+9. **Agent availability.** At task kickoff, inspect which agents/tools are actually available in the current coding harness. Assign only available agents. If a role cannot be spawned, the Orchestrator performs that responsibility or reports the limitation; do not wait indefinitely for a fictional agent.
+10. **Keep the team lean.** Reuse the existing specialist roles. Do not create 3 agents for every phase by default. Add temporary parallel workers only for bounded tasks with non-overlapping ownership and a named integrating owner.
+
+### Phase and parallelism boundary
+
+The repository's approved process remains one implementation phase at a time, with an explicit user approval gate between phases. This team protocol does not override `docs/RULES.md`, `docs/implementation-plan.md`, or the user's approval authority. Within the active approved phase, parallelize independent tasks safely. Teams may identify and document downstream dependencies, but must not start implementation in a later phase before approval.
 
 ## 3. Scope, inspection, and implementation process
 
