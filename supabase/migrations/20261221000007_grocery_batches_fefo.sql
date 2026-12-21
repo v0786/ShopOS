@@ -216,6 +216,7 @@ DECLARE
   v_batch record;
   v_destination_store_id uuid;
   v_destination_batch_id uuid;
+  v_transfer_in_movement_id uuid;
   v_include_expired boolean := false;
 BEGIN
   IF NEW.movement_type = 'receipt' AND NEW.source_type = 'stock_receipt' THEN
@@ -278,6 +279,23 @@ BEGIN
           v_batch.id,v_destination_batch_id,v_batch.batch_code,v_batch.supplier_lot,v_batch.is_sellable,v_take,
           v_batch.unit_cost,v_batch.manufactured_on,v_batch.expires_on
         );
+        -- Both movement rows are inserted by the transfer RPC statement. Record
+        -- the destination side here too, so correctness does not depend on the
+        -- order in which PostgreSQL fires the queued AFTER-row triggers.
+        SELECT id INTO v_transfer_in_movement_id
+        FROM public.stock_movements
+        WHERE organization_id=NEW.organization_id AND store_id=v_destination_store_id
+          AND product_id=NEW.product_id AND movement_type='transfer_in'
+          AND source_id=NEW.source_id
+        ORDER BY created_at DESC LIMIT 1;
+        IF v_transfer_in_movement_id IS NOT NULL THEN
+          INSERT INTO public.stock_batch_movements (
+            organization_id,store_id,product_id,stock_movement_id,stock_batch_id,quantity_delta
+          ) VALUES (
+            NEW.organization_id,v_destination_store_id,NEW.product_id,
+            v_transfer_in_movement_id,v_destination_batch_id,v_take
+          ) ON CONFLICT (stock_movement_id,stock_batch_id) DO NOTHING;
+        END IF;
       END IF;
       UPDATE public.stock_batches
       SET remaining_quantity = remaining_quantity - v_take
@@ -308,7 +326,8 @@ BEGIN
     FROM public.stock_batches b
     WHERE b.organization_id=NEW.organization_id AND b.store_id=NEW.store_id
       AND b.product_id=NEW.product_id AND b.source_type='transfer_in'
-      AND b.source_id=NEW.source_id;
+      AND b.source_id=NEW.source_id
+    ON CONFLICT (stock_movement_id,stock_batch_id) DO NOTHING;
   ELSIF NEW.quantity_delta > 0 AND NEW.movement_type IN ('return','adjustment') THEN
     INSERT INTO public.stock_batches (
       organization_id, store_id, product_id, batch_code, supplier_lot,
