@@ -102,6 +102,36 @@ export const salesService = {
     return data as unknown as OrganizationBusinessSettings
   },
 
+  async createSaleQuantity(input: CreateSaleInput): Promise<{ sale_id: string; invoice_number: string; total: number; tax_total: number; duplicate: boolean }> {
+    const requestHash = await computeRequestHash({
+      customerId: input.customerId ?? null,
+      customerName: input.customerName.trim(),
+      customerPhone: input.customerPhone.trim(),
+      customerStateCode: input.customerStateCode.trim(),
+      customerGstin: input.customerGstin.trim().toUpperCase(),
+      paymentMethod: input.paymentMethod,
+      lines: input.lines,
+      payments: input.payments ?? null,
+    })
+    const { data, error } = await supabase.rpc('create_sale_quantity', {
+      p_organization_id: input.organizationId,
+      p_store_id: input.storeId,
+      p_customer_id: input.customerId ?? null,
+      p_customer_name: input.customerName.trim(),
+      p_customer_phone: input.customerPhone.trim(),
+      p_customer_address: input.customerAddress.trim(),
+      p_customer_state_code: input.customerStateCode.trim(),
+      p_customer_gstin: input.customerGstin.trim().toUpperCase(),
+      p_payment_method: input.paymentMethod,
+      p_idempotency_key: input.idempotencyKey,
+      p_request_hash: requestHash,
+      p_lines: input.lines,
+      p_payments: input.payments ?? null,
+    })
+    if (error) throw error
+    return data as { sale_id: string; invoice_number: string; total: number; tax_total: number; duplicate: boolean }
+  },
+
   async createSale(input: CreateSaleInput): Promise<{ sale_id: string; invoice_number: string; total: number; tax_total: number; duplicate: boolean }> {
     const requestHash = await computeRequestHash({
       customerId: input.customerId ?? null,
