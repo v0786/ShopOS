@@ -12,10 +12,18 @@ export type RestaurantTable = {
   id: string; organization_id: string; store_id: string; table_number: string;
   seats: number; status: 'available' | 'occupied' | 'reserved'
 }
+export type RestaurantOrderLine = {
+  item_name_snapshot: string
+  quantity: number
+  unit_price: number
+  line_total: number
+  inventory_product_id: string | null
+}
 export type RestaurantOrder = {
   id: string; idempotency_key: string; order_number: number; order_type: 'dine_in' | 'takeaway' | 'delivery';
   status: 'placed' | 'preparing' | 'ready' | 'served' | 'cancelled';
   customer_name: string; total: number; created_at: string; table_id: string | null
+  lines: RestaurantOrderLine[]
 }
 export type ClinicPatient = {
   id: string; patient_number: number; full_name: string; phone: string;
