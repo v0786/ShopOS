@@ -309,7 +309,7 @@ REVOKE ALL ON public.restaurant_recipe_lines FROM PUBLIC,anon,authenticated;
 GRANT SELECT ON public.restaurant_recipes,public.restaurant_recipe_lines TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.save_restaurant_recipe(p_organization_id uuid,p_store_id uuid,p_menu_item_id uuid,p_instructions text,p_lines jsonb)
-RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $
+RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
 DECLARE v_recipe_id uuid; v_line jsonb; v_product_id uuid; v_qty numeric; v_precision smallint; v_menu_product uuid; v_menu_price numeric;
 BEGIN
   IF auth.uid() IS NULL OR NOT public.has_org_role(p_organization_id,ARRAY['owner','admin'])
@@ -344,7 +344,7 @@ BEGIN
     WHERE p.organization_id=p_organization_id AND p.id=v_product_id;
   END LOOP;
   RETURN v_recipe_id;
-END $;
+END $$;
 REVOKE ALL ON FUNCTION public.save_restaurant_recipe(uuid,uuid,uuid,text,jsonb) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.save_restaurant_recipe(uuid,uuid,uuid,text,jsonb) TO authenticated;
 
@@ -401,7 +401,7 @@ RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
-AS $
+AS $$
 DECLARE
   v_existing record;
   v_settings record;
