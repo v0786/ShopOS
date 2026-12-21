@@ -89,6 +89,18 @@ export const industryService = {
       if(error) throw error
       return (data||[]).map(row=>({...row,amount:Number(row.amount)})) as GrocerySupplierLedgerEntry[]
     },
+    async updateSupplier(input:{organizationId:string;supplierId:string;name:string;phone?:string;email?:string;address?:string;gstin?:string}):Promise<void>{
+      const {error}=await supabase.from('suppliers').update({
+        name:input.name.trim(),phone:input.phone?.trim()||'',email:input.email?.trim()||'',
+        address:input.address?.trim()||'',gstin:input.gstin?.trim().toUpperCase()||'',
+      }).eq('organization_id',input.organizationId).eq('id',input.supplierId)
+      if(error) throw error
+    },
+    async archiveSupplier(organizationId:string,supplierId:string):Promise<void>{
+      const {error}=await supabase.from('suppliers').update({is_active:false})
+        .eq('organization_id',organizationId).eq('id',supplierId)
+      if(error) throw error
+    },
     async createSupplier(input: { organizationId: string; name: string; phone?: string; email?: string; address?: string; gstin?: string }): Promise<void> {
       const { error } = await supabase.from('suppliers').insert({
         organization_id:input.organizationId,name:input.name.trim(),phone:input.phone?.trim()||'',
