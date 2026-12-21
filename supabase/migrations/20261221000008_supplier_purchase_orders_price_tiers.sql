@@ -352,17 +352,22 @@ CREATE OR REPLACE FUNCTION public.snapshot_sale_line_cost()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $function$
 DECLARE v_recipe_cost numeric(14,4); v_cost_complete boolean; v_has_recipe boolean;
 BEGIN
-  SELECT sum(rl.quantity_per_serving*coalesce(si.average_cost,0)),
-    bool_and(si.average_cost>0 AND si.average_cost_source='receipt_weighted_average')
-  INTO v_recipe_cost,v_cost_complete
-  FROM public.restaurant_menu_items mi
-  JOIN public.restaurant_recipes r ON r.organization_id=mi.organization_id AND r.menu_item_id=mi.id
-    AND r.organization_id=NEW.organization_id AND r.store_id=NEW.store_id AND r.is_active
-  JOIN public.restaurant_recipe_lines rl ON rl.organization_id=r.organization_id AND rl.store_id=r.store_id AND rl.recipe_id=r.id
-  LEFT JOIN public.store_inventory si ON si.organization_id=rl.organization_id AND si.store_id=r.store_id AND si.product_id=rl.ingredient_product_id
-  WHERE mi.organization_id=NEW.organization_id AND mi.inventory_product_id=NEW.product_id;
-  v_has_recipe:=FOUND;
+  SELECT EXISTS(
+    SELECT 1 FROM public.restaurant_menu_items mi
+    JOIN public.restaurant_recipes r ON r.organization_id=mi.organization_id AND r.menu_item_id=mi.id
+      AND r.organization_id=NEW.organization_id AND r.store_id=NEW.store_id AND r.is_active
+    WHERE mi.organization_id=NEW.organization_id AND mi.inventory_product_id=NEW.product_id
+  ) INTO v_has_recipe;
   IF v_has_recipe THEN
+    SELECT sum(rl.quantity_per_serving*coalesce(si.average_cost,0)),
+      bool_and(si.average_cost>0 AND si.average_cost_source='receipt_weighted_average')
+    INTO v_recipe_cost,v_cost_complete
+    FROM public.restaurant_menu_items mi
+    JOIN public.restaurant_recipes r ON r.organization_id=mi.organization_id AND r.menu_item_id=mi.id
+      AND r.organization_id=NEW.organization_id AND r.store_id=NEW.store_id AND r.is_active
+    JOIN public.restaurant_recipe_lines rl ON rl.organization_id=r.organization_id AND rl.store_id=r.store_id AND rl.recipe_id=r.id
+    LEFT JOIN public.store_inventory si ON si.organization_id=rl.organization_id AND si.store_id=r.store_id AND si.product_id=rl.ingredient_product_id
+    WHERE mi.organization_id=NEW.organization_id AND mi.inventory_product_id=NEW.product_id;
     NEW.unit_cost_snapshot:=coalesce(v_recipe_cost,0);
     NEW.cost_source_snapshot:=CASE WHEN coalesce(v_cost_complete,false) THEN 'receipt_weighted_average' ELSE 'legacy_purchase_price' END;
     NEW.cogs_total:=round(NEW.unit_cost_snapshot*NEW.quantity,2);
@@ -413,7 +418,7 @@ DECLARE
   v_recipe_id uuid;
   v_has_recipe boolean := false;
   v_component record;
-  v_component_qty numeric(14,3);
+  v_component_qty numeric(14,6);
   v_component_precision smallint;
   v_line_gross numeric(14,2);
   v_line_net numeric(14,2);
