@@ -169,7 +169,7 @@ export const salesService = {
       reason: input.reason.trim(),
       lines: input.lines,
     })
-    const { data, error } = await supabase.rpc('create_sale_return_idempotent', {
+    const { data, error } = await supabase.rpc('create_sale_return_quantity', {
       p_organization_id: input.organizationId,
       p_store_id: input.storeId,
       p_sale_id: input.saleId,
@@ -180,6 +180,21 @@ export const salesService = {
     })
     if (error) throw error
     return data as { sale_id: string; returned_units: number; duplicate: boolean }
+  },
+
+  async allocateSalePayment(input: { organizationId: string; storeId: string; saleId: string; paymentMethod: SalePaymentMethod; amount: number; externalReference?: string; idempotencyKey: string }): Promise<{ payment_id: string; amount: number; remaining_amount: number; duplicate: boolean }> {
+    const requestHash = await computeRequestHash({
+      saleId: input.saleId, paymentMethod: input.paymentMethod,
+      amount: Number(input.amount.toFixed(2)), externalReference: (input.externalReference || '').trim(),
+    })
+    const { data, error } = await supabase.rpc('allocate_sale_payment', {
+      p_organization_id: input.organizationId, p_store_id: input.storeId,
+      p_sale_id: input.saleId, p_idempotency_key: input.idempotencyKey,
+      p_request_hash: requestHash, p_payment_method: input.paymentMethod,
+      p_amount: input.amount, p_external_reference: (input.externalReference || '').trim(),
+    })
+    if (error) throw error
+    return data as { payment_id: string; amount: number; remaining_amount: number; duplicate: boolean }
   },
 
   async confirmSalePayment(input: ConfirmSalePaymentInput): Promise<{
