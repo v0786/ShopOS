@@ -273,6 +273,12 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
       'supabase/migrations/20261221000010_restaurant_kitchen_stations_tickets.sql'
     ), 'utf8')
     await db.exec(restaurantKitchenTicketsMigration)
+
+    const sharedRefundLedgerMigration = fs.readFileSync(path.resolve(
+      process.cwd(),
+      'supabase/migrations/20261221000011_shared_sale_refund_ledger.sql'
+    ), 'utf8')
+    await db.exec(sharedRefundLedgerMigration)
   }, 30_000)
 
   describe('Universal industry and fractional transaction foundations', () => {
@@ -2029,6 +2035,36 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
       expect((allocated[0] as any).result).toMatchObject({ amount: 20, remaining_amount: 25, duplicate: false })
       const replay = await queryAsUser(APEX_OWNER, allocationSql)
       expect((replay[0] as any).result).toMatchObject({ amount: 20, remaining_amount: 25, duplicate: true })
+
+      const paymentId = (allocated[0] as any).result.payment_id as string
+      await queryAsUser(APEX_OWNER,
+        "SELECT public.confirm_sale_payment('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + paymentId + "','Cash counted and reconciled')")
+
+      const refundSql = "SELECT public.record_sale_refund('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + sale.sale_id + "','" + paymentId + "',10,'cash','CASH-REF-01','Customer requested refund','75000000-0000-0000-0000-000000000008','refund-hash-10') AS result"
+      const refunded = await queryAsUser(APEX_OWNER, refundSql)
+      expect((refunded[0] as any).result).toMatchObject({ amount: 10, payment_remaining: 10, duplicate: false })
+      const refundReplay = await queryAsUser(APEX_OWNER, refundSql)
+      expect((refundReplay[0] as any).result).toMatchObject({ amount: 10, payment_remaining: 10, duplicate: true })
+
+      await queryAsUser(APEX_OWNER,
+        "SELECT public.record_sale_refund('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + sale.sale_id + "','" + paymentId + "',10,'upi','UPI-REF-02','Remaining confirmed amount returned','75000000-0000-0000-0000-000000000009','refund-hash-remaining')")
+      await expect(queryAsUser(APEX_OWNER,
+        "SELECT public.record_sale_refund('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + sale.sale_id + "','" + paymentId + "',0.01,'cash','','Over-refund attempt','75000000-0000-0000-0000-000000000010','refund-hash-over')"
+      )).rejects.toThrow(/exceeds the confirmed payment remaining amount/)
+
+      const unpaidAllocation = await queryAsUser(APEX_OWNER,
+        "SELECT public.allocate_sale_payment('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + sale.sale_id + "','75000000-0000-0000-0000-000000000011','payment-hash-unverified','cash',5,NULL) AS result")
+      const unverifiedPaymentId = (unpaidAllocation[0] as any).result.payment_id as string
+      await expect(queryAsUser(APEX_OWNER,
+        "SELECT public.record_sale_refund('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + sale.sale_id + "','" + unverifiedPaymentId + "',1,'cash','','Unverified payment must not refund','75000000-0000-0000-0000-000000000012','refund-hash-unverified')"
+      )).rejects.toThrow(/Only confirmed\/settled payments can be refunded/)
+
+      const refundSummary = await queryAsUser(APEX_OWNER,
+        "SELECT count(*)::integer AS count,sum(amount)::numeric(14,2) AS total FROM public.sale_refunds WHERE organization_id='" + APEX_ORG + "' AND sale_id='" + sale.sale_id + "'")
+      expect(refundSummary[0]).toEqual({ count: 2, total: '20.00' })
+      const refundedSale = await queryAsUser(APEX_OWNER,
+        "SELECT payment_status FROM public.sales WHERE id='" + sale.sale_id + "'")
+      expect(refundedSale[0].payment_status).toBe('refunded')
       await expect(queryAsUser(APEX_OWNER,
         "SELECT public.allocate_sale_payment('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + sale.sale_id + "','75000000-0000-0000-0000-000000000005','payment-hash-over','cash',26,NULL)"
       )).rejects.toThrow(/exceeds the remaining invoice balance/)
