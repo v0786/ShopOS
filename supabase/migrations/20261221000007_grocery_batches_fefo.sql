@@ -125,7 +125,7 @@ BEGIN
         AND store_id = NEW.store_id
         AND product_id = NEW.product_id
         AND remaining_quantity > 0
-        AND is_sellable = true
+        AND (v_include_expired OR is_sellable = true)
         AND (v_include_expired OR expires_on IS NULL OR expires_on >= current_date)
       ORDER BY
         CASE WHEN expires_on IS NULL THEN 1 ELSE 0 END,
@@ -287,6 +287,9 @@ BEGIN
   IF NOT FOUND THEN RAISE EXCEPTION 'Stock batch not found' USING ERRCODE = 'P0002'; END IF;
   IF v_batch.remaining_quantity <= 0 THEN
     RAISE EXCEPTION 'An empty batch cannot be released' USING ERRCODE = '23514';
+  END IF;
+  IF v_batch.source_type NOT IN ('return','transfer_in','adjustment') OR v_batch.is_sellable THEN
+    RAISE EXCEPTION 'Only quarantined return, transfer or adjustment batches can be released' USING ERRCODE = '23514';
   END IF;
   IF p_manufactured_on IS NOT NULL AND p_expires_on IS NOT NULL
     AND p_expires_on < p_manufactured_on THEN
