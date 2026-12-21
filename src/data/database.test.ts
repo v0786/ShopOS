@@ -222,7 +222,7 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
 
     const fractionalInventoryMigration = fs.readFileSync(path.resolve(
       process.cwd(),
-      'supabase/migrations/20261221000001_fractional_inventory_and_transfers.sql'
+      'supabase/migrations/20261221000002_fractional_inventory_and_transfers.sql'
     ), 'utf8')
     await db.exec(fractionalInventoryMigration)
   }, 30_000)
