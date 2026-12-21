@@ -1,5 +1,5 @@
 import type React from 'react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { CalendarDays, ChefHat, CircleAlert, Clock3, Plus, RefreshCw, ShoppingBasket, Stethoscope, Utensils, Users } from 'lucide-react'
 import { industryService, type ClinicAppointment, type ClinicPatient, type GroceryStockRow, type RestaurantMenuItem, type RestaurantOrder, type RestaurantTable } from '../features/industry/industryService'
 import { inventoryService } from '../features/catalog/inventoryService'
@@ -15,12 +15,14 @@ const today = new Date().toISOString().slice(0, 10)
 const canManage = (role: OrgRole) => role === 'owner' || role === 'admin'
 
 function useLoad<T>(load: () => Promise<T>, deps: unknown[]) {
+  const loadRef = useRef(load)
+  loadRef.current = load
   const [data, setData] = useState<T | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const refresh = useCallback(async () => {
     setLoading(true); setError('')
-    try { setData(await load()) } catch (e) { setError(e instanceof Error ? e.message : 'Could not load records.') }
+    try { setData(await loadRef.current()) } catch (e) { setError(e instanceof Error ? e.message : 'Could not load records.') }
     finally { setLoading(false) }
   // The caller controls refresh when its stable identifiers change.
   // eslint-disable-next-line react-hooks/exhaustive-deps
