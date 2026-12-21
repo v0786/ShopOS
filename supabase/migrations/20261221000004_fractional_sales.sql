@@ -29,7 +29,7 @@ DECLARE
   v_line jsonb;
   v_inv record;
   v_product_id uuid;
-  v_qty numeric(14,3);
+  v_qty numeric;
   v_discount numeric(14,2);
   v_unit_price numeric(14,2);
   v_line_gross numeric(14,2);
@@ -147,7 +147,7 @@ BEGIN
     ORDER BY (elem->>'product_id')::uuid
   LOOP
     v_product_id := (v_line->>'product_id')::uuid;
-    v_qty := (v_line->>'quantity')::numeric(14,3);
+    v_qty := (v_line->>'quantity')::numeric;
     v_discount := coalesce((v_line->>'discount_amount')::numeric(14,2), 0);
 
     IF v_product_id IS NULL OR v_qty IS NULL OR v_qty <= 0 OR v_discount < 0 THEN
