@@ -219,7 +219,7 @@ CREATE OR REPLACE FUNCTION public.create_restaurant_order(
   p_customer_name text,p_notes text,p_lines jsonb
 )
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
-DECLARE v_order_id uuid; v_line record; v_item public.restaurant_menu_items%ROWTYPE;
+DECLARE v_order_id uuid; v_line record; v_item public.restaurant_menu_items%ROWTYPE; v_locked_table uuid;
   v_subtotal numeric(14,2):=0; v_line_total numeric(14,2); v_count integer:=0; v_number bigint;
 BEGIN
   IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Not authenticated' USING ERRCODE='28000'; END IF;
@@ -228,11 +228,15 @@ BEGIN
     OR jsonb_typeof(p_lines)<>'array' OR jsonb_array_length(p_lines)=0 THEN
     RAISE EXCEPTION 'Order type and non-empty order lines are required' USING ERRCODE='22023';
   END IF;
-  IF p_order_type='dine_in' AND (p_table_id IS NULL OR NOT EXISTS (
-    SELECT 1 FROM public.restaurant_tables WHERE organization_id=p_organization_id AND store_id=p_store_id
-      AND id=p_table_id AND status='available' FOR UPDATE
-  )) THEN RAISE EXCEPTION 'Choose an available table for dine-in' USING ERRCODE='23514'; END IF;
-  IF p_order_type<>'dine_in' AND p_table_id IS NOT NULL THEN RAISE EXCEPTION 'Only dine-in orders can reserve a table' USING ERRCODE='22023'; END IF;
+  IF p_order_type='dine_in' THEN
+    IF p_table_id IS NULL THEN RAISE EXCEPTION 'Choose an available table for dine-in' USING ERRCODE='23514'; END IF;
+    SELECT id INTO v_locked_table FROM public.restaurant_tables
+    WHERE organization_id=p_organization_id AND store_id=p_store_id
+      AND id=p_table_id AND status='available' FOR UPDATE;
+    IF NOT FOUND THEN RAISE EXCEPTION 'Choose an available table for dine-in' USING ERRCODE='23514'; END IF;
+  ELSIF p_table_id IS NOT NULL THEN
+    RAISE EXCEPTION 'Only dine-in orders can reserve a table' USING ERRCODE='22023';
+  END IF;
 
   FOR v_line IN SELECT (value->>'menu_item_id')::uuid AS item_id,(value->>'quantity')::numeric AS quantity
     FROM jsonb_array_elements(p_lines) ORDER BY (value->>'menu_item_id')::uuid
