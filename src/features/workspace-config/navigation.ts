@@ -9,11 +9,14 @@ import {
   Settings,
   ShoppingBag,
   Smartphone,
+  Utensils,
+  Stethoscope,
   UsersRound,
   type LucideIcon,
 } from 'lucide-react'
 import type { ComponentType } from 'react'
 import type { OrgRole } from '../../types/database'
+import { GroceryWorkspaceScreen, RestaurantWorkspaceScreen, ClinicWorkspaceScreen } from '../../components/IndustryWorkspace'
 import type {
   ModuleDefinition,
   NavigationGroup,
@@ -75,6 +78,9 @@ export const navigationAdapters: readonly NavigationAdapter[] = [
   { moduleId: 'mobile_shop.customers_demo', navigationKey: 'customers', hash: 'customers', icon: UsersRound, screen: { kind: 'retail', section: 'Customers' }, legacy: { name: 'Customers', description: 'Customer contacts, purchase history and warranty follow-ups.', group: 'primary', sortOrder: 60 } },
   { moduleId: 'mobile_shop.reports_demo', navigationKey: 'reports', hash: 'reports', icon: ChartNoAxesColumnIncreasing, screen: { kind: 'retail', section: 'Reports' }, legacy: { name: 'Reports', description: 'Sales and stock performance across your business.', group: 'primary', sortOrder: 70 } },
   { moduleId: 'mobile_shop.finance_partners_demo', navigationKey: 'finance_partners', hash: 'finance-partners', icon: Handshake, screen: { kind: 'retail', section: 'Finance Partners' }, legacy: { name: 'Finance Partners', description: 'Manage shop finance partner arrangements.', group: 'primary', sortOrder: 80 } },
+  { moduleId: 'grocery.workspace', navigationKey: 'grocery', hash: 'grocery', icon: ShoppingBag, screen: { kind: 'custom', component: GroceryWorkspaceScreen }, legacy: { name: 'Grocery', description: 'Products, measured stock and purchase receipts.', group: 'primary', sortOrder: 15 } },
+  { moduleId: 'restaurant.workspace', navigationKey: 'restaurant', hash: 'restaurant', icon: Utensils, screen: { kind: 'custom', component: RestaurantWorkspaceScreen }, legacy: { name: 'Restaurant', description: 'Menu, tables, orders and kitchen queue.', group: 'primary', sortOrder: 15 } },
+  { moduleId: 'clinic.workspace', navigationKey: 'clinic', hash: 'clinic', icon: Stethoscope, screen: { kind: 'custom', component: ClinicWorkspaceScreen }, legacy: { name: 'Clinic', description: 'Patient registration and appointments.', group: 'primary', sortOrder: 15 } },
   { moduleId: 'core.workspace_settings', navigationKey: 'settings', hash: 'settings', icon: Settings, screen: { kind: 'settings' }, legacy: { name: 'Settings', description: 'Your profile and workspace settings.', group: 'general', sortOrder: 900 } },
   { moduleId: 'core.help', navigationKey: 'help', hash: 'help', icon: LifeBuoy, screen: { kind: 'help' }, legacy: { name: 'Help', description: 'Workspace guidance.', group: 'general', sortOrder: 920 } },
 ]
