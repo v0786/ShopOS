@@ -80,7 +80,7 @@ DECLARE
   v_unit jsonb;
   v_product public.products%ROWTYPE;
   v_product_id uuid;
-  v_qty numeric(14,3);
+  v_qty numeric;
   v_unit_cost numeric(14,2);
   v_line_count integer := 0;
 BEGIN
@@ -266,11 +266,11 @@ DECLARE
   v_line record;
   v_product public.products%ROWTYPE;
   v_qty numeric(14,3);
-  v_source_qty numeric(14,3);
+  v_source_qty numeric;
   v_source_cost numeric(14,4);
   v_destination_qty numeric(14,3);
   v_destination_cost numeric(14,4);
-  v_new_qty numeric(14,3);
+  v_new_qty numeric;
   v_hash text;
   v_line_count integer := 0;
 BEGIN
@@ -333,7 +333,7 @@ BEGIN
 
   FOR v_line IN
     SELECT (item->>'product_id')::uuid AS product_id,
-      sum((item->>'quantity')::numeric)::numeric(14,3) AS quantity
+      sum((item->>'quantity')::numeric) AS quantity
     FROM jsonb_array_elements(p_lines) AS item
     GROUP BY (item->>'product_id')::uuid
     ORDER BY (item->>'product_id')::uuid
