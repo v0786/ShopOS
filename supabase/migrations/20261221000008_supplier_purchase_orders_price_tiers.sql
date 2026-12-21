@@ -62,6 +62,16 @@ CREATE UNIQUE INDEX supplier_ledger_source_unique
 CREATE INDEX supplier_ledger_supplier_date_idx
   ON public.supplier_ledger_entries(organization_id,store_id,supplier_id,created_at DESC);
 
+CREATE OR REPLACE VIEW public.supplier_balance_summary WITH (security_invoker=true) AS
+SELECT organization_id,store_id,supplier_id,
+  coalesce(sum(amount),0)::numeric(14,2) AS outstanding_balance,
+  coalesce(sum(amount) FILTER(WHERE entry_type='purchase'),0)::numeric(14,2) AS purchases_total,
+  coalesce(-sum(amount) FILTER(WHERE entry_type='payment'),0)::numeric(14,2) AS payments_total,
+  max(created_at) AS last_activity_at
+FROM public.supplier_ledger_entries
+GROUP BY organization_id,store_id,supplier_id;
+GRANT SELECT ON public.supplier_balance_summary TO authenticated;
+
 CREATE TABLE public.product_price_tiers (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   organization_id uuid NOT NULL,
@@ -78,6 +88,21 @@ CREATE TABLE public.product_price_tiers (
 );
 CREATE INDEX product_price_tiers_lookup_idx
   ON public.product_price_tiers(organization_id,store_id,product_id,tier_code,minimum_quantity DESC);
+CREATE OR REPLACE FUNCTION public.validate_product_price_tier()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $
+DECLARE v_precision smallint;
+BEGIN
+  SELECT quantity_decimal_places INTO v_precision FROM public.products
+  WHERE organization_id=NEW.organization_id AND id=NEW.product_id AND is_active;
+  IF NOT FOUND OR round(NEW.minimum_quantity,coalesce(v_precision,0))<>NEW.minimum_quantity THEN
+    RAISE EXCEPTION 'Price tier quantity precision exceeds the product unit precision' USING ERRCODE='22023';
+  END IF;
+  RETURN NEW;
+END $;
+CREATE TRIGGER product_price_tier_precision_guard
+BEFORE INSERT OR UPDATE ON public.product_price_tiers
+FOR EACH ROW EXECUTE FUNCTION public.validate_product_price_tier();
+
 
 ALTER TABLE public.purchase_orders ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.purchase_order_lines ENABLE ROW LEVEL SECURITY;
