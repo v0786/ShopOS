@@ -48,7 +48,7 @@ function requirePositiveFinite(value: number, label: string): void {
 
 function requireThreeDecimalPlaces(value: number, label: string): void {
   // The database stores up to three decimal places. Reject rather than silently round.
-  if (Math.round(value * 1000) !== value * 1000) {
+  if (Math.abs(value * 1000 - Math.round(value * 1000)) > 1e-8) {
     throw new Error(label + ' can have at most three decimal places.')
   }
 }
@@ -175,7 +175,7 @@ export const fractionalInventoryService = {
       if (!line.productId) throw new Error('Every transfer line needs a product.')
       requirePositiveFinite(line.quantity, 'Transfer quantity')
       requireThreeDecimalPlaces(line.quantity, 'Transfer quantity')
-      totals.set(line.productId, (totals.get(line.productId) ?? 0) + line.quantity)
+      totals.set(line.productId, Number(((totals.get(line.productId) ?? 0) + line.quantity).toFixed(3)))
     }
     const lines = [...totals.entries()]
       .map(([product_id, quantity]) => ({ product_id, quantity }))
