@@ -538,8 +538,11 @@ BEGIN
     END IF;
 
     IF v_tracked THEN
-      IF v_line.unit_ids IS NULL OR jsonb_typeof(v_line.unit_ids)<>'array' OR jsonb_array_length(v_line.unit_ids)<>v_line.quantity THEN
+      IF v_line.unit_ids IS NULL OR jsonb_typeof(v_line.unit_ids)<>'array' THEN
         RAISE EXCEPTION 'Select each returned serial/IMEI unit' USING ERRCODE='22023';
+      END IF;
+      IF jsonb_array_length(v_line.unit_ids)<>v_line.quantity THEN
+        RAISE EXCEPTION 'Returned unit count must match the return quantity' USING ERRCODE='22023';
       END IF;
       SELECT array_agg(DISTINCT value::uuid) INTO v_unit_ids FROM jsonb_array_elements_text(v_line.unit_ids);
       IF coalesce(cardinality(v_unit_ids),0)<>jsonb_array_length(v_line.unit_ids) THEN
