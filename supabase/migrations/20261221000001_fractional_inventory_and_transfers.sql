@@ -97,8 +97,8 @@ BEGIN
   END IF;
   IF p_idempotency_key IS NULL OR coalesce(trim(p_request_hash), '') = ''
     OR coalesce(trim(p_supplier_name), '') = '' OR coalesce(trim(p_invoice_number), '') = ''
-    OR p_invoice_date IS NULL OR p_intake_method NOT IN ('manual','tally','scan')
-    OR jsonb_typeof(p_lines) <> 'array' OR jsonb_array_length(p_lines)=0 THEN
+    OR p_invoice_date IS NULL OR p_intake_method IS NULL OR p_intake_method NOT IN ('manual','tally','scan')
+    OR p_lines IS NULL OR jsonb_typeof(p_lines) <> 'array' OR jsonb_array_length(p_lines)=0 THEN
     RAISE EXCEPTION 'Receipt header and non-empty lines are required' USING ERRCODE = '22023';
   END IF;
   IF p_supplier_id IS NOT NULL AND NOT EXISTS (
@@ -214,7 +214,7 @@ BEGIN
   IF NOT public.has_workspace_entitlement(p_organization_id,'inventory') THEN
     RAISE EXCEPTION 'Workspace inventory entitlement is unavailable' USING ERRCODE = '42501';
   END IF;
-  IF p_quantity_delta=0 OR p_reason IS NULL OR length(trim(p_reason))<3 THEN
+  IF p_quantity_delta IS NULL OR p_quantity_delta=0 OR p_reason IS NULL OR length(trim(p_reason))<3 THEN
     RAISE EXCEPTION 'Non-zero quantity and an adjustment reason are required' USING ERRCODE = '22023';
   END IF;
   SELECT * INTO v_product FROM public.products
@@ -292,7 +292,7 @@ BEGIN
     RAISE EXCEPTION 'Workspace inventory entitlement is unavailable' USING ERRCODE = '42501';
   END IF;
   IF p_idempotency_key IS NULL OR p_reason IS NULL OR length(trim(p_reason))<3
-    OR jsonb_typeof(p_lines)<>'array' OR jsonb_array_length(p_lines)=0 THEN
+    OR p_lines IS NULL OR jsonb_typeof(p_lines)<>'array' OR jsonb_array_length(p_lines)=0 THEN
     RAISE EXCEPTION 'Transfer key, reason and non-empty lines are required' USING ERRCODE = '22023';
   END IF;
 
