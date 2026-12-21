@@ -68,9 +68,11 @@ RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $gua
 DECLARE v_balance numeric(14,2);
 BEGIN
   IF OLD.is_active AND NOT NEW.is_active THEN
-    SELECT coalesce(sum(amount),0) INTO v_balance FROM public.supplier_ledger_entries
-    WHERE organization_id=OLD.organization_id AND supplier_id=OLD.id;
-    IF abs(v_balance)>0.009 THEN
+    IF EXISTS(
+      SELECT 1 FROM public.supplier_ledger_entries
+      WHERE organization_id=OLD.organization_id AND supplier_id=OLD.id
+      GROUP BY store_id HAVING abs(sum(amount))>0.009
+    ) THEN
       RAISE EXCEPTION 'Supplier has outstanding balances and cannot be archived' USING ERRCODE='23514';
     END IF;
     IF EXISTS(SELECT 1 FROM public.purchase_orders
