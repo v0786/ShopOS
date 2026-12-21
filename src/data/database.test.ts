@@ -1949,6 +1949,46 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
       expect(lines[0].quantity).toBe('0.750')
     })
 
+    it('posts idempotent fractional returns and allocates deferred payments without over-collection', async () => {
+      const productId = '74000000-0000-0000-0000-000000000003'
+      await queryAsUser(APEX_OWNER,
+        "INSERT INTO public.products (id,organization_id,name,unit,is_taxable,default_selling_price,default_purchase_price) VALUES ('" + productId + "','" + APEX_ORG + "','Loose Dal','kg',false,60,40)")
+      await queryAsUser(APEX_OWNER,
+        "INSERT INTO public.store_inventory (organization_id,store_id,product_id,quantity_on_hand,reorder_level,selling_price,purchase_price,is_available) VALUES ('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + productId + "',3.5,0,60,40,true)")
+
+      const created = await queryAsUser(APEX_OWNER,
+        "SELECT public.create_sale_quantity('" + APEX_ORG + "','" + APEX_STORE_DT + "',NULL,'Walk-in customer','','','','','cash','75000000-0000-0000-0000-000000000003','deferred-fractional-sale',$1::jsonb,'[]'::jsonb) AS sale",
+        [JSON.stringify([{ product_id: productId, quantity: 0.75 }])])
+      const sale = (created[0] as any).sale
+      expect(Number(sale.total)).toBe(45)
+
+      const allocationSql = "SELECT public.allocate_sale_payment('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + sale.sale_id + "','75000000-0000-0000-0000-000000000004','payment-hash-20','cash',20,NULL) AS result"
+      const allocated = await queryAsUser(APEX_OWNER, allocationSql)
+      expect((allocated[0] as any).result).toMatchObject({ amount: 20, remaining_amount: 25, duplicate: false })
+      const replay = await queryAsUser(APEX_OWNER, allocationSql)
+      expect((replay[0] as any).result).toMatchObject({ amount: 20, remaining_amount: 25, duplicate: true })
+      await expect(queryAsUser(APEX_OWNER,
+        "SELECT public.allocate_sale_payment('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + sale.sale_id + "','75000000-0000-0000-0000-000000000005','payment-hash-over','cash',26,NULL)"
+      )).rejects.toThrow(/exceeds the remaining invoice balance/)
+
+      const returnSql = "SELECT public.create_sale_return_quantity('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + sale.sale_id + "','Customer returned loose quantity','75000000-0000-0000-0000-000000000006','return-hash-25',$1::jsonb) AS result"
+      const returned = await queryAsUser(APEX_OWNER, returnSql, [JSON.stringify([{ product_id: productId, quantity: 0.25 }])])
+      expect((returned[0] as any).result).toMatchObject({ returned_units: 0.25, duplicate: false })
+      const returnReplay = await queryAsUser(APEX_OWNER, returnSql, [JSON.stringify([{ product_id: productId, quantity: 0.25 }])])
+      expect((returnReplay[0] as any).result).toMatchObject({ returned_units: 0.25, duplicate: true })
+      await expect(queryAsUser(APEX_OWNER,
+        "SELECT public.create_sale_return_quantity('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + sale.sale_id + "','Excess return','75000000-0000-0000-0000-000000000007','return-hash-excess',$1::jsonb)",
+        [JSON.stringify([{ product_id: productId, quantity: 0.6 }])])
+      ).rejects.toThrow(/exceeds remaining sold quantity/)
+
+      const finalStock = await queryAsUser(APEX_OWNER,
+        "SELECT quantity_on_hand FROM public.store_inventory WHERE organization_id='" + APEX_ORG + "' AND store_id='" + APEX_STORE_DT + "' AND product_id='" + productId + "'")
+      expect(finalStock[0].quantity_on_hand).toBe('3.000')
+      const returnMovements = await queryAsUser(APEX_OWNER,
+        "SELECT count(*)::integer AS count FROM public.stock_movements WHERE organization_id='" + APEX_ORG + "' AND store_id='" + APEX_STORE_DT + "' AND source_type='sale_return' AND source_id='" + sale.sale_id + "'")
+      expect(returnMovements[0].count).toBe(1)
+    })
+
     it('rejects sale quantities beyond the configured product precision', async () => {
       const productId = '74000000-0000-0000-0000-000000000002'
       await queryAsUser(APEX_OWNER,
