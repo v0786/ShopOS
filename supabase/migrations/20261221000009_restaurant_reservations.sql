@@ -75,6 +75,8 @@ BEGIN
     RAISE EXCEPTION 'Valid guest, table, party size and reservation time are required' USING ERRCODE='22023';
   END IF;
 
+  -- Serialize identical retries even when they race from separate application workers.
+  PERFORM pg_advisory_xact_lock(hashtextextended(p_organization_id::text||':'||p_store_id::text||':reservation:'||p_idempotency_key::text,0));
   SELECT * INTO v_existing FROM public.restaurant_reservations
    WHERE organization_id=p_organization_id AND store_id=p_store_id
      AND idempotency_key=p_idempotency_key;
