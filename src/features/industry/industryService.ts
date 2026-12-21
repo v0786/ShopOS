@@ -21,7 +21,7 @@ export type GroceryStockBatch = {
 }
 export type GrocerySupplier = { id: string; name: string; phone: string; email: string; address: string; gstin: string; is_active: boolean }
 export type GroceryPurchaseOrderLine = { id: string; product_id: string; product_name_snapshot: string; quantity_ordered: number; quantity_received: number; unit_cost: number }
-export type GroceryPurchaseOrder = { id: string; supplier_id: string; order_number: string; status: 'draft'|'approved'|'partially_received'|'received'|'cancelled'; expected_on: string|null; notes: string; created_at: string; lines: GroceryPurchaseOrderLine[] }
+export type GroceryPurchaseOrder = { id: string; supplier_id: string; supplier_name_snapshot:string; order_number: string; status: 'draft'|'approved'|'partially_received'|'received'|'cancelled'; expected_on: string|null; notes: string; created_at: string; lines: GroceryPurchaseOrderLine[] }
 export type GrocerySupplierBalance = { supplier_id:string; outstanding_balance:number; purchases_total:number; payments_total:number; last_activity_at:string|null }
 export type GrocerySupplierLedgerEntry = { id:string; supplier_id:string; entry_type:'purchase'|'payment'|'adjustment'; amount:number; reference:string; created_at:string }
 export type GroceryPriceTier = { id: string; product_id: string; tier_code: 'retail'|'wholesale'; minimum_quantity: number; unit_price: number }
@@ -115,7 +115,7 @@ export const industryService = {
     },
     async listPurchaseOrders(organizationId: string, storeId: string): Promise<GroceryPurchaseOrder[]> {
       const { data, error } = await supabase.from('purchase_orders')
-        .select('id,supplier_id,order_number,status,expected_on,notes,created_at')
+        .select('id,supplier_id,supplier_name_snapshot,order_number,status,expected_on,notes,created_at')
         .eq('organization_id',organizationId).eq('store_id',storeId)
         .order('created_at',{ascending:false}).limit(100)
       if(error) throw error
