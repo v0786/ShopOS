@@ -50,7 +50,7 @@ function GroceryWorkspace({ organizationId, storeId, role }: Props) {
   const purchaseOrders = useLoad<GroceryPurchaseOrder[]>(() => industryService.grocery.listPurchaseOrders(organizationId, storeId), [organizationId, storeId])
   const priceTiers = useLoad<GroceryPriceTier[]>(() => industryService.grocery.listPriceTiers(organizationId, storeId), [organizationId, storeId])
   const [mode, setMode] = useState<'stock' | 'products' | 'receive' | 'billing' | 'returns' | 'batches' | 'suppliers' | 'purchase' | 'pricing'>('stock')
-  const [billingForm, setBillingForm] = useState({ productId: '', barcode: '', quantity: '1', customer: '', phone: '', paymentMethod: 'cash' as SalePaymentMethod })
+  const [billingForm, setBillingForm] = useState({ productId: '', barcode: '', quantity: '1', customer: '', phone: '', paymentMethod: 'cash' as SalePaymentMethod, customerTier: 'retail' as 'retail'|'wholesale' })
   const [deferPayment, setDeferPayment] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -212,12 +212,12 @@ function GroceryWorkspace({ organizationId, storeId, role }: Props) {
       const result = await salesService.createSaleQuantity({
         organizationId, storeId, customerName: billingForm.customer.trim() || 'Walk-in customer',
         customerPhone: billingForm.phone.trim(), customerAddress: '', customerStateCode: '',
-        customerGstin: '', paymentMethod: billingForm.paymentMethod,
+        customerGstin: '', paymentMethod: billingForm.paymentMethod, customerTier: billingForm.customerTier,
         idempotencyKey: crypto.randomUUID(), payments: deferPayment ? [] : null,
         lines: [{ product_id: selected.product_id, quantity }],
       })
       setMessage('Invoice ' + result.invoice_number + ' created · ' + money(result.total))
-      setBillingForm({ productId: '', barcode: '', quantity: '1', customer: '', phone: '', paymentMethod: 'cash' })
+      setBillingForm({ productId: '', barcode: '', quantity: '1', customer: '', phone: '', paymentMethod: 'cash', customerTier: 'retail' })
       setDeferPayment(false)
       await Promise.all([stock.refresh(), sales.refresh(), batches.refresh()])
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not complete sale.') }
@@ -304,6 +304,7 @@ function GroceryWorkspace({ organizationId, storeId, role }: Props) {
         <label>Quantity<input required type="number" min="0.001" step="0.001" value={billingForm.quantity} onChange={e=>setBillingForm({...billingForm,quantity:e.target.value})}/></label>
         <label>Customer name<input value={billingForm.customer} onChange={e=>setBillingForm({...billingForm,customer:e.target.value})} placeholder="Walk-in customer"/></label>
         <label>Phone number<input type="tel" value={billingForm.phone} onChange={e=>setBillingForm({...billingForm,phone:e.target.value})}/></label>
+        <label>Customer price tier<select value={billingForm.customerTier} onChange={e=>setBillingForm({...billingForm,customerTier:e.target.value as 'retail'|'wholesale'})}><option value="retail">Retail</option><option value="wholesale">Wholesale</option></select></label>
         <label>Payment method<select value={billingForm.paymentMethod} onChange={e=>setBillingForm({...billingForm,paymentMethod:e.target.value as SalePaymentMethod})}><option value="cash">Cash</option><option value="upi">UPI</option><option value="card">Card</option><option value="bank_transfer">Bank transfer</option></select></label>
         <label className="industry-check"><input type="checkbox" checked={deferPayment} onChange={e=>setDeferPayment(e.target.checked)}/> Save as unpaid / credit invoice (allocate payment later)</label>
         <button className="industry-button primary" disabled={busy||!(batches.data||[]).some(batch=>batch.is_sellable&&batch.remaining_quantity>0&&(!batch.expires_on||batch.expires_on>=today))}>{busy?'Creating invoice…':'Create invoice & deduct stock'}</button>
