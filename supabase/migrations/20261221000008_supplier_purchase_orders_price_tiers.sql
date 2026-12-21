@@ -65,7 +65,6 @@ CREATE INDEX supplier_ledger_supplier_date_idx
 
 CREATE OR REPLACE FUNCTION public.guard_supplier_archive()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $guard$ 
-DECLARE v_balance numeric(14,2);
 BEGIN
   IF OLD.is_active AND NOT NEW.is_active THEN
     IF EXISTS(
