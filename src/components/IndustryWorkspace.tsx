@@ -45,12 +45,12 @@ function GroceryWorkspace({ organizationId, storeId, role }: Props) {
   const products = useLoad(() => productService.listForOrganization(organizationId), [organizationId])
   const sales = useLoad<SaleRecord[]>(() => salesService.listSales(organizationId, storeId), [organizationId, storeId])
   const [mode, setMode] = useState<'stock' | 'products' | 'receive' | 'billing' | 'returns'>('stock')
-  const [billingForm, setBillingForm] = useState({ productId: '', quantity: '1', customer: '', phone: '', paymentMethod: 'cash' as SalePaymentMethod })
+  const [billingForm, setBillingForm] = useState({ productId: '', barcode: '', quantity: '1', customer: '', phone: '', paymentMethod: 'cash' as SalePaymentMethod })
   const [deferPayment, setDeferPayment] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
-  const [productForm, setProductForm] = useState({ name: '', sku: '', unit: 'kg', sellingPrice: '0' })
+  const [productForm, setProductForm] = useState({ name: '', sku: '', barcode: '', unit: 'kg', sellingPrice: '0' })
   const [receiptForm, setReceiptForm] = useState({ productId: '', quantity: '1', unitCost: '0', supplier: '', invoice: '' })
   const [returnForm, setReturnForm] = useState({ saleId: '', productId: '', quantity: '1', reason: '' })
   const [paymentForm, setPaymentForm] = useState({ saleId: '', amount: '', method: 'cash' as SalePaymentMethod, reference: '' })
@@ -60,17 +60,30 @@ function GroceryWorkspace({ organizationId, storeId, role }: Props) {
     event.preventDefault(); setBusy(true); setError(''); setMessage('')
     try {
       await industryService.grocery.createProduct({
-        organizationId, name: productForm.name, sku: productForm.sku, barcode: '',
+        organizationId, name: productForm.name, sku: productForm.sku, barcode: productForm.barcode,
         brand: '', model: '', variant: '', unit: productForm.unit, hsn: '',
         isTaxable: false, gstRate: null, tracksImei: false, tracksSerial: false,
         sellingPrice: Number(productForm.sellingPrice),
       })
-      setProductForm({ name: '', sku: '', unit: 'kg', sellingPrice: '0' })
+      setProductForm({ name: '', sku: '', barcode: '', unit: 'kg', sellingPrice: '0' })
       setMessage('Product added to your shared catalogue.')
       await products.refresh()
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not create product.') }
     finally { setBusy(false) }
   }
+  const matchGroceryBarcode = (rawValue: string) => {
+    const barcode = rawValue.trim()
+    if (!barcode) return
+    const product = (products.data || []).find(item => item.barcode?.trim() === barcode)
+    const available = (stock.data || []).find(row => row.product_id === product?.id && Number(row.quantity_on_hand) > 0)
+    if (!product || !available) {
+      setError(product ? 'This barcode product has no available stock in this branch.' : 'No product matches barcode ' + barcode + '.')
+      return
+    }
+    setError('')
+    setBillingForm(current => ({ ...current, productId: product.id, barcode: '' }))
+  }
+
   const receive = async (event: React.FormEvent) => {
     event.preventDefault(); setBusy(true); setError(''); setMessage('')
     try {
@@ -154,11 +167,12 @@ function GroceryWorkspace({ organizationId, storeId, role }: Props) {
       </div>
     </>}
     {mode==='products' && <div className="industry-two-col"><div className="industry-card"><div className="industry-card-head"><div><h3>Product catalogue</h3><p>Products are shared across your organization's branches.</p></div></div>{products.loading?<p className="industry-muted">Loading products…</p>:<div className="industry-list">{(products.data||[]).map(product=><div className="industry-list-row" key={product.id}><div><strong>{product.name}</strong><small>{product.sku||'No SKU'} · {product.unit}</small></div><b>{money(product.default_selling_price)}</b></div>)}{!products.data?.length&&<p className="industry-empty">No products yet.</p>}</div>}</div>
-      {admin&&<form className="industry-card industry-form" onSubmit={createProduct}><h3>Add a product</h3><label>Product name<input required value={productForm.name} onChange={e=>setProductForm({...productForm,name:e.target.value})}/></label><label>SKU / code<input value={productForm.sku} onChange={e=>setProductForm({...productForm,sku:e.target.value})}/></label><label>Measurement unit<select value={productForm.unit} onChange={e=>setProductForm({...productForm,unit:e.target.value})}>{['piece','pack','kg','g','litre','ml','dozen'].map(unit=><option key={unit}>{unit}</option>)}</select></label><label>Selling price (₹)<input type="number" min="0" step="0.01" value={productForm.sellingPrice} onChange={e=>setProductForm({...productForm,sellingPrice:e.target.value})}/></label><button className="industry-button primary" disabled={busy}>{busy?'Saving…':'Add product'}</button></form>}</div>}
+      {admin&&<form className="industry-card industry-form" onSubmit={createProduct}><h3>Add a product</h3><label>Product name<input required value={productForm.name} onChange={e=>setProductForm({...productForm,name:e.target.value})}/></label><label>SKU / code<input value={productForm.sku} onChange={e=>setProductForm({...productForm,sku:e.target.value})}/></label><label>Barcode<input inputMode="numeric" value={productForm.barcode} onChange={e=>setProductForm({...productForm,barcode:e.target.value})} placeholder="Scan or enter barcode"/></label><label>Measurement unit<select value={productForm.unit} onChange={e=>setProductForm({...productForm,unit:e.target.value})}>{['piece','pack','kg','g','litre','ml','dozen'].map(unit=><option key={unit}>{unit}</option>)}</select></label><label>Selling price (₹)<input type="number" min="0" step="0.01" value={productForm.sellingPrice} onChange={e=>setProductForm({...productForm,sellingPrice:e.target.value})}/></label><button className="industry-button primary" disabled={busy}>{busy?'Saving…':'Add product'}</button></form>}</div>}
     {mode==='billing' && <div className="industry-two-col">
       <form className="industry-card industry-form" onSubmit={sell}>
         <h3><ShoppingBasket size={17}/> New grocery bill</h3>
         <p>Uses the shared invoice, tax, payment and stock ledger with decimal quantity support.</p>
+        <label>Scan barcode<input value={billingForm.barcode} onChange={e=>setBillingForm({...billingForm,barcode:e.target.value})} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();matchGroceryBarcode(billingForm.barcode)}}} placeholder="Use USB / Bluetooth barcode scanner"/></label>
         <label>Product<select required value={billingForm.productId} onChange={e=>setBillingForm({...billingForm,productId:e.target.value})}><option value="">Choose in-stock product</option>{(stock.data||[]).filter(row=>Number(row.quantity_on_hand)>0).map(row=><option key={row.product_id} value={row.product_id}>{row.product.name} · {row.product.unit} · {Number(row.quantity_on_hand)} available</option>)}</select></label>
         <label>Quantity<input required type="number" min="0.001" step="0.001" value={billingForm.quantity} onChange={e=>setBillingForm({...billingForm,quantity:e.target.value})}/></label>
         <label>Customer name<input value={billingForm.customer} onChange={e=>setBillingForm({...billingForm,customer:e.target.value})} placeholder="Walk-in customer"/></label>
