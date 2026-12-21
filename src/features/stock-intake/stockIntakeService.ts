@@ -122,7 +122,7 @@ export const stockIntakeService = {
       lines: input.lines,
     })
 
-    const { data, error } = await supabase.rpc('post_stock_receipt', {
+    const { data, error } = await supabase.rpc('post_stock_receipt_quantity', {
       p_organization_id: input.organizationId,
       p_store_id: input.storeId,
       p_supplier_name: input.supplierName.trim(),
