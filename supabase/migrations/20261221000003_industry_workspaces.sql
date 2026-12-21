@@ -57,15 +57,22 @@ ON CONFLICT (industry_id,module_id) DO UPDATE SET enabled_by_default=true,sort_o
 -- the underlying shared engines, rather than granting a new bypass entitlement.
 CREATE OR REPLACE FUNCTION public.can_access_workspace_application(p_organization_id uuid,p_application_id text)
 RETURNS boolean LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public AS $$
-DECLARE v_allowed boolean; v_modules text[];
+DECLARE v_allowed boolean; v_modules text[]; v_sub_status text; v_period_end timestamptz; v_grace_end timestamptz;
 BEGIN
   IF auth.uid() IS NOT NULL AND NOT public.is_platform_admin() AND NOT public.is_active_member(p_organization_id) THEN RETURN false; END IF;
   IF p_application_id IN ('core.dashboard','core.workspace_settings','core.workspace_configuration','core.help') THEN RETURN true; END IF;
-  SELECT v.included_applications INTO v_modules
+  SELECT v.included_applications, s.status, s.current_period_end, s.grace_period_ends_at
+  INTO v_modules, v_sub_status, v_period_end, v_grace_end
   FROM public.workspace_subscriptions s
   JOIN public.subscription_plan_versions v ON (v.plan_id,v.version)=(s.plan_id,s.plan_version)
   WHERE s.organization_id=p_organization_id;
-  IF p_application_id=ANY(coalesce(v_modules,ARRAY[]::text[])) THEN RETURN true; END IF;
+  -- Block included applications when the subscription has expired and no grace period remains.
+  IF p_application_id=ANY(coalesce(v_modules,ARRAY[]::text[])) THEN
+    IF v_sub_status NOT IN ('free','trialing','active','contract') THEN RETURN false; END IF;
+    IF v_sub_status='trialing' AND EXISTS(SELECT 1 FROM public.workspace_subscriptions WHERE organization_id=p_organization_id AND trial_ends_at<=now()) THEN RETURN false; END IF;
+    IF v_sub_status IN ('active','contract') AND v_period_end<=now() AND coalesce(v_grace_end,'-infinity'::timestamptz)<=now() THEN RETURN false; END IF;
+    RETURN true;
+  END IF;
   v_allowed := CASE p_application_id
     WHEN 'mobile_shop.inventory_demo' THEN public.workspace_feature_entitled_internal(p_organization_id,'inventory')
     WHEN 'mobile_shop.stock_receiving_demo' THEN public.workspace_feature_entitled_internal(p_organization_id,'inventory')
