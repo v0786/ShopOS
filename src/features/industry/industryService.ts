@@ -4,6 +4,20 @@ import { productService, type CreateProductInput } from '../catalog/productServi
 import { stockIntakeService } from '../stock-intake/stockIntakeService'
 
 export type GroceryStockRow = Awaited<ReturnType<typeof inventoryService.listForStore>>[number]
+export type GroceryStockBatch = {
+  id: string
+  product_id: string
+  receipt_id: string | null
+  batch_code: string
+  supplier_lot: string
+  source_type: 'receipt' | 'opening_balance' | 'adjustment' | 'return' | 'transfer_in'
+  received_quantity: number
+  remaining_quantity: number
+  unit_cost: number
+  manufactured_on: string | null
+  expires_on: string | null
+  received_at: string
+}
 export type RestaurantMenuItem = {
   id: string; organization_id: string; name: string; category: string; price: number; inventory_product_id: string | null;
   prep_station: string; is_available: boolean; created_at: string
@@ -42,6 +56,20 @@ export const industryService = {
     listProducts: productService.listForOrganization,
     createProduct: (input: CreateProductInput) => productService.create(input),
     receiveStock: stockIntakeService.postReceipt,
+    async listBatches(organizationId: string, storeId: string): Promise<GroceryStockBatch[]> {
+      const { data, error } = await supabase.from('stock_batches')
+        .select('id,product_id,receipt_id,batch_code,supplier_lot,source_type,received_quantity,remaining_quantity,unit_cost,manufactured_on,expires_on,received_at')
+        .eq('organization_id', organizationId).eq('store_id', storeId)
+        .order('expires_on', { ascending: true, nullsFirst: false })
+        .order('received_at', { ascending: true })
+      if (error) throw error
+      return (data || []).map(row => ({
+        ...row,
+        received_quantity: Number(row.received_quantity),
+        remaining_quantity: Number(row.remaining_quantity),
+        unit_cost: Number(row.unit_cost),
+      })) as GroceryStockBatch[]
+    },
   },
   restaurant: {
     async listMenu(organizationId: string): Promise<RestaurantMenuItem[]> {
