@@ -126,7 +126,7 @@ RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
-AS $
+AS $function$
 BEGIN
   IF NEW.quantity_on_hand > 0 AND NOT EXISTS (
     SELECT 1 FROM public.stock_batches
@@ -162,7 +162,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$;
+$function$;
 
 CREATE TRIGGER store_inventory_opening_batch
 AFTER INSERT ON public.store_inventory
