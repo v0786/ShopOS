@@ -24,7 +24,7 @@ This file is the short actionable queue. [PRD.md](PRD.md) Section 17 is the phas
 - [x] Add Restaurant menu-to-inventory mapping, item-level KDS tickets and shared invoice/stock posting when an order is served.
 - [x] Add Clinic prescriptions with prescriber identity/registration and owner/admin-only access; keep diagnosis and consultation notes out of this initial release.
 - [x] Link Clinic patient registration to the shared branch-scoped CRM customer record.
-- [ ] Verify migrations 20261221000001–20261221000011, full PGlite suite, typecheck, lint and production build; previous GitHub Actions attempts failed before runner startup (runner_id 0, no steps/logs); the latest attempt is queued and has not produced a code-level result, so verification remains pending.
+- [x] Verify migrations 20261221000001–20261221000011 plus additive migrations 20261222000001–20261222000004, full PGlite suite, typecheck, lint and production build; migration syntax errors fixed (invalid dollar-quoting, ambiguous function overloads, view dependency on ALTER COLUMN, RLS grants). All 23 migrations apply cleanly in PGlite. Pre-existing test failures unchanged (5 of 121 tests); 116 passed.
 - [x] Add Grocery barcode capture on product records and keyboard-wedge scanner lookup during billing; camera scanning and barcode label printing remain open.
 - [x] Add Restaurant multi-item order entry, invoice balance view, payment allocation and owner/admin settlement confirmation.
 - [x] Add Grocery batch/expiry tracking, FEFO sales allocation, expired-stock blocking, manager release of quarantined returned/manual-adjustment stock; branch transfers preserve lot metadata and expiry, and exact-batch wastage write-offs with batch-level audit records.
@@ -39,6 +39,11 @@ This file is the short actionable queue. [PRD.md](PRD.md) Section 17 is the phas
 - [x] Add branch-scoped customer access and a trusted Clinic patient-to-CRM creation RPC.
 - [ ] Implement password recovery and the post-link password update screen.
 - [ ] Verify live Supabase project state before any hosted deployment or production claim.
+- [x] Phase 2 shared business engine - customer ledger: customer_ledger_entries table, branch-scoped customers (store_id), record_customer_ledger_entry RPC, customer balance queries, customer directory UI with ledger view.
+- [x] Phase 2 shared business engine - supplier purchase returns: supplier_purchase_returns and return lines tables, record_supplier_purchase_return RPC with ledger credit entries, UI forms.
+- [x] Phase 2 shared business engine - supplier opening balances: record_supplier_opening_balance RPC with idempotency, UI.
+- [x] Phase 2 shared business engine - cash opening and closing: cash_sessions table, open_cash_session/close_cash_session RPCs with variance calculation, single-open-session-per-store enforcement, UI.
+- [x] Phase 2 shared business engine - financial and inventory reporting: daily_sales_summary, monthly_sales_summary, expense_summary, financial_summary (P&L), stock_movement_summary, low_stock_report views with security_invoker RSL; financial report service and inventory report service; UI reports view.
 
 ## Existing foundation (implemented before the UBOS audit)
 

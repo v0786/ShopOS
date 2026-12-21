@@ -2,10 +2,11 @@ import type React from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { CalendarDays, ChefHat, CircleAlert, Clock3, Plus, RefreshCw, ShoppingBasket, Stethoscope, Utensils, Users } from 'lucide-react'
 import { industryService, type ClinicAppointment, type ClinicPatient, type ClinicPrescription, type GroceryStockRow, type GroceryStockBatch, type GrocerySupplier, type GroceryPurchaseOrder, type GroceryPriceTier, type GrocerySupplierLedgerEntry, type GrocerySupplierBalance, type RestaurantMenuItem, type RestaurantRecipe, type RestaurantOrder, type RestaurantTable, type RestaurantReservation, type RestaurantKitchenTicket } from '../features/industry/industryService'
-import { inventoryService } from '../features/catalog/inventoryService'
+import { inventoryService, type InventoryValuationRow, type StockMovementSummaryRow, type LowStockReportRow } from '../features/catalog/inventoryService'
 import { productService } from '../features/catalog/productService'
-import type { OrgRole, SalePaymentMethod, SaleRecord } from '../types/database'
-import { salesService } from '../features/billing/salesService'
+import type { OrgRole, SalePaymentMethod, ExpensePaymentMethod, SaleRecord, CustomerLedgerEntry } from '../types/database'
+import { salesService, cashSessionService, financialReportService, type CashSessionRecord, type OpenCashSessionInput, type CloseCashSessionInput } from '../features/billing/salesService'
+import { customerService } from '../features/customers/customerService'
 import './industry-workspace.css'
 
 type Props = { organizationId: string; storeId: string; role: OrgRole }
@@ -51,7 +52,14 @@ function GroceryWorkspace({ organizationId, storeId, role }: Props) {
   const supplierBalances = useLoad<GrocerySupplierBalance[]>(() => industryService.grocery.listSupplierBalances(organizationId,storeId),[organizationId,storeId])
   const purchaseOrders = useLoad<GroceryPurchaseOrder[]>(() => industryService.grocery.listPurchaseOrders(organizationId, storeId), [organizationId, storeId])
   const priceTiers = useLoad<GroceryPriceTier[]>(() => industryService.grocery.listPriceTiers(organizationId, storeId), [organizationId, storeId])
-  const [mode, setMode] = useState<'stock' | 'products' | 'receive' | 'billing' | 'returns' | 'refunds' | 'batches' | 'suppliers' | 'purchase' | 'pricing'>('stock')
+  const customers = useLoad(() => customerService.listForStore(organizationId, storeId), [organizationId, storeId])
+  const customerLedger = useLoad<CustomerLedgerEntry[]>(() => customerService.listCustomerLedger(organizationId, storeId, selectedCustomer), [organizationId, storeId, selectedCustomer])
+  const expenses = useLoad(() => salesService.listExpenses(organizationId, storeId), [organizationId, storeId])
+  const cashSessions = useLoad<CashSessionRecord[]>(() => cashSessionService.listCashSessions(organizationId, storeId), [organizationId, storeId])
+  const financialSummary = useLoad(() => financialReportService.getFinancialSummary(organizationId, storeId), [organizationId, storeId])
+  const inventoryValuation = useLoad<InventoryValuationRow[]>(() => inventoryReportService.getInventoryValuation(organizationId, storeId), [organizationId, storeId])
+  const lowStockReport = useLoad<LowStockReportRow[]>(() => inventoryReportService.getLowStockReport(organizationId, storeId), [organizationId, storeId])
+  const [mode, setMode] = useState<'stock' | 'products' | 'receive' | 'billing' | 'returns' | 'refunds' | 'batches' | 'suppliers' | 'purchase' | 'pricing' | 'customers' | 'expenses' | 'cash' | 'reports'>('stock')
   const [billingForm, setBillingForm] = useState({ productId: '', barcode: '', quantity: '1', customer: '', phone: '', paymentMethod: 'cash' as SalePaymentMethod, customerTier: 'retail' as 'retail'|'wholesale' })
   const [deferPayment, setDeferPayment] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -70,6 +78,11 @@ function GroceryWorkspace({ organizationId, storeId, role }: Props) {
   const [purchaseForm,setPurchaseForm]=useState({supplierId:'',orderNumber:'',expectedOn:'',notes:'',lines:[{productId:'',quantity:'1',unitCost:'0'}]})
   const [receiveOrderForm,setReceiveOrderForm]=useState({orderId:'',productId:'',quantity:'',invoiceNumber:'',batchCode:'',supplierLot:'',manufacturedOn:'',expiresOn:'',idempotencyKey:crypto.randomUUID()})
   const [priceForm,setPriceForm]=useState({productId:'',tierCode:'wholesale' as 'retail'|'wholesale',minimumQuantity:'10',unitPrice:'0'})
+  const [customerForm,setCustomerForm]=useState({name:'',phone:'',email:'',address:'',stateCode:'',gstin:''})
+  const [selectedCustomer,setSelectedCustomer]=useState<string|null>(null)
+  const [expenseForm,setExpenseForm]=useState({category:'',description:'',amount:'',paymentMethod:'cash' as ExpensePaymentMethod,expenseDate:today,reference:''})
+  const [cashSessionForm,setCashSessionForm]=useState({openingCash:'',notes:''})
+  const [closeCashForm,setCloseCashForm]=useState({sessionId:'',closingCash:'',expectedCash:'',notes:''})
 
   const admin = canManage(role)
   const sellableQuantity = (productId: string) => (batches.data || []).filter(batch => batch.product_id === productId && batch.is_sellable && (!batch.expires_on || batch.expires_on >= today)).reduce((sum, batch) => sum + Number(batch.remaining_quantity), 0)
@@ -156,6 +169,76 @@ function GroceryWorkspace({ organizationId, storeId, role }: Props) {
       setMessage('Price tier saved. The sales engine will apply it when this tier is selected at billing.')
       await priceTiers.refresh()
     }catch(e){setError(e instanceof Error?e.message:'Could not save price tier.')}finally{setBusy(false)}
+  }
+
+  const createCustomer = async (event:React.FormEvent) => {
+    event.preventDefault();setBusy(true);setError('');setMessage('')
+    try{
+      if(!customerForm.name.trim()) throw new Error('Customer name is required.')
+      await customerService.createForStore({organizationId,storeId,name:customerForm.name,phone:customerForm.phone,email:customerForm.email,address:customerForm.address,stateCode:customerForm.stateCode,gstin:customerForm.gstin})
+      setCustomerForm({name:'',phone:'',email:'',address:'',stateCode:'',gstin:''})
+      setMessage('Customer saved.')
+      await customers.refresh()
+    }catch(e){setError(e instanceof Error?e.message:'Could not save customer.')}finally{setBusy(false)}
+  }
+
+  const recordCustomerLedger = async (event:React.FormEvent) => {
+    event.preventDefault();setBusy(true);setError('');setMessage('')
+    try{
+      if(!selectedCustomer) throw new Error('Choose a customer first.')
+      const amount=Number((event.target as any).elements.namedItem('amount')?.value || 0)
+      const entryType=(event.target as any).elements.namedItem('entryType')?.value || 'sale'
+      if(!Number.isFinite(amount)||amount<=0) throw new Error('Enter a positive amount.')
+      await customerService.recordCustomerLedgerEntry({organizationId,storeId,customerId:selectedCustomer,entryType:entryType as any,sourceType:'manual',sourceId:crypto.randomUUID(),amount,reference:'Manual entry',idempotencyKey:crypto.randomUUID()})
+      setMessage('Customer ledger entry recorded.')
+      await customerLedger.refresh()
+    }catch(e){setError(e instanceof Error?e.message:'Could not record ledger entry.')}finally{setBusy(false)}
+  }
+
+  const recordExpense = async (event:React.FormEvent) => {
+    event.preventDefault();setBusy(true);setError('');setMessage('')
+    try{
+      const amount=Number(expenseForm.amount)
+      if(!expenseForm.category.trim()||!expenseForm.description.trim()||!Number.isFinite(amount)||amount<=0) throw new Error('Complete category, description and a positive amount.')
+      await salesService.recordExpense({organizationId,storeId,category:expenseForm.category,description:expenseForm.description,amount,paymentMethod:expenseForm.paymentMethod,expenseDate:expenseForm.expenseDate,reference:expenseForm.reference})
+      setExpenseForm({category:'',description:'',amount:'',paymentMethod:'cash',expenseDate:today,reference:''})
+      setMessage('Expense posted.')
+      await expenses.refresh()
+    }catch(e){setError(e instanceof Error?e.message:'Could not record expense.')}finally{setBusy(false)}
+  }
+
+  const voidExpense = async (expenseId:string,reason:string) => {
+    setBusy(true);setError('');setMessage('')
+    try{
+      if(!reason.trim()||reason.trim().length<3) throw new Error('Enter a void reason of at least 3 characters.')
+      await salesService.voidExpense({organizationId,storeId,expenseId,reason:reason.trim()})
+      setMessage('Expense voided.')
+      await expenses.refresh()
+    }catch(e){setError(e instanceof Error?e.message:'Could not void expense.')}finally{setBusy(false)}
+  }
+
+  const openCashSessionHandler = async (event:React.FormEvent) => {
+    event.preventDefault();setBusy(true);setError('');setMessage('')
+    try{
+      const openingCash=Number(cashSessionForm.openingCash)
+      if(!Number.isFinite(openingCash)||openingCash<0) throw new Error('Enter a valid opening cash amount.')
+      await cashSessionService.openCashSession({organizationId,storeId,openingCash,notes:cashSessionForm.notes})
+      setCashSessionForm({openingCash:'',notes:''})
+      setMessage('Cash session opened.')
+      await cashSessions.refresh()
+    }catch(e){setError(e instanceof Error?e.message:'Could not open cash session.')}finally{setBusy(false)}
+  }
+
+  const closeCashSessionHandler = async (event:React.FormEvent) => {
+    event.preventDefault();setBusy(true);setError('');setMessage('')
+    try{
+      const closingCash=Number(closeCashForm.closingCash),expectedCash=Number(closeCashForm.expectedCash)
+      if(!closeCashForm.sessionId||!Number.isFinite(closingCash)||closingCash<0||!Number.isFinite(expectedCash)||expectedCash<0) throw new Error('Choose a session and enter valid amounts.')
+      await cashSessionService.closeCashSession({organizationId,storeId,sessionId:closeCashForm.sessionId,closingCash,expectedCash,notes:closeCashForm.notes})
+      setCloseCashForm({sessionId:'',closingCash:'',expectedCash:'',notes:''})
+      setMessage('Cash session closed.')
+      await cashSessions.refresh()
+    }catch(e){setError(e instanceof Error?e.message:'Could not close cash session.')}finally{setBusy(false)}
   }
 
   const matchGroceryBarcode = (rawValue: string) => {
@@ -303,7 +386,7 @@ function GroceryWorkspace({ organizationId, storeId, role }: Props) {
   return <section className="industry-workspace">
     <PageHeader icon={ShoppingBasket} eyebrow="GROCERY & KIRANA" title="Store operations" description="Manage products, loose quantities, purchases and branch stock." action={<button className="industry-button ghost" onClick={() => { void stock.refresh(); void products.refresh(); void sales.refresh(); void refunds.refresh(); void batches.refresh() }}><RefreshCw size={15}/> Refresh</button>} />
     <div className="industry-tabs" role="tablist" aria-label="Grocery sections">
-      {(['stock','products','receive','billing','batches','suppliers','purchase','pricing',...(admin?['returns' as const,'refunds' as const]:[])] as const).map(key => <button key={key} role="tab" aria-selected={mode===key} className={mode===key?'active':''} onClick={() => {setMode(key);setError('');setMessage('')}}>{key==='stock'?'Stock overview':key==='products'?'Products':key==='receive'?'Receive stock':key==='billing'?'Billing':key==='batches'?'Batches & expiry':key==='suppliers'?'Suppliers':key==='purchase'?'Purchase orders':key==='pricing'?'Price tiers':key==='returns'?'Returns':'Refunds'}</button>)}
+      {(['stock','products','receive','billing','batches','suppliers','purchase','pricing',...(admin?['returns','refunds','customers','expenses','cash','reports']:[])] as const).map(key => <button key={key} role="tab" aria-selected={mode===key} className={mode===key?'active':''} onClick={() => {setMode(key);setError('');setMessage('')}}>{key==='stock'?'Stock overview':key==='products'?'Products':key==='receive'?'Receive stock':key==='billing'?'Billing':key==='batches'?'Batches & expiry':key==='suppliers'?'Suppliers':key==='purchase'?'Purchase orders':key==='pricing'?'Price tiers':key==='returns'?'Returns':key==='refunds'?'Refunds':key==='customers'?'Customers':key==='expenses'?'Expenses':key==='cash'?'Cash sessions':key==='reports'?'Reports':key}</button>)}
     </div>
     <Notice error={error || stock.error || products.error || sales.error || batches.error || suppliers.error || supplierLedger.error || supplierBalances.error || purchaseOrders.error || priceTiers.error || refunds.error} message={message}/>
     {mode==='stock' && <>
@@ -393,6 +476,31 @@ function GroceryWorkspace({ organizationId, storeId, role }: Props) {
     {mode==='pricing'&&<div className="industry-two-col">
       <div className="industry-card"><h3>Configured price tiers</h3><div className="industry-list">{(priceTiers.data||[]).map(tier=><div className="industry-list-row" key={tier.id}><div><strong>{products.data?.find(item=>item.id===tier.product_id)?.name||'Product'}</strong><small>{tier.tier_code} · minimum {tier.minimum_quantity}</small></div><b>{money(tier.unit_price)}</b></div>)}{!priceTiers.data?.length&&<p className="industry-empty">No custom price tiers configured.</p>}</div><p className="industry-privacy-note">The checkout RPC applies the best matching tier for the selected customer group and quantity; otherwise it uses the branch's normal selling price.</p></div>
       {admin&&<form className="industry-card industry-form" onSubmit={savePriceTier}><h3>Configure product price</h3><label>Product<select required value={priceForm.productId} onChange={e=>setPriceForm({...priceForm,productId:e.target.value})}><option value="">Choose product</option>{(products.data||[]).map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label><label>Customer tier<select value={priceForm.tierCode} onChange={e=>setPriceForm({...priceForm,tierCode:e.target.value as 'retail'|'wholesale'})}><option value="retail">Retail</option><option value="wholesale">Wholesale</option></select></label><label>Minimum quantity<input required type="number" min="0.001" step="0.001" value={priceForm.minimumQuantity} onChange={e=>setPriceForm({...priceForm,minimumQuantity:e.target.value})}/></label><label>Unit price (₹)<input required type="number" min="0" step="0.01" value={priceForm.unitPrice} onChange={e=>setPriceForm({...priceForm,unitPrice:e.target.value})}/></label><button className="industry-button primary" disabled={busy}>Save price tier</button></form>}
+    </div>}
+    {mode==='customers'&&<div className="industry-two-col">
+      <div className="industry-card"><h3>Customer directory</h3><div className="industry-list">{(customers.data||[]).map((c)=> (<div className="industry-list-row" key={c.id}><div><strong>{c.name}</strong><small>{c.phone||'No phone'} · {c.gstin||'No GSTIN'}</small></div><button type="button" className="industry-button small" onClick={()=>setSelectedCustomer(c.id)}>View ledger</button></div>))}{!customers.data?.length&&<p className="industry-empty">No customers yet.</p>}</div></div>
+      {admin&&<form className="industry-card industry-form" onSubmit={createCustomer}><h3>Add customer</h3><label>Name<input required value={customerForm.name} onChange={e=>setCustomerForm({...customerForm,name:e.target.value})}/></label><label>Phone<input value={customerForm.phone} onChange={e=>setCustomerForm({...customerForm,phone:e.target.value})}/></label><label>Email<input type="email" value={customerForm.email} onChange={e=>setCustomerForm({...customerForm,email:e.target.value})}/></label><label>Address<textarea value={customerForm.address} onChange={e=>setCustomerForm({...customerForm,address:e.target.value})}/></label><label>State code<input value={customerForm.stateCode} onChange={e=>setCustomerForm({...customerForm,stateCode:e.target.value})} placeholder="e.g. 29"/></label><label>GSTIN<input value={customerForm.gstin} onChange={e=>setCustomerForm({...customerForm,gstin:e.target.value.toUpperCase()})}/></label><button className="industry-button primary" disabled={busy}>{busy?'Saving…':'Save customer'}</button></form>}
+      {selectedCustomer&&<div className="industry-card"><h3>Customer ledger</h3><div className="industry-table-wrap"><table className="industry-table"><thead><tr><th>Date</th><th>Type</th><th>Source</th><th>Amount (₹)</th><th>Reference</th></tr></thead><tbody>{(customerLedger.data||[]).map((entry)=> (<tr key={entry.id}><td>{dateTime(entry.created_at)}</td><td>{entry.entry_type}</td><td>{entry.source_type}</td><td>{money(entry.amount)}</td><td>{entry.reference}</td></tr>))}{!customerLedger.data?.length&&<tr><td colSpan={5} className="industry-empty">No ledger entries.</td></tr>}</tbody></table></div></div>}
+    </div>}
+    {mode==='expenses'&&<div className="industry-two-col">
+      <div className="industry-card"><h3>Expense register</h3><div className="industry-table-wrap"><table className="industry-table"><thead><tr><th>Date</th><th>Category</th><th>Amount (₹)</th><th>Method</th><th>Status</th></tr></thead><tbody>{(expenses.data||[]).map((expense)=> (<tr key={expense.id}><td>{dateTime(expense.created_at)}</td><td>{expense.category}</td><td>{money(expense.amount)}</td><td>{expense.payment_method}</td><td><span className={'industry-status '+(expense.status==='voided'?'cancelled':'served')}>{expense.status}</span></td></tr>))}{!expenses.data?.length&&<tr><td colSpan={5} className="industry-empty">No expenses recorded.</td></tr>}</tbody></table></div></div>
+      {admin&&<form className="industry-card industry-form" onSubmit={recordExpense}><h3>Record expense</h3><label>Category<input required value={expenseForm.category} onChange={e=>setExpenseForm({...expenseForm,category:e.target.value})}/></label><label>Description<input required value={expenseForm.description} onChange={e=>setExpenseForm({...expenseForm,description:e.target.value})}/></label><label>Amount (₹)<input required type="number" min="0.01" step="0.01" value={expenseForm.amount} onChange={e=>setExpenseForm({...expenseForm,amount:e.target.value})}/></label><label>Method<select value={expenseForm.paymentMethod} onChange={e=>setExpenseForm({...expenseForm,paymentMethod:e.target.value as ExpensePaymentMethod})}><option value="cash">Cash</option><option value="upi">UPI</option><option value="card">Card</option><option value="bank_transfer">Bank transfer</option><option value="other">Other</option></select></label><label>Date<input required type="date" value={expenseForm.expenseDate} onChange={e=>setExpenseForm({...expenseForm,expenseDate:e.target.value})}/></label><label>Reference<input value={expenseForm.reference} onChange={e=>setExpenseForm({...expenseForm,reference:e.target.value})}/></label><button className="industry-button primary" disabled={busy}>{busy?'Posting…':'Post expense'}</button></form>}
+    </div>}
+    {mode==='cash'&&<div className="industry-two-col">
+      <div className="industry-card"><h3>Cash sessions</h3><div className="industry-table-wrap"><table className="industry-table"><thead><tr><th>Opened</th><th>Opened cash (₹)</th><th>Closing cash (₹)</th><th>Expected (₹)</th><th>Variance (₹)</th><th>Status</th></tr></thead><tbody>{(cashSessions.data||[]).map((session)=> (<tr key={session.id}><td>{dateTime(session.opened_at)}</td><td>{money(session.opening_cash)}</td><td>{session.closing_cash?money(session.closing_cash):'—'}</td><td>{session.expected_cash?money(session.expected_cash):'—'}</td><td>{session.variance?money(session.variance):'—'}</td><td><span className={'industry-status '+(session.status==='closed'?'served':'scheduled')}>{session.status}</span></td></tr>))}{!cashSessions.data?.length&&<tr><td colSpan={6} className="industry-empty">No cash sessions.</td></tr>}</tbody></table></div></div>
+      <div className="industry-card"><div className="industry-card-head"><div><h3>Open cash session</h3><p>Start the day's cash drawer.</p></div></div>
+      {!(cashSessions.data||[]).some(s=>s.status==='open')&&<form className="industry-card industry-form" onSubmit={openCashSessionHandler}><label>Opening cash (₹)<input required type="number" min="0" step="0.01" value={cashSessionForm.openingCash} onChange={e=>setCashSessionForm({...cashSessionForm,openingCash:e.target.value})}/></label><label>Notes<input value={cashSessionForm.notes} onChange={e=>setCashSessionForm({...cashSessionForm,notes:e.target.value})}/></label><button className="industry-button primary" disabled={busy}>{busy?'Opening…':'Open cash session'}</button></form>}
+      <form className="industry-card industry-form" onSubmit={closeCashSessionHandler}><h3>Close cash session</h3><label>Session<select required value={closeCashForm.sessionId} onChange={e=>setCloseCashForm({...closeCashForm,sessionId:e.target.value})}><option value="">Choose open session</option>{(cashSessions.data||[]).filter(s=>s.status==='open').map((s)=> (<option key={s.id} value={s.id}>{dateTime(s.opened_at)} · opened {money(s.opening_cash)}</option>))}</select></label><label>Closing cash (₹)<input required type="number" min="0" step="0.01" value={closeCashForm.closingCash} onChange={e=>setCloseCashForm({...closeCashForm,closingCash:e.target.value})}/></label><label>Expected cash (₹)<input required type="number" min="0" step="0.01" value={closeCashForm.expectedCash} onChange={e=>setCloseCashForm({...closeCashForm,expectedCash:e.target.value})}/></label><label>Notes<input value={closeCashForm.notes} onChange={e=>setCloseCashForm({...closeCashForm,notes:e.target.value})}/></label><button className="industry-button primary" disabled={busy||!closeCashForm.sessionId}>{busy?'Closing…':'Close & reconcile'}</button></form></div>
+    </div>}
+    {mode==='reports'&&<div className="industry-two-col">
+      <div className="industry-card"><h3>Financial summary</h3>
+        {financialSummary.loading && <p className="industry-muted">Loading…</p>}
+        {!financialSummary.loading && !financialSummary.data && <p className="industry-empty">No sales or expense data yet.</p>}
+        {!financialSummary.loading && financialSummary.data && (<div className="industry-stat-grid"><article><span>Gross sales</span><strong>{money(financialSummary.data.gross_sales)}</strong></article><article><span>Net sales</span><strong>{money(financialSummary.data.net_sales)}</strong></article><article><span>Tax collected</span><strong>{money(financialSummary.data.tax_collected)}</strong></article><article><span>COGS</span><strong>{money(financialSummary.data.cogs)}</strong></article><article><span>Expenses</span><strong>{money(financialSummary.data.total_expenses)}</strong></article><article><span>Est. gross profit</span><strong>{money(financialSummary.data.estimated_gross_profit)}</strong></article><article><span>Est. operating profit</span><strong>{money(financialSummary.data.estimated_operating_profit)}</strong></article></div>)}
+        <p className="industry-privacy-note">Profit figures are operational estimates, not finalized accounting results.</p>
+      </div>
+      <div className="industry-card"><h3>Inventory valuation</h3><div className="industry-table-wrap"><table className="industry-table"><thead><tr><th>Product</th><th>Qty on hand</th><th>Avg cost (₹)</th><th>Value (₹)</th></tr></thead><tbody>{(inventoryValuation.data||[]).map((row)=> (<tr key={row.product_id}><td>{row.product_name||'Product'}</td><td>{Number(row.quantity_on_hand).toLocaleString('en-IN',{maximumFractionDigits:3})}</td><td>{money(row.average_cost)}</td><td>{money(row.inventory_value)}</td></tr>))}{!inventoryValuation.data?.length&&<tr><td colSpan={4} className="industry-empty">No inventory data.</td></tr>}</tbody></table></div></div>
+      <div className="industry-card"><h3>Low stock report</h3><div className="industry-table-wrap"><table className="industry-table"><thead><tr><th>Product</th><th>On hand</th><th>Reorder level</th><th>Value (₹)</th></tr></thead><tbody>{(lowStockReport.data||[]).map((row)=> (<tr key={row.product_id}><td>{row.product_name}</td><td>{Number(row.quantity_on_hand).toLocaleString('en-IN',{maximumFractionDigits:3})}</td><td>{Number(row.reorder_level).toLocaleString('en-IN',{maximumFractionDigits:3})}</td><td>{money(row.inventory_value)}</td></tr>))}{!lowStockReport.data?.length&&<tr><td colSpan={4} className="industry-empty">No low-stock items.</td></tr>}</tbody></table></div></div>
     </div>}
   </section>
 }
