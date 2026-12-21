@@ -255,6 +255,12 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
       'supabase/migrations/20261221000007_grocery_batches_fefo.sql'
     ), 'utf8')
     await db.exec(groceryBatchesMigration)
+
+    const supplierPurchasingPricingMigration = fs.readFileSync(path.resolve(
+      process.cwd(),
+      'supabase/migrations/20261221000008_supplier_purchase_orders_price_tiers.sql'
+    ), 'utf8')
+    await db.exec(supplierPurchasingPricingMigration)
   }, 30_000)
 
   describe('Universal industry and fractional transaction foundations', () => {
