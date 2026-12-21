@@ -13,7 +13,9 @@ This file is the short actionable queue. [PRD.md](PRD.md) Section 17 is the phas
 - [x] Remediation pass (9 December 2026): tenant-scoped browser storage, session restore/sign-out fixes, shared GST service, consistent invoice tax snapshots, CSV formula neutralization, PDF resource cleanup, and database/RLS coverage for the business-records migration. Verified: 60/60 tests, typecheck, lint (warnings only), production build.
 - [x] Complete PRD Phase 2: universal core registry, module contracts/dependencies, tenant configuration, adapter-driven navigation, dashboard widget configuration, and backend authorization checks. Local verification is recorded in `docs/implementation-plan.md`.
 - [x] Complete PRD Phase 3 onboarding locally: persist business/invoice profile, GST/payment preferences, and first-branch details through validated RPCs; configure registry-selected modules; offer private tenant-scoped logo setup after paid activation. See `docs/implementation-plan.md` for verification and hosted-deployment limits.
-- [ ] Wire remaining server-owned inventory/receipt/sale services and write RPCs into the UI; current stock and sales still remain browser-local.
+- [ ] Wire existing server-owned receipt, adjustment, sale, return, and payment RPCs into the UI; remove browser-local operational writes only after safe migration/verification.
+- [ ] Verify the new fractional inventory and branch-transfer migration with the full PGlite suite and CI.
+- [ ] Add fractional sale/return posting and grocery-specific batch, expiry, barcode, and price-tier workflows.
 - [x] Start Phase 4 shared catalog: organization-scoped product reads, owner/admin create/update, soft archive, and search. Existing local demo inventory is preserved and clearly separated; see `docs/implementation-plan.md`.
 - [ ] Define customer contact access scope (organization roles and branch assignments) before wiring the PII-bearing customer table to the UI.
 - [ ] Implement password recovery and the post-link password update screen.
