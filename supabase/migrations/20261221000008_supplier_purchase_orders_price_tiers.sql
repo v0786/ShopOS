@@ -505,6 +505,7 @@ DECLARE
   v_tier_price numeric(14,2);
   v_recipe_id uuid;
   v_has_recipe boolean := false;
+  v_is_restaurant_menu boolean := false;
   v_component record;
   v_component_qty numeric(14,6);
   v_component_precision smallint;
@@ -665,6 +666,10 @@ BEGIN
     WHERE mi.organization_id=p_organization_id AND mi.inventory_product_id=v_product_id
     LIMIT 1;
     v_has_recipe := FOUND;
+    SELECT EXISTS(
+      SELECT 1 FROM public.restaurant_menu_items mi
+      WHERE mi.organization_id=p_organization_id AND mi.inventory_product_id=v_product_id
+    ) INTO v_is_restaurant_menu;
     IF v_inv.quantity_on_hand < v_qty AND NOT v_has_recipe THEN
       RAISE EXCEPTION 'Insufficient stock for product %', v_inv.product_name USING ERRCODE = '23514';
     END IF;
@@ -708,13 +713,15 @@ BEGIN
     IF coalesce(p_customer_tier,'retail') NOT IN ('retail','wholesale') THEN
       RAISE EXCEPTION 'Unsupported customer price tier' USING ERRCODE='22023';
     END IF;
-    SELECT tier.unit_price INTO v_tier_price
-    FROM public.product_price_tiers tier
-    WHERE tier.organization_id=p_organization_id AND tier.store_id=p_store_id
-      AND tier.product_id=v_product_id AND tier.tier_code=coalesce(p_customer_tier,'retail')
-      AND tier.minimum_quantity<=v_qty
-    ORDER BY tier.minimum_quantity DESC LIMIT 1;
-    IF FOUND THEN v_unit_price := v_tier_price; END IF;
+    IF NOT v_is_restaurant_menu THEN
+      SELECT tier.unit_price INTO v_tier_price
+      FROM public.product_price_tiers tier
+      WHERE tier.organization_id=p_organization_id AND tier.store_id=p_store_id
+        AND tier.product_id=v_product_id AND tier.tier_code=coalesce(p_customer_tier,'retail')
+        AND tier.minimum_quantity<=v_qty
+      ORDER BY tier.minimum_quantity DESC LIMIT 1;
+      IF FOUND THEN v_unit_price := v_tier_price; END IF;
+    END IF;
     v_line_gross := round(v_unit_price * v_qty, 2);
     IF v_discount > v_line_gross THEN
       RAISE EXCEPTION 'Line discount cannot exceed line gross amount' USING ERRCODE = '22023';
