@@ -2240,6 +2240,11 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
       const afterPayment=await queryAsUser(APEX_OWNER,
         "SELECT sum(amount) AS balance FROM public.supplier_ledger_entries WHERE organization_id='"+APEX_ORG+"' AND store_id='"+APEX_STORE_DT+"' AND supplier_id='"+supplierId+"'")
       expect(afterPayment[0].balance).toBe('70.00')
+      await queryAsUser(APEX_OWNER,
+        "SELECT public.cancel_purchase_order('"+APEX_ORG+"','"+APEX_STORE_DT+"','"+order[0].id+"','Supplier delivery discontinued')")
+      const cancelled=await queryAsUser(APEX_OWNER,
+        "SELECT status FROM public.purchase_orders WHERE id='"+order[0].id+"'")
+      expect(cancelled[0].status).toBe('cancelled')
     })
 
     it('applies the configured wholesale price tier at invoice posting', async () => {
