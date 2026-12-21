@@ -222,6 +222,10 @@ BEGIN
     p_organization_id,p_store_id,v_supplier.name,v_supplier.id,trim(p_invoice_number),p_invoice_date,
     'manual',p_idempotency_key,v_hash,v_payload,'[]'::jsonb,v_details
   );
+  -- A retried receipt must never increment the PO received quantity twice.
+  IF coalesce((v_receipt->>'duplicate')::boolean,false) THEN
+    RETURN jsonb_build_object('receipt_id',v_receipt->>'receipt_id','duplicate',true,'status',v_order.status);
+  END IF;
   FOR v_line IN SELECT value FROM jsonb_array_elements(v_payload) LOOP
     UPDATE public.purchase_order_lines SET quantity_received=quantity_received+(v_line->>'quantity')::numeric
     WHERE organization_id=p_organization_id AND store_id=p_store_id
