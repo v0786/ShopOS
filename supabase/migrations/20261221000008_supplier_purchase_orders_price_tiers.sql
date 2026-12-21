@@ -64,7 +64,7 @@ CREATE INDEX supplier_ledger_supplier_date_idx
   ON public.supplier_ledger_entries(organization_id,store_id,supplier_id,created_at DESC);
 
 CREATE OR REPLACE FUNCTION public.guard_supplier_archive()
-RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $guard$ 
 DECLARE v_balance numeric(14,2);
 BEGIN
   IF OLD.is_active AND NOT NEW.is_active THEN
@@ -113,7 +113,7 @@ CREATE TABLE public.product_price_tiers (
 CREATE INDEX product_price_tiers_lookup_idx
   ON public.product_price_tiers(organization_id,store_id,product_id,tier_code,minimum_quantity DESC);
 CREATE OR REPLACE FUNCTION public.validate_product_price_tier()
-RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $tier_guard$
 DECLARE v_precision smallint;
 BEGIN
   SELECT quantity_decimal_places INTO v_precision FROM public.products
@@ -122,7 +122,7 @@ BEGIN
     RAISE EXCEPTION 'Price tier quantity precision exceeds the product unit precision' USING ERRCODE='22023';
   END IF;
   RETURN NEW;
-END $;
+END $tier_guard$;
 CREATE TRIGGER product_price_tier_precision_guard
 BEFORE INSERT OR UPDATE ON public.product_price_tiers
 FOR EACH ROW EXECUTE FUNCTION public.validate_product_price_tier();
