@@ -129,6 +129,13 @@ export const industryService = {
       if(error) throw error
       return data as {receipt_id:string;duplicate:boolean;status:string}
     },
+    async recordSupplierPayment(input:{organizationId:string;storeId:string;supplierId:string;amount:number;reference:string;idempotencyKey:string}):Promise<void>{
+      const {error}=await supabase.rpc('record_supplier_payment',{
+        p_organization_id:input.organizationId,p_store_id:input.storeId,p_supplier_id:input.supplierId,
+        p_amount:input.amount,p_reference:input.reference.trim(),p_idempotency_key:input.idempotencyKey,
+      })
+      if(error) throw error
+    },
     async listPriceTiers(organizationId:string,storeId:string):Promise<GroceryPriceTier[]>{
       const {data,error}=await supabase.from('product_price_tiers')
         .select('id,product_id,tier_code,minimum_quantity,unit_price')
