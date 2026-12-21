@@ -92,7 +92,7 @@ BEGIN
   IF p_sale_id IS NULL OR p_payment_id IS NULL OR p_idempotency_key IS NULL
      OR nullif(trim(p_request_hash),'') IS NULL OR p_amount IS NULL OR p_amount<=0
      OR round(p_amount,2)<>p_amount
-     OR p_refund_method NOT IN ('cash','upi','card','bank_transfer','other')
+     OR p_refund_method IS NULL OR p_refund_method NOT IN ('cash','upi','card','bank_transfer','other')
      OR length(trim(coalesce(p_reason,''))) NOT BETWEEN 3 AND 500 THEN
     RAISE EXCEPTION 'Refund details are invalid' USING ERRCODE='22023';
   END IF;
