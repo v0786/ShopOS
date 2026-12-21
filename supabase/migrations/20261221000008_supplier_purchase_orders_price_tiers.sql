@@ -151,23 +151,21 @@ CREATE OR REPLACE FUNCTION public.create_purchase_order(
   p_organization_id uuid,p_store_id uuid,p_supplier_id uuid,p_order_number text,
   p_expected_on date,p_notes text,p_lines jsonb
 ) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
-DECLARE v_order_id uuid; v_line jsonb; v_product_id uuid; v_qty numeric; v_cost numeric; v_precision smallint;
+DECLARE v_order_id uuid; v_line jsonb; v_product_id uuid; v_qty numeric; v_cost numeric; v_precision smallint; v_supplier public.suppliers%ROWTYPE;
 BEGIN
   IF auth.uid() IS NULL OR NOT public.has_org_role(p_organization_id,ARRAY['owner','admin'])
     OR NOT public.has_store_access(p_organization_id,p_store_id)
     OR NOT public.has_workspace_entitlement(p_organization_id,'inventory') THEN
     RAISE EXCEPTION 'Owner/admin, branch access and inventory entitlement required' USING ERRCODE='42501';
   END IF;
-  IF NOT EXISTS(SELECT 1 FROM public.suppliers WHERE organization_id=p_organization_id AND id=p_supplier_id AND is_active) THEN
-    RAISE EXCEPTION 'Active supplier not found' USING ERRCODE='23503';
-  END IF;
+  SELECT * INTO v_supplier FROM public.suppliers WHERE organization_id=p_organization_id AND id=p_supplier_id AND is_active FOR SHARE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Active supplier not found' USING ERRCODE='23503'; END IF;
   IF p_order_number IS NULL OR length(trim(p_order_number))=0 OR p_lines IS NULL
     OR jsonb_typeof(p_lines)<>'array' OR jsonb_array_length(p_lines)=0 THEN
     RAISE EXCEPTION 'Order number and at least one line are required' USING ERRCODE='22023';
   END IF;
   INSERT INTO public.purchase_orders(organization_id,store_id,supplier_id,supplier_name_snapshot,order_number,expected_on,notes,created_by)
-  SELECT p_organization_id,p_store_id,p_supplier_id,s.name,trim(p_order_number),p_expected_on,coalesce(p_notes,''),auth.uid()
-  FROM public.suppliers s WHERE s.organization_id=p_organization_id AND s.id=p_supplier_id
+  VALUES(p_organization_id,p_store_id,p_supplier_id,v_supplier.name,trim(p_order_number),p_expected_on,coalesce(p_notes,''),auth.uid())
   RETURNING id INTO v_order_id;
   FOR v_line IN SELECT value FROM jsonb_array_elements(p_lines) LOOP
     v_product_id := (v_line->>'product_id')::uuid;
@@ -224,7 +222,8 @@ BEGIN
     RAISE EXCEPTION 'Purchase order must be approved before receiving' USING ERRCODE='23514';
   END IF;
   SELECT * INTO v_supplier FROM public.suppliers
-  WHERE organization_id=p_organization_id AND id=v_order.supplier_id;
+  WHERE organization_id=p_organization_id AND id=v_order.supplier_id AND is_active FOR SHARE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Supplier is inactive; reactivate it before receiving this purchase order' USING ERRCODE='23514'; END IF;
   IF p_invoice_number IS NULL OR length(trim(p_invoice_number))=0
     OR p_lines IS NULL OR jsonb_typeof(p_lines)<>'array' OR jsonb_array_length(p_lines)=0 THEN
     RAISE EXCEPTION 'Supplier invoice number and received lines are required' USING ERRCODE='22023';
