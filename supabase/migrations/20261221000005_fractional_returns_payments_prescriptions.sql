@@ -187,11 +187,13 @@ BEGIN
     END IF;
 
     v_unit_ids := NULL;
-    IF (v_inv.tracks_imei OR v_inv.tracks_serial) AND (
-      jsonb_typeof(v_line->'unit_ids') <> 'array'
-      OR jsonb_array_length(v_line->'unit_ids') <> v_qty
-    ) THEN
-      RAISE EXCEPTION 'Tracked products require one selected inventory unit per item' USING ERRCODE = '22023';
+    IF (v_inv.tracks_imei OR v_inv.tracks_serial) THEN
+      IF v_line->'unit_ids' IS NULL OR jsonb_typeof(v_line->'unit_ids') <> 'array' THEN
+        RAISE EXCEPTION 'Tracked products require one selected inventory unit per item' USING ERRCODE = '22023';
+      END IF;
+      IF jsonb_array_length(v_line->'unit_ids') <> v_qty THEN
+        RAISE EXCEPTION 'Tracked product unit count must match the sale quantity' USING ERRCODE = '22023';
+      END IF;
     END IF;
     IF v_line->'unit_ids' IS NOT NULL AND jsonb_typeof(v_line->'unit_ids') <> 'null' THEN
       IF jsonb_typeof(v_line->'unit_ids') <> 'array' THEN
