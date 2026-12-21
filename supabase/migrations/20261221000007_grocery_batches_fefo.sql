@@ -60,6 +60,35 @@ WHERE si.quantity_on_hand > 0
       AND b.store_id = si.store_id AND b.product_id = si.product_id
   );
 
+-- Direct opening-balance inserts (for imported counts and test fixtures) receive
+-- one non-expiring opening batch only when no receipt/transfer batch exists yet.
+CREATE OR REPLACE FUNCTION public.ensure_opening_stock_batch()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $
+BEGIN
+  IF NEW.quantity_on_hand > 0 AND NOT EXISTS (
+    SELECT 1 FROM public.stock_batches
+    WHERE organization_id=NEW.organization_id AND store_id=NEW.store_id AND product_id=NEW.product_id
+  ) THEN
+    INSERT INTO public.stock_batches (
+      organization_id,store_id,product_id,source_type,source_id,
+      received_quantity,remaining_quantity,unit_cost,received_at
+    ) VALUES (
+      NEW.organization_id,NEW.store_id,NEW.product_id,'opening_balance',gen_random_uuid(),
+      NEW.quantity_on_hand,NEW.quantity_on_hand,coalesce(NEW.average_cost,NEW.purchase_price,0),NEW.updated_at
+    );
+  END IF;
+  RETURN NEW;
+END;
+$;
+
+CREATE TRIGGER store_inventory_opening_batch
+AFTER INSERT ON public.store_inventory
+FOR EACH ROW EXECUTE FUNCTION public.ensure_opening_stock_batch();
+
 CREATE OR REPLACE FUNCTION public.create_stock_batch_from_receipt_line()
 RETURNS trigger
 LANGUAGE plpgsql
