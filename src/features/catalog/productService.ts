@@ -10,8 +10,8 @@ export type ProductRecord = {
   model: string
   variant: string
   unit: string
-  unit_code: string
-  quantity_decimal_places: number
+  unit_code?: string
+  quantity_decimal_places?: number
   hsn: string
   is_taxable: boolean
   gst_rate: number | null
