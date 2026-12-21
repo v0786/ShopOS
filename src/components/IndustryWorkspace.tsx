@@ -54,6 +54,7 @@ function GroceryWorkspace({ organizationId, storeId, role }: Props) {
   const [productForm, setProductForm] = useState({ name: '', sku: '', barcode: '', unit: 'kg', sellingPrice: '0' })
   const [receiptForm, setReceiptForm] = useState({ productId: '', quantity: '1', unitCost: '0', supplier: '', invoice: '', batchCode: '', supplierLot: '', manufacturedOn: '', expiresOn: '' })
   const [returnForm, setReturnForm] = useState({ saleId: '', productId: '', quantity: '1', reason: '' })
+  const [releaseForm, setReleaseForm] = useState({ batchId: '', batchCode: '', manufacturedOn: '', expiresOn: '' })
   const [wastageForm, setWastageForm] = useState({ productId: '', quantity: '', reason: '' })
   const [paymentForm, setPaymentForm] = useState({ saleId: '', amount: '', method: 'cash' as SalePaymentMethod, reference: '' })
   const admin = canManage(role)
@@ -101,6 +102,22 @@ function GroceryWorkspace({ organizationId, storeId, role }: Props) {
       setMessage('Stock receipt posted and inventory updated.')
       await Promise.all([stock.refresh(), batches.refresh()])
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not post stock receipt.') }
+    finally { setBusy(false) }
+  }
+
+  const releaseQuarantinedBatch = async (event: React.FormEvent) => {
+    event.preventDefault(); setBusy(true); setError(''); setMessage('')
+    try {
+      if (!admin || !releaseForm.batchId) throw new Error('Select a quarantined batch to release.')
+      await industryService.grocery.releaseBatch({
+        organizationId, storeId, batchId: releaseForm.batchId,
+        batchCode: releaseForm.batchCode, manufacturedOn: releaseForm.manufacturedOn,
+        expiresOn: releaseForm.expiresOn,
+      })
+      setMessage('Batch released after manager inspection. It is now eligible for FEFO sales if it is not expired.')
+      setReleaseForm({ batchId: '', batchCode: '', manufacturedOn: '', expiresOn: '' })
+      await batches.refresh()
+    } catch (e) { setError(e instanceof Error ? e.message : 'Could not release batch.') }
     finally { setBusy(false) }
   }
 
@@ -194,9 +211,16 @@ function GroceryWorkspace({ organizationId, storeId, role }: Props) {
           const product=(products.data||[]).find(item=>item.id===batch.product_id)
           const expiry=batch.expires_on ? new Date(batch.expires_on+'T00:00:00') : null
           const days=expiry ? Math.ceil((expiry.getTime()-new Date(today+'T00:00:00').getTime())/86400000) : null
-          const status= batch.remaining_quantity<=0 ? 'Depleted' : days===null ? 'No expiry' : days<0 ? 'Expired' : days<=30 ? 'Expiring soon' : 'Valid'
-          return <tr key={batch.id}><td><strong>{product?.name||'Product'}</strong><small>{batch.batch_code||'Unlabelled'}{batch.supplier_lot?' · Lot '+batch.supplier_lot:''}</small></td><td>{batch.remaining_quantity.toLocaleString('en-IN',{maximumFractionDigits:3})} {product?.unit||''}</td><td>{money(batch.unit_cost)}</td><td>{batch.manufactured_on||'—'}</td><td>{batch.expires_on||'—'}</td><td><span className={'industry-status '+(status==='Expired'?'cancelled':status==='Expiring soon'?'scheduled':status==='Valid'?'served':'')}>{status}</span></td></tr>
+          const status= batch.remaining_quantity<=0 ? 'Depleted' : !batch.is_sellable ? 'Quarantined' : days===null ? 'No expiry' : days<0 ? 'Expired' : days<=30 ? 'Expiring soon' : 'Valid'
+          return <tr key={batch.id}><td><strong>{product?.name||'Product'}</strong><small>{batch.batch_code||'Unlabelled'}{batch.supplier_lot?' · Lot '+batch.supplier_lot:''}</small></td><td>{batch.remaining_quantity.toLocaleString('en-IN',{maximumFractionDigits:3})} {product?.unit||''}</td><td>{money(batch.unit_cost)}</td><td>{batch.manufactured_on||'—'}</td><td>{batch.expires_on||'—'}</td><td><span className={'industry-status '+(status==='Expired'?'cancelled':status==='Expiring soon'?'scheduled':status==='Valid'?'served':'')}>{status}</span>{admin&&!batch.is_sellable&&batch.remaining_quantity>0&&<button type="button" className="industry-button small" onClick={()=>setReleaseForm({batchId:batch.id,batchCode:batch.batch_code,manufacturedOn:batch.manufactured_on||'',expiresOn:batch.expires_on||''})}>Inspect & release</button>}</td></tr>
         })}{!batches.data?.length&&<tr><td colSpan={6} className="industry-empty">No batch records yet. New receipts will appear here.</td></tr>}</tbody></table></div>
+        {admin&&releaseForm.batchId&&<form className="industry-form" onSubmit={releaseQuarantinedBatch}>
+          <h3>Inspect and release batch</h3><p>Confirm the label details before making this returned, transferred or adjusted stock available for sale. Leave expiry blank only when the item genuinely has no expiry.</p>
+          <label>Batch number<input value={releaseForm.batchCode} onChange={e=>setReleaseForm({...releaseForm,batchCode:e.target.value})}/></label>
+          <label>Manufacturing date<input type="date" max={releaseForm.expiresOn||undefined} value={releaseForm.manufacturedOn} onChange={e=>setReleaseForm({...releaseForm,manufacturedOn:e.target.value})}/></label>
+          <label>Expiry / best-before date<input type="date" min={releaseForm.manufacturedOn||undefined} value={releaseForm.expiresOn} onChange={e=>setReleaseForm({...releaseForm,expiresOn:e.target.value})}/></label>
+          <div className="industry-inline-form"><button className="industry-button primary" disabled={busy}>{busy?'Releasing…':'Confirm inspection & release'}</button><button type="button" className="industry-button ghost" onClick={()=>setReleaseForm({batchId:'',batchCode:'',manufacturedOn:'',expiresOn:''})}>Cancel</button></div>
+        </form>}
       </div>
       {admin && <form className="industry-card industry-form" onSubmit={writeOffWastage}>
         <h3>Record wastage / write-off</h3><p>Negative adjustments reduce both branch stock and batch balances. Expired batches are consumed first.</p>
