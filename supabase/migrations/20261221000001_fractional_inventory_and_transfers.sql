@@ -433,3 +433,36 @@ GRANT EXECUTE ON FUNCTION public.transfer_store_stock_quantity(uuid,uuid,uuid,uu
 REVOKE ALL ON FUNCTION public.apply_weighted_average_receipt_cost() FROM PUBLIC,anon,authenticated;
 GRANT SELECT ON public.measurement_units TO authenticated;
 NOTIFY pgrst, 'reload schema';
+
+
+-- Keep legacy product creation RPCs compatible: infer the canonical unit and
+-- permitted fractional precision from their existing unit text argument.
+CREATE OR REPLACE FUNCTION public.set_product_measurement_unit()
+RETURNS trigger LANGUAGE plpgsql SET search_path = public
+AS $$
+DECLARE v_code text;
+BEGIN
+  IF TG_OP='INSERT' OR NEW.unit IS DISTINCT FROM OLD.unit THEN
+    v_code := CASE lower(trim(coalesce(NEW.unit,'')))
+      WHEN 'kg' THEN 'kg' WHEN 'kilogram' THEN 'kg'
+      WHEN 'g' THEN 'g' WHEN 'gram' THEN 'g'
+      WHEN 'quintal' THEN 'quintal' WHEN 'qtl' THEN 'quintal'
+      WHEN 'litre' THEN 'litre' WHEN 'liter' THEN 'litre' WHEN 'l' THEN 'litre'
+      WHEN 'ml' THEN 'ml' WHEN 'metre' THEN 'metre' WHEN 'meter' THEN 'metre'
+      WHEN 'pack' THEN 'pack' WHEN 'dozen' THEN 'dozen' WHEN 'service' THEN 'service'
+      ELSE 'piece'
+    END;
+    NEW.unit_code := v_code;
+  ELSE
+    v_code := NEW.unit_code;
+  END IF;
+  SELECT decimal_places INTO NEW.quantity_decimal_places
+  FROM public.measurement_units WHERE code=v_code AND is_active=true;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Unsupported measurement unit: %',v_code USING ERRCODE='22023'; END IF;
+  RETURN NEW;
+END;
+$$;
+CREATE TRIGGER products_measurement_unit_before_write
+BEFORE INSERT OR UPDATE OF unit, unit_code ON public.products
+FOR EACH ROW EXECUTE FUNCTION public.set_product_measurement_unit();
+REVOKE ALL ON FUNCTION public.set_product_measurement_unit() FROM PUBLIC,anon,authenticated;
