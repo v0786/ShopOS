@@ -55,7 +55,7 @@ function GroceryWorkspace({ organizationId, storeId, role }: Props) {
   const [receiptForm, setReceiptForm] = useState({ productId: '', quantity: '1', unitCost: '0', supplier: '', invoice: '', batchCode: '', supplierLot: '', manufacturedOn: '', expiresOn: '' })
   const [returnForm, setReturnForm] = useState({ saleId: '', productId: '', quantity: '1', reason: '' })
   const [releaseForm, setReleaseForm] = useState({ batchId: '', batchCode: '', manufacturedOn: '', expiresOn: '' })
-  const [wastageForm, setWastageForm] = useState({ productId: '', quantity: '', reason: '' })
+  const [wastageForm, setWastageForm] = useState({ batchId: '', quantity: '', reason: '' })
   const [paymentForm, setPaymentForm] = useState({ saleId: '', amount: '', method: 'cash' as SalePaymentMethod, reference: '' })
   const admin = canManage(role)
   const sellableQuantity = (productId: string) => (batches.data || []).filter(batch => batch.product_id === productId && batch.is_sellable && (!batch.expires_on || batch.expires_on >= today)).reduce((sum, batch) => sum + Number(batch.remaining_quantity), 0)
@@ -127,14 +127,14 @@ function GroceryWorkspace({ organizationId, storeId, role }: Props) {
     try {
       if (!admin) throw new Error('Only an owner or admin can record wastage.')
       const quantity = Number(wastageForm.quantity)
-      if (!wastageForm.productId || !Number.isFinite(quantity) || quantity <= 0) throw new Error('Choose a product and enter a positive wastage quantity.')
+      if (!wastageForm.batchId || !Number.isFinite(quantity) || quantity <= 0) throw new Error('Choose a batch and enter a positive wastage quantity.')
       if (wastageForm.reason.trim().length < 3) throw new Error('Enter a wastage reason.')
-      await inventoryService.adjustStock({
-        organizationId, storeId, productId: wastageForm.productId,
-        quantityDelta: -quantity, reason: 'Wastage: ' + wastageForm.reason.trim(),
+      await industryService.grocery.writeOffBatch({
+        organizationId, storeId, batchId: wastageForm.batchId,
+        quantity, reason: wastageForm.reason.trim(),
       })
       setMessage('Wastage recorded. Batch quantities and inventory ledger updated.')
-      setWastageForm({ productId: '', quantity: '', reason: '' })
+      setWastageForm({ batchId: '', quantity: '', reason: '' })
       await Promise.all([stock.refresh(), batches.refresh()])
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not record wastage.') }
     finally { setBusy(false) }
@@ -226,8 +226,8 @@ function GroceryWorkspace({ organizationId, storeId, role }: Props) {
         </form>}
       </div>
       {admin && <form className="industry-card industry-form" onSubmit={writeOffWastage}>
-        <h3>Record wastage / write-off</h3><p>Negative adjustments reduce both branch stock and batch balances. Expired batches are consumed first.</p>
-        <label>Product<select required value={wastageForm.productId} onChange={e=>setWastageForm({...wastageForm,productId:e.target.value})}><option value="">Choose product</option>{(stock.data||[]).filter(row=>Number(row.quantity_on_hand)>0).map(row=><option key={row.product_id} value={row.product_id}>{row.product.name} · {row.quantity_on_hand} {row.product.unit}</option>)}</select></label>
+        <h3>Record wastage / write-off</h3><p>Write-offs reduce the selected lot and branch inventory together; other batches are not touched.</p>
+        <label>Batch<select required value={wastageForm.batchId} onChange={e=>setWastageForm({...wastageForm,batchId:e.target.value})}><option value="">Choose batch</option>{(batches.data||[]).filter(batch=>batch.remaining_quantity>0).map(batch=>{const product=(products.data||[]).find(item=>item.id===batch.product_id);return <option key={batch.id} value={batch.id}>{product?.name||'Product'} · {batch.batch_code||'Unlabelled'} · {batch.remaining_quantity} {product?.unit||''}{batch.expires_on?' · Exp '+batch.expires_on:''}</option>})}</select></label>
         <label>Wasted quantity<input required type="number" min="0.001" step="0.001" value={wastageForm.quantity} onChange={e=>setWastageForm({...wastageForm,quantity:e.target.value})}/></label>
         <label>Reason<input required minLength={3} value={wastageForm.reason} onChange={e=>setWastageForm({...wastageForm,reason:e.target.value})} placeholder="Expired, damaged, spoilage…"/></label>
         <button className="industry-button primary" disabled={busy}>{busy?'Saving…':'Record wastage'}</button>
