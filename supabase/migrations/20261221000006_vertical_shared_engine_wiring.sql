@@ -61,4 +61,38 @@ CREATE TRIGGER restaurant_order_line_stock_link
 BEFORE INSERT ON public.restaurant_order_lines
 FOR EACH ROW EXECUTE FUNCTION public.snapshot_restaurant_menu_stock_link();
 
+-- Industry workspace routes require every shared engine they invoke.
+CREATE OR REPLACE FUNCTION public.can_access_workspace_application(p_organization_id uuid,p_application_id text)
+RETURNS boolean LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public AS $
+DECLARE v_allowed boolean; v_modules text[];
+BEGIN
+  IF auth.uid() IS NOT NULL AND NOT public.is_platform_admin() AND NOT public.is_active_member(p_organization_id) THEN RETURN false; END IF;
+  IF p_application_id IN ('core.dashboard','core.workspace_settings','core.workspace_configuration','core.help') THEN RETURN true; END IF;
+  SELECT v.included_applications INTO v_modules
+  FROM public.workspace_subscriptions s
+  JOIN public.subscription_plan_versions v ON (v.plan_id,v.version)=(s.plan_id,s.plan_version)
+  WHERE s.organization_id=p_organization_id;
+  IF p_application_id=ANY(coalesce(v_modules,ARRAY[]::text[])) THEN RETURN true; END IF;
+  v_allowed := CASE p_application_id
+    WHEN 'mobile_shop.inventory_demo' THEN public.workspace_feature_entitled_internal(p_organization_id,'inventory')
+    WHEN 'mobile_shop.stock_receiving_demo' THEN public.workspace_feature_entitled_internal(p_organization_id,'inventory')
+    WHEN 'mobile_shop.stock_out_demo' THEN public.workspace_feature_entitled_internal(p_organization_id,'inventory')
+    WHEN 'mobile_shop.billing_demo' THEN public.workspace_feature_entitled_internal(p_organization_id,'sales')
+    WHEN 'mobile_shop.invoices_demo' THEN public.workspace_feature_entitled_internal(p_organization_id,'sales')
+    WHEN 'mobile_shop.customers_demo' THEN public.workspace_feature_entitled_internal(p_organization_id,'crm')
+    WHEN 'mobile_shop.reports_demo' THEN public.workspace_feature_entitled_internal(p_organization_id,'reports')
+    WHEN 'mobile_shop.finance_partners_demo' THEN public.workspace_feature_entitled_internal(p_organization_id,'sales')
+    WHEN 'grocery.workspace' THEN public.workspace_feature_entitled_internal(p_organization_id,'inventory')
+      AND public.workspace_feature_entitled_internal(p_organization_id,'sales')
+    WHEN 'restaurant.workspace' THEN public.workspace_feature_entitled_internal(p_organization_id,'inventory')
+      AND public.workspace_feature_entitled_internal(p_organization_id,'sales')
+    WHEN 'clinic.workspace' THEN public.workspace_feature_entitled_internal(p_organization_id,'crm')
+    ELSE public.workspace_feature_entitled_internal(p_organization_id,p_application_id)
+  END;
+  RETURN coalesce(v_allowed,false);
+END;
+$;
+REVOKE ALL ON FUNCTION public.can_access_workspace_application(uuid,text) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.can_access_workspace_application(uuid,text) TO authenticated,service_role;
+
 NOTIFY pgrst,'reload schema';
