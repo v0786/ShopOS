@@ -24,7 +24,7 @@ This file is the short actionable queue. [PRD.md](PRD.md) Section 17 is the phas
 - [x] Add Restaurant menu-to-inventory mapping, item-level KDS tickets and shared invoice/stock posting when an order is served.
 - [x] Add Clinic prescriptions with prescriber identity/registration and owner/admin-only access; keep diagnosis and consultation notes out of this initial release.
 - [x] Link Clinic patient registration to the shared branch-scoped CRM customer record.
-- [ ] Verify migrations 20261221000001–20261221000008, full PGlite suite, typecheck, lint and production build; latest GitHub Actions attempt failed before runner startup (runner_id 0, no steps/logs), so code verification remains pending.
+- [ ] Verify migrations 20261221000001–20261221000008, full PGlite suite, typecheck, lint and production build; previous GitHub Actions attempts failed before runner startup (runner_id 0, no steps/logs); the latest attempt is queued and has not produced a code-level result, so verification remains pending.
 - [x] Add Grocery barcode capture on product records and keyboard-wedge scanner lookup during billing; camera scanning and barcode label printing remain open.
 - [x] Add Restaurant multi-item order entry, invoice balance view, payment allocation and owner/admin settlement confirmation.
 - [x] Add Grocery batch/expiry tracking, FEFO sales allocation, expired-stock blocking, manager release of quarantined returned/manual-adjustment stock; branch transfers preserve lot metadata and expiry, and exact-batch wastage write-offs with batch-level audit records.
