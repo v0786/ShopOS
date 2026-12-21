@@ -178,7 +178,7 @@ function GroceryWorkspace({ organizationId, storeId, role }: Props) {
         batchDetails: [{ product_id: product.id, batch_code: receiptForm.batchCode, supplier_lot: receiptForm.supplierLot, manufactured_on: receiptForm.manufacturedOn || undefined, expires_on: receiptForm.expiresOn || undefined }],
       })
       setMessage('Stock receipt posted and inventory updated.')
-      await Promise.all([stock.refresh(), batches.refresh()])
+      await Promise.all([stock.refresh(), batches.refresh(), supplierLedger.refresh(), supplierBalances.refresh()])
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not post stock receipt.') }
     finally { setBusy(false) }
   }
