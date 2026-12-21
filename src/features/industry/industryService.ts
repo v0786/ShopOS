@@ -96,12 +96,12 @@ export const industryService = {
       }).eq('organization_id',input.organizationId).eq('id',input.supplierId)
       if(error) throw error
     },
-    async archiveSupplier(organizationId:string,supplierId:string,storeId:string):Promise<void>{
-      const {data:balance,error:balanceError}=await supabase.from('supplier_balance_summary')
-        .select('outstanding_balance').eq('organization_id',organizationId).eq('store_id',storeId)
-        .eq('supplier_id',supplierId).maybeSingle()
+    async archiveSupplier(organizationId:string,supplierId:string):Promise<void>{
+      const {data:balances,error:balanceError}=await supabase.from('supplier_balance_summary')
+        .select('outstanding_balance').eq('organization_id',organizationId).eq('supplier_id',supplierId)
       if(balanceError) throw balanceError
-      if(Math.abs(Number(balance?.outstanding_balance||0))>0.009) throw new Error('Settle or reconcile this supplier balance before archiving the supplier.')
+      const outstanding=(balances||[]).reduce((sum,row)=>sum+Number(row.outstanding_balance||0),0)
+      if(Math.abs(outstanding)>0.009) throw new Error('Settle or reconcile this supplier balance across all branches before archiving the supplier.')
       const {error}=await supabase.from('suppliers').update({is_active:false})
         .eq('organization_id',organizationId).eq('id',supplierId)
       if(error) throw error
