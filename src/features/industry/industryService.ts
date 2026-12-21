@@ -1,0 +1,143 @@
+import { supabase } from '../../lib/supabase'
+import { inventoryService } from '../catalog/inventoryService'
+import { productService, type CreateProductInput } from '../catalog/productService'
+import { stockIntakeService } from '../stock-intake/stockIntakeService'
+
+export type GroceryStockRow = Awaited<ReturnType<typeof inventoryService.listForStore>>[number]
+export type RestaurantMenuItem = {
+  id: string; organization_id: string; name: string; category: string; price: number;
+  prep_station: string; is_available: boolean; created_at: string
+}
+export type RestaurantTable = {
+  id: string; organization_id: string; store_id: string; table_number: string;
+  seats: number; status: 'available' | 'occupied' | 'reserved'
+}
+export type RestaurantOrder = {
+  id: string; order_number: number; order_type: 'dine_in' | 'takeaway' | 'delivery';
+  status: 'placed' | 'preparing' | 'ready' | 'served' | 'cancelled';
+  customer_name: string; total: number; created_at: string; table_id: string | null
+}
+export type ClinicPatient = {
+  id: string; patient_number: number; full_name: string; phone: string;
+  email: string; date_of_birth: string | null; created_at: string
+}
+export type ClinicAppointment = {
+  id: string; patient_id: string; appointment_at: string; reason: string;
+  status: 'scheduled' | 'checked_in' | 'completed' | 'cancelled'
+  patient?: Pick<ClinicPatient, 'full_name' | 'phone'>
+}
+
+export const industryService = {
+  grocery: {
+    listStock: inventoryService.listForStore,
+    listProducts: productService.listForOrganization,
+    createProduct: (input: CreateProductInput) => productService.create(input),
+    receiveStock: stockIntakeService.postReceipt,
+  },
+  restaurant: {
+    async listMenu(organizationId: string): Promise<RestaurantMenuItem[]> {
+      const { data, error } = await supabase.from('restaurant_menu_items')
+        .select('id,organization_id,name,category,price,prep_station,is_available,created_at')
+        .eq('organization_id', organizationId).order('category').order('name')
+      if (error) throw error
+      return (data || []) as RestaurantMenuItem[]
+    },
+    async saveMenuItem(input: { organizationId: string; name: string; category: string; price: number; prepStation: string }): Promise<void> {
+      const { error } = await supabase.from('restaurant_menu_items').insert({
+        organization_id: input.organizationId, name: input.name.trim(),
+        category: input.category.trim() || 'General', price: input.price,
+        prep_station: input.prepStation.trim() || 'Kitchen',
+      })
+      if (error) throw error
+    },
+    async setMenuAvailability(organizationId: string, id: string, isAvailable: boolean): Promise<void> {
+      const { error } = await supabase.from('restaurant_menu_items').update({ is_available: isAvailable })
+        .eq('organization_id', organizationId).eq('id', id)
+      if (error) throw error
+    },
+    async listTables(organizationId: string, storeId: string): Promise<RestaurantTable[]> {
+      const { data, error } = await supabase.from('restaurant_tables')
+        .select('id,organization_id,store_id,table_number,seats,status')
+        .eq('organization_id', organizationId).eq('store_id', storeId).order('table_number')
+      if (error) throw error
+      return (data || []) as RestaurantTable[]
+    },
+    async createTable(input: { organizationId: string; storeId: string; tableNumber: string; seats: number }): Promise<void> {
+      const { error } = await supabase.from('restaurant_tables').insert({
+        organization_id: input.organizationId, store_id: input.storeId,
+        table_number: input.tableNumber.trim(), seats: input.seats,
+      })
+      if (error) throw error
+    },
+    async listOrders(organizationId: string, storeId: string): Promise<RestaurantOrder[]> {
+      const { data, error } = await supabase.from('restaurant_orders')
+        .select('id,order_number,order_type,status,customer_name,total,created_at,table_id')
+        .eq('organization_id', organizationId).eq('store_id', storeId)
+        .order('created_at', { ascending: false }).limit(50)
+      if (error) throw error
+      return (data || []) as RestaurantOrder[]
+    },
+    async createOrder(input: { organizationId: string; storeId: string; tableId?: string | null; orderType: string; customerName: string; notes: string; lines: { menu_item_id: string; quantity: number }[] }): Promise<{ order_id: string; order_number: number; total: number }> {
+      const { data, error } = await supabase.rpc('create_restaurant_order', {
+        p_organization_id: input.organizationId, p_store_id: input.storeId,
+        p_table_id: input.tableId ?? null, p_order_type: input.orderType,
+        p_customer_name: input.customerName, p_notes: input.notes, p_lines: input.lines,
+      })
+      if (error) throw error
+      return data as { order_id: string; order_number: number; total: number }
+    },
+    async updateOrderStatus(organizationId: string, storeId: string, orderId: string, status: string): Promise<void> {
+      const { error } = await supabase.rpc('update_restaurant_order_status', {
+        p_organization_id: organizationId, p_store_id: storeId,
+        p_order_id: orderId, p_status: status,
+      })
+      if (error) throw error
+    },
+  },
+  clinic: {
+    async listPatients(organizationId: string, storeId: string): Promise<ClinicPatient[]> {
+      const { data, error } = await supabase.from('clinic_patients')
+        .select('id,patient_number,full_name,phone,email,date_of_birth,created_at')
+        .eq('organization_id', organizationId).eq('store_id', storeId)
+        .order('full_name').limit(200)
+      if (error) throw error
+      return (data || []) as ClinicPatient[]
+    },
+    async createPatient(input: { organizationId: string; storeId: string; fullName: string; phone: string; email: string; dateOfBirth: string }): Promise<void> {
+      const { data: userData } = await supabase.auth.getUser()
+      if (!userData.user) throw new Error('Sign in is required.')
+      const { error } = await supabase.from('clinic_patients').insert({
+        organization_id: input.organizationId, store_id: input.storeId,
+        full_name: input.fullName.trim(), phone: input.phone.trim(),
+        email: input.email.trim(), date_of_birth: input.dateOfBirth || null,
+        created_by: userData.user.id,
+      })
+      if (error) throw error
+    },
+    async listAppointments(organizationId: string, storeId: string): Promise<ClinicAppointment[]> {
+      const { data, error } = await supabase.from('clinic_appointments')
+        .select('id,patient_id,appointment_at,reason,status,clinic_patients(full_name,phone)')
+        .eq('organization_id', organizationId).eq('store_id', storeId)
+        .order('appointment_at', { ascending: true }).limit(200)
+      if (error) throw error
+      return (data || []).map((row: any) => ({
+        ...row, patient: Array.isArray(row.clinic_patients) ? row.clinic_patients[0] : row.clinic_patients,
+      })) as ClinicAppointment[]
+    },
+    async createAppointment(input: { organizationId: string; storeId: string; patientId: string; appointmentAt: string; reason: string }): Promise<void> {
+      const { data: userData } = await supabase.auth.getUser()
+      if (!userData.user) throw new Error('Sign in is required.')
+      const { error } = await supabase.from('clinic_appointments').insert({
+        organization_id: input.organizationId, store_id: input.storeId,
+        patient_id: input.patientId, appointment_at: input.appointmentAt,
+        reason: input.reason.trim(), created_by: userData.user.id,
+      })
+      if (error) throw error
+    },
+    async updateAppointmentStatus(organizationId: string, storeId: string, id: string, status: string): Promise<void> {
+      const { error } = await supabase.from('clinic_appointments').update({ status })
+        .eq('organization_id', organizationId).eq('store_id', storeId).eq('id', id)
+      if (error) throw error
+    },
+  },
+}
