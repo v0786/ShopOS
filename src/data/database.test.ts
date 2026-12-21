@@ -225,6 +225,12 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
       'supabase/migrations/20261221000002_fractional_inventory_and_transfers.sql'
     ), 'utf8')
     await db.exec(fractionalInventoryMigration)
+
+    const industryWorkspacesMigration = fs.readFileSync(path.resolve(
+      process.cwd(),
+      'supabase/migrations/20261221000003_industry_workspaces.sql'
+    ), 'utf8')
+    await db.exec(industryWorkspacesMigration)
   }, 30_000)
 
   describe('Self-service Onboarding (create_organization_with_store)', () => {
@@ -1876,6 +1882,68 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
         "SELECT public.transfer_store_stock_quantity('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + APEX_STORE_WST + "','62000000-0000-0000-0000-000000000002','Unauthorized',$1::jsonb)",
         [JSON.stringify([{ product_id: GROCERY_PRODUCT, quantity: 0.5 }])]
       ) ).rejects.toThrow(/Access to both different branches/)
+    })
+  })
+
+  describe('Grocery, Restaurant and Clinic vertical foundations', () => {
+    it('activates the three industries and registers their approved workspace routes', async () => {
+      const industries = await db.query(
+        "SELECT industry_id,lifecycle FROM public.ubos_industries WHERE industry_id IN ('grocery','restaurant','clinic') ORDER BY industry_id"
+      )
+      expect(industries.rows).toEqual([
+        { industry_id: 'clinic', lifecycle: 'available' },
+        { industry_id: 'grocery', lifecycle: 'available' },
+        { industry_id: 'restaurant', lifecycle: 'available' },
+      ])
+      const modules = await db.query(
+        "SELECT module_id,navigation_key,lifecycle FROM public.ubos_modules WHERE module_id IN ('grocery.workspace','restaurant.workspace','clinic.workspace') ORDER BY module_id"
+      )
+      expect(modules.rows).toEqual([
+        { module_id: 'clinic.workspace', navigation_key: 'clinic', lifecycle: 'available' },
+        { module_id: 'grocery.workspace', navigation_key: 'grocery', lifecycle: 'available' },
+        { module_id: 'restaurant.workspace', navigation_key: 'restaurant', lifecycle: 'available' },
+      ])
+    })
+
+    it('creates a restaurant order atomically and advances its kitchen status', async () => {
+      const menuId = '71000000-0000-0000-0000-000000000001'
+      const tableId = '72000000-0000-0000-0000-000000000001'
+      await queryAsUser(APEX_OWNER,
+        "INSERT INTO public.restaurant_menu_items (id,organization_id,name,category,price) VALUES ('" + menuId + "','" + APEX_ORG + "','Masala Dosa','Breakfast',90)")
+      await queryAsUser(APEX_OWNER,
+        "INSERT INTO public.restaurant_tables (id,organization_id,store_id,table_number,seats) VALUES ('" + tableId + "','" + APEX_ORG + "','" + APEX_STORE_DT + "','T1',4)")
+      const created = await queryAsUser(APEX_OWNER,
+        "SELECT public.create_restaurant_order('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + tableId + "','dine_in','Walk-in guest','No onion',$1::jsonb) AS result",
+        [JSON.stringify([{ menu_item_id: menuId, quantity: 2 }])]
+      )
+      const order = (created[0] as any).result
+      expect(Number(order.total)).toBe(180)
+      const table = await queryAsUser(APEX_OWNER,
+        "SELECT status FROM public.restaurant_tables WHERE id='" + tableId + "'")
+      expect(table[0].status).toBe('occupied')
+      await queryAsUser(APEX_OWNER,
+        "SELECT public.update_restaurant_order_status('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + order.order_id + "','preparing')")
+      await queryAsUser(APEX_OWNER,
+        "SELECT public.update_restaurant_order_status('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + order.order_id + "','ready')")
+      await queryAsUser(APEX_OWNER,
+        "SELECT public.update_restaurant_order_status('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + order.order_id + "','served')")
+      const released = await queryAsUser(APEX_OWNER,
+        "SELECT status FROM public.restaurant_tables WHERE id='" + tableId + "'")
+      expect(released[0].status).toBe('available')
+    })
+
+    it('scopes clinic patient and appointment records to the assigned branch', async () => {
+      const patientId = '73000000-0000-0000-0000-000000000001'
+      await queryAsUser(APEX_OWNER,
+        "INSERT INTO public.clinic_patients (id,organization_id,store_id,full_name,phone,created_by) VALUES ('" + patientId + "','" + APEX_ORG + "','" + APEX_STORE_DT + "','Test Patient','9999999999','" + APEX_OWNER + "')")
+      await queryAsUser(APEX_OWNER,
+        "INSERT INTO public.clinic_appointments (organization_id,store_id,patient_id,appointment_at,reason,created_by) VALUES ('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + patientId + "',now()+interval '1 day','General consultation','" + APEX_OWNER + "')")
+      const visible = await queryAsUser(APEX_STAFF1,
+        "SELECT full_name FROM public.clinic_patients WHERE id='" + patientId + "'")
+      expect(visible).toEqual([{ full_name: 'Test Patient' }])
+      const crossTenant = await queryAsUser(STAR_OWNER,
+        "SELECT full_name FROM public.clinic_patients WHERE id='" + patientId + "'")
+      expect(crossTenant).toEqual([])
     })
   })
 
