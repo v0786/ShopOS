@@ -1951,11 +1951,20 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
       await queryAsUser(APEX_OWNER,
         "INSERT INTO public.restaurant_tables (id,organization_id,store_id,table_number,seats) VALUES ('" + tableId + "','" + APEX_ORG + "','" + APEX_STORE_DT + "','T1',4)")
       const created = await queryAsUser(APEX_OWNER,
-        "SELECT public.create_restaurant_order('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + tableId + "','dine_in','Walk-in guest','No onion',$1::jsonb) AS result",
+        "SELECT public.create_restaurant_order('" + APEX_ORG + "','" + APEX_STORE_DT + "','76000000-0000-0000-0000-000000000001','" + tableId + "','dine_in','Walk-in guest','No onion',$1::jsonb) AS result",
         [JSON.stringify([{ menu_item_id: menuId, quantity: 2 }])]
       )
       const order = (created[0] as any).result
       expect(Number(order.total)).toBe(180)
+      const replay = await queryAsUser(APEX_OWNER,
+        "SELECT public.create_restaurant_order('" + APEX_ORG + "','" + APEX_STORE_DT + "','76000000-0000-0000-0000-000000000001','" + tableId + "','dine_in','Walk-in guest','No onion',$1::jsonb) AS result",
+        [JSON.stringify([{ menu_item_id: menuId, quantity: 2 }])]
+      )
+      expect((replay[0] as any).result.duplicate).toBe(true)
+      expect((replay[0] as any).result.order_id).toBe(order.order_id)
+      const orderCount = await queryAsUser(APEX_OWNER,
+        "SELECT count(*)::integer AS count FROM public.restaurant_orders WHERE organization_id='" + APEX_ORG + "' AND store_id='" + APEX_STORE_DT + "'")
+      expect(orderCount[0].count).toBe(1)
       const table = await queryAsUser(APEX_OWNER,
         "SELECT status FROM public.restaurant_tables WHERE id='" + tableId + "'")
       expect(table[0].status).toBe('occupied')
