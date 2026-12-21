@@ -186,8 +186,7 @@ DECLARE v_order_id uuid; v_line jsonb; v_product_id uuid; v_qty numeric; v_cost 
 BEGIN
   IF auth.uid() IS NULL OR NOT public.has_org_role(p_organization_id,ARRAY['owner','admin'])
     OR NOT public.has_store_access(p_organization_id,p_store_id)
-    OR NOT public.has_workspace_entitlement(p_organization_id,'inventory')
-    OR NOT public.has_workspace_entitlement(p_organization_id,'restaurant') THEN
+    OR NOT public.has_workspace_entitlement(p_organization_id,'inventory') THEN
     RAISE EXCEPTION 'Owner/admin, branch access and inventory entitlement required' USING ERRCODE='42501';
   END IF;
   SELECT * INTO v_supplier FROM public.suppliers WHERE organization_id=p_organization_id AND id=p_supplier_id AND is_active FOR SHARE;
@@ -472,6 +471,10 @@ BEGIN
   RETURN NEW;
 END $function$;
 
+-- Add a 14-parameter create_sale_quantity that supports customer price tiers
+-- (retail/wholesale). The 13-parameter version from migrations 20261221000004
+-- and 20261221000005 remains available for backward-compatible calls. All
+-- parameters are required so 13- and 14-argument calls resolve unambiguously.
 CREATE OR REPLACE FUNCTION public.create_sale_quantity(
   p_organization_id uuid,
   p_store_id uuid,
@@ -485,8 +488,8 @@ CREATE OR REPLACE FUNCTION public.create_sale_quantity(
   p_idempotency_key uuid,
   p_request_hash text,
   p_lines jsonb,
-  p_payments jsonb DEFAULT NULL,
-  p_customer_tier text DEFAULT 'retail'
+  p_payments jsonb,
+  p_customer_tier text
 )
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -987,21 +990,6 @@ $$;
 
 REVOKE ALL ON FUNCTION public.create_sale_quantity(uuid,uuid,uuid,text,text,text,text,text,text,uuid,text,jsonb,jsonb,text) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.create_sale_quantity(uuid,uuid,uuid,text,text,text,text,text,text,uuid,text,jsonb,jsonb,text) TO authenticated;
--- Preserve the historical 13-argument RPC contract while routing it through
--- the new retail/recipe-aware engine. Exact-arity calls remain deterministic.
-CREATE OR REPLACE FUNCTION public.create_sale_quantity(
-  p_organization_id uuid,p_store_id uuid,p_customer_id uuid,p_customer_name text,
-  p_customer_phone text,p_customer_address text,p_customer_state_code text,p_customer_gstin text,
-  p_payment_method text,p_idempotency_key uuid,p_request_hash text,p_lines jsonb,p_payments jsonb DEFAULT NULL
-) RETURNS jsonb LANGUAGE sql SECURITY DEFINER SET search_path=public AS $wrapper$
-  SELECT public.create_sale_quantity(
-    p_organization_id,p_store_id,p_customer_id,p_customer_name,p_customer_phone,p_customer_address,
-    p_customer_state_code,p_customer_gstin,p_payment_method,p_idempotency_key,p_request_hash,
-    p_lines,p_payments,'retail'
-  );
-$wrapper$;
-REVOKE ALL ON FUNCTION public.create_sale_quantity(uuid,uuid,uuid,text,text,text,text,text,text,uuid,text,jsonb,jsonb) FROM PUBLIC,anon;
-GRANT EXECUTE ON FUNCTION public.create_sale_quantity(uuid,uuid,uuid,text,text,text,text,text,text,uuid,text,jsonb,jsonb) TO authenticated;
 
 
 NOTIFY pgrst,'reload schema';

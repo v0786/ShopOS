@@ -39,6 +39,11 @@ quantity_decimal_places = CASE
   ELSE 3
 END;
 
+-- The store_inventory_valuation view (created by the weighted-average costing
+-- migration) depends on store_inventory.quantity_on_hand, so it must be dropped
+-- before altering that column and recreated afterwards.
+DROP VIEW IF EXISTS public.store_inventory_valuation;
+
 ALTER TABLE public.store_inventory
   ALTER COLUMN quantity_on_hand TYPE numeric(14,3) USING quantity_on_hand::numeric,
   ALTER COLUMN reorder_level TYPE numeric(14,3) USING reorder_level::numeric;
@@ -53,6 +58,18 @@ ALTER TABLE public.sale_lines
 ALTER TABLE public.inventory_cost_receipts
   ALTER COLUMN received_quantity TYPE numeric(14,3) USING received_quantity::numeric;
 
+CREATE OR REPLACE VIEW public.store_inventory_valuation WITH (security_invoker = true) AS
+SELECT
+  organization_id,
+  store_id,
+  product_id,
+  quantity_on_hand,
+  average_cost,
+  round(quantity_on_hand * average_cost, 2) AS inventory_value,
+  updated_at
+FROM public.store_inventory;
+GRANT SELECT ON public.store_inventory_valuation TO authenticated;
+
 
 -- Replace the original integer-based receipt-cost trigger with decimal-safe arithmetic.
 CREATE OR REPLACE FUNCTION public.apply_weighted_average_receipt_cost()
@@ -60,7 +77,7 @@ RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
-AS $
+AS $$
 DECLARE
   v_received_quantity numeric;
   v_received_value numeric(14,2);
@@ -124,7 +141,7 @@ BEGIN
 
   RETURN NEW;
 END;
-$;
+$$;
 
 
 ALTER TABLE public.stock_transfer_lines

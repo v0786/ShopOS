@@ -131,7 +131,7 @@ RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
-AS $
+AS $$
 BEGIN
   SELECT coalesce(average_cost, 0), average_cost_source
   INTO NEW.unit_cost_snapshot, NEW.cost_source_snapshot
@@ -145,7 +145,7 @@ BEGIN
   NEW.cogs_total := round(NEW.unit_cost_snapshot * NEW.quantity, 2);
   RETURN NEW;
 END;
-$;
+$$;
 
 CREATE TRIGGER sale_line_cost_snapshot_before_insert
 BEFORE INSERT ON public.sale_lines

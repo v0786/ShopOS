@@ -63,7 +63,7 @@ FOR EACH ROW EXECUTE FUNCTION public.snapshot_restaurant_menu_stock_link();
 
 -- Industry workspace routes require every shared engine they invoke.
 CREATE OR REPLACE FUNCTION public.can_access_workspace_application(p_organization_id uuid,p_application_id text)
-RETURNS boolean LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public AS $
+RETURNS boolean LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public AS $$
 DECLARE v_allowed boolean; v_modules text[];
 BEGIN
   IF auth.uid() IS NOT NULL AND NOT public.is_platform_admin() AND NOT public.is_active_member(p_organization_id) THEN RETURN false; END IF;
@@ -91,7 +91,7 @@ BEGIN
   END;
   RETURN coalesce(v_allowed,false);
 END;
-$;
+$$;
 REVOKE ALL ON FUNCTION public.can_access_workspace_application(uuid,text) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.can_access_workspace_application(uuid,text) TO authenticated,service_role;
 

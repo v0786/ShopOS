@@ -206,7 +206,7 @@ FROM (VALUES
 
 INSERT INTO public.ubos_industry_modules (industry_id, module_id, enabled_by_default, is_required, sort_order)
 SELECT 'mobile_shop', unnest(ARRAY[
-  'core.catalog','core.inventory','core.billing','core.customers','core.suppliers','core.purchasing','core.reports',
+  'core.catalog','core.billing','core.customers','core.suppliers','core.reports',
   'industry.imei_tracking','industry.warranty','industry.repair_jobs','industry.transfers','industry.barcode'
 ]::text[]), false, false, 2000;
 

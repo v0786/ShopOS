@@ -283,6 +283,10 @@ CREATE POLICY "admins_manage_suppliers" ON public.suppliers
 
 CREATE POLICY "assigned_users_read_store_inventory" ON public.store_inventory
   FOR SELECT TO authenticated USING (public.has_store_access(organization_id, store_id));
+CREATE POLICY "admins_manage_store_inventory" ON public.store_inventory
+  FOR ALL TO authenticated
+  USING (public.has_org_role(organization_id, ARRAY['owner','admin']))
+  WITH CHECK (public.has_org_role(organization_id, ARRAY['owner','admin']));
 CREATE POLICY "assigned_users_read_stock_receipts" ON public.stock_receipts
   FOR SELECT TO authenticated USING (public.has_store_access(organization_id, store_id));
 CREATE POLICY "assigned_users_read_receipt_lines" ON public.stock_receipt_lines
@@ -308,7 +312,7 @@ GRANT SELECT ON TABLE
   public.store_inventory, public.stock_receipts, public.stock_receipt_lines, public.inventory_units,
   public.stock_movements, public.sales, public.sale_lines, public.sale_payments
 TO authenticated;
-GRANT INSERT, UPDATE, DELETE ON TABLE public.products, public.customers, public.suppliers TO authenticated;
+GRANT INSERT, UPDATE, DELETE ON TABLE public.products, public.customers, public.suppliers, public.store_inventory TO authenticated;
 GRANT UPDATE ON TABLE public.organization_business_settings TO authenticated;
 
 -- Seed one settings row per existing tenant without changing any organization IDs.

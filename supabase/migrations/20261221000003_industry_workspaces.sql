@@ -292,7 +292,7 @@ BEGIN
 END;
 $$;
 REVOKE ALL ON FUNCTION public.create_restaurant_order(uuid,uuid,uuid,uuid,text,text,text,jsonb) FROM PUBLIC,anon;
-GRANT EXECUTE ON FUNCTION public.create_restaurant_order(uuid,uuid,uuid,text,text,text,jsonb) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.create_restaurant_order(uuid,uuid,uuid,uuid,text,text,text,jsonb) TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.update_restaurant_order_status(
   p_organization_id uuid,p_store_id uuid,p_order_id uuid,p_status text
