@@ -232,81 +232,101 @@ BEGIN
 
   IF NEW.quantity_delta < 0 THEN
     v_needed := abs(NEW.quantity_delta);
-    -- A negative adjustment is normally used for wastage/write-off and may
-    -- intentionally remove expired stock. Sales and transfers cannot use it.
     v_include_expired := NEW.movement_type = 'adjustment';
 
-    FOR v_batch IN
-      SELECT id, remaining_quantity, batch_code, supplier_lot, is_sellable, unit_cost, manufactured_on, expires_on
+    IF NEW.movement_type = 'adjustment' AND NEW.source_type = 'batch_wastage' THEN
+      -- Wastage must decrement the exact spoiled/damaged lot selected by the
+      -- manager, not an unrelated earlier-expiring batch.
+      SELECT id,remaining_quantity INTO v_batch
       FROM public.stock_batches
-      WHERE organization_id = NEW.organization_id
-        AND store_id = NEW.store_id
-        AND product_id = NEW.product_id
-        AND remaining_quantity > 0
-        AND (v_include_expired OR is_sellable = true)
-        AND (v_include_expired OR expires_on IS NULL OR expires_on >= current_date)
-      ORDER BY
-        CASE WHEN expires_on IS NULL THEN 1 ELSE 0 END,
-        expires_on ASC NULLS LAST,
-        received_at ASC,
-        id ASC
-      FOR UPDATE
-    LOOP
-      EXIT WHEN v_needed <= 0;
-      v_take := least(v_needed, v_batch.remaining_quantity);
-      IF NEW.movement_type = 'transfer_out' THEN
-        SELECT destination_store_id INTO v_destination_store_id
-        FROM public.stock_transfers
-        WHERE organization_id=NEW.organization_id
-          AND source_store_id=NEW.store_id AND id=NEW.source_id;
-        IF v_destination_store_id IS NULL THEN
-          RAISE EXCEPTION 'Transfer record not found for batch allocation' USING ERRCODE = '23503';
-        END IF;
-        INSERT INTO public.stock_batches (
-          organization_id,store_id,product_id,batch_code,supplier_lot,is_sellable,
-          source_type,source_id,received_quantity,remaining_quantity,unit_cost,
-          manufactured_on,expires_on,received_at,created_by
-        ) VALUES (
-          NEW.organization_id,v_destination_store_id,NEW.product_id,v_batch.batch_code,v_batch.supplier_lot,v_batch.is_sellable,
-          'transfer_in',NEW.source_id,v_take,v_take,v_batch.unit_cost,
-          v_batch.manufactured_on,v_batch.expires_on,NEW.created_at,NEW.actor_id
-        ) RETURNING id INTO v_destination_batch_id;
-        INSERT INTO public.stock_batch_transfer_allocations (
-          organization_id,transfer_id,source_store_id,destination_store_id,product_id,
-          source_batch_id,destination_batch_id,batch_code,supplier_lot,is_sellable,quantity,unit_cost,manufactured_on,expires_on
-        ) VALUES (
-          NEW.organization_id,NEW.source_id,NEW.store_id,v_destination_store_id,NEW.product_id,
-          v_batch.id,v_destination_batch_id,v_batch.batch_code,v_batch.supplier_lot,v_batch.is_sellable,v_take,
-          v_batch.unit_cost,v_batch.manufactured_on,v_batch.expires_on
-        );
-        -- Both movement rows are inserted by the transfer RPC statement. Record
-        -- the destination side here too, so correctness does not depend on the
-        -- order in which PostgreSQL fires the queued AFTER-row triggers.
-        SELECT id INTO v_transfer_in_movement_id
-        FROM public.stock_movements
-        WHERE organization_id=NEW.organization_id AND store_id=v_destination_store_id
-          AND product_id=NEW.product_id AND movement_type='transfer_in'
-          AND source_id=NEW.source_id
-        ORDER BY created_at DESC LIMIT 1;
-        IF v_transfer_in_movement_id IS NOT NULL THEN
-          INSERT INTO public.stock_batch_movements (
-            organization_id,store_id,product_id,stock_movement_id,stock_batch_id,quantity_delta
-          ) VALUES (
-            NEW.organization_id,v_destination_store_id,NEW.product_id,
-            v_transfer_in_movement_id,v_destination_batch_id,v_take
-          ) ON CONFLICT (stock_movement_id,stock_batch_id) DO NOTHING;
-        END IF;
+      WHERE organization_id=NEW.organization_id AND store_id=NEW.store_id
+        AND product_id=NEW.product_id AND id=NEW.source_id
+      FOR UPDATE;
+      IF NOT FOUND OR v_batch.remaining_quantity < v_needed THEN
+        RAISE EXCEPTION 'Selected batch does not contain the requested wastage quantity'
+          USING ERRCODE = '23514';
       END IF;
       UPDATE public.stock_batches
-      SET remaining_quantity = remaining_quantity - v_take
-      WHERE id = v_batch.id;
+      SET remaining_quantity=remaining_quantity-v_needed
+      WHERE id=v_batch.id;
       INSERT INTO public.stock_batch_movements (
         organization_id,store_id,product_id,stock_movement_id,stock_batch_id,quantity_delta
       ) VALUES (
-        NEW.organization_id,NEW.store_id,NEW.product_id,NEW.id,v_batch.id,-v_take
+        NEW.organization_id,NEW.store_id,NEW.product_id,NEW.id,v_batch.id,-v_needed
       );
-      v_needed := v_needed - v_take;
-    END LOOP;
+      v_needed := 0;
+    ELSE
+      -- Sales and transfers consume FEFO; generic negative adjustments consume
+      -- expired/earliest batches first for count corrections and write-offs.
+      FOR v_batch IN
+        SELECT id, remaining_quantity, batch_code, supplier_lot, is_sellable, unit_cost, manufactured_on, expires_on
+        FROM public.stock_batches
+        WHERE organization_id = NEW.organization_id
+          AND store_id = NEW.store_id
+          AND product_id = NEW.product_id
+          AND remaining_quantity > 0
+          AND (v_include_expired OR is_sellable = true)
+          AND (v_include_expired OR expires_on IS NULL OR expires_on >= current_date)
+        ORDER BY
+          CASE WHEN expires_on IS NULL THEN 1 ELSE 0 END,
+          expires_on ASC NULLS LAST,
+          received_at ASC,
+          id ASC
+        FOR UPDATE
+      LOOP
+        EXIT WHEN v_needed <= 0;
+        v_take := least(v_needed, v_batch.remaining_quantity);
+        IF NEW.movement_type = 'transfer_out' THEN
+          SELECT destination_store_id INTO v_destination_store_id
+          FROM public.stock_transfers
+          WHERE organization_id=NEW.organization_id
+            AND source_store_id=NEW.store_id AND id=NEW.source_id;
+          IF v_destination_store_id IS NULL THEN
+            RAISE EXCEPTION 'Transfer record not found for batch allocation' USING ERRCODE = '23503';
+          END IF;
+          INSERT INTO public.stock_batches (
+            organization_id,store_id,product_id,batch_code,supplier_lot,is_sellable,
+            source_type,source_id,received_quantity,remaining_quantity,unit_cost,
+            manufactured_on,expires_on,received_at,created_by
+          ) VALUES (
+            NEW.organization_id,v_destination_store_id,NEW.product_id,v_batch.batch_code,v_batch.supplier_lot,v_batch.is_sellable,
+            'transfer_in',NEW.source_id,v_take,v_take,v_batch.unit_cost,
+            v_batch.manufactured_on,v_batch.expires_on,NEW.created_at,NEW.actor_id
+          ) RETURNING id INTO v_destination_batch_id;
+          INSERT INTO public.stock_batch_transfer_allocations (
+            organization_id,transfer_id,source_store_id,destination_store_id,product_id,
+            source_batch_id,destination_batch_id,batch_code,supplier_lot,is_sellable,quantity,unit_cost,manufactured_on,expires_on
+          ) VALUES (
+            NEW.organization_id,NEW.source_id,NEW.store_id,v_destination_store_id,NEW.product_id,
+            v_batch.id,v_destination_batch_id,v_batch.batch_code,v_batch.supplier_lot,v_batch.is_sellable,v_take,
+            v_batch.unit_cost,v_batch.manufactured_on,v_batch.expires_on
+          );
+          SELECT id INTO v_transfer_in_movement_id
+          FROM public.stock_movements
+          WHERE organization_id=NEW.organization_id AND store_id=v_destination_store_id
+            AND product_id=NEW.product_id AND movement_type='transfer_in'
+            AND source_id=NEW.source_id
+          ORDER BY created_at DESC LIMIT 1;
+          IF v_transfer_in_movement_id IS NOT NULL THEN
+            INSERT INTO public.stock_batch_movements (
+              organization_id,store_id,product_id,stock_movement_id,stock_batch_id,quantity_delta
+            ) VALUES (
+              NEW.organization_id,v_destination_store_id,NEW.product_id,
+              v_transfer_in_movement_id,v_destination_batch_id,v_take
+            ) ON CONFLICT (stock_movement_id,stock_batch_id) DO NOTHING;
+          END IF;
+        END IF;
+        UPDATE public.stock_batches
+        SET remaining_quantity = remaining_quantity - v_take
+        WHERE id = v_batch.id;
+        INSERT INTO public.stock_batch_movements (
+          organization_id,store_id,product_id,stock_movement_id,stock_batch_id,quantity_delta
+        ) VALUES (
+          NEW.organization_id,NEW.store_id,NEW.product_id,NEW.id,v_batch.id,-v_take
+        );
+        v_needed := v_needed - v_take;
+      END LOOP;
+    END IF;
 
     IF v_needed > 0 THEN
       IF v_include_expired THEN
@@ -516,5 +536,63 @@ $function$;
 
 REVOKE ALL ON FUNCTION public.release_stock_batch(uuid,uuid,uuid,text,date,date) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.release_stock_batch(uuid,uuid,uuid,text,date,date) TO authenticated;
+
+
+-- Lot-specific wastage is a single atomic stock movement and cannot consume
+-- another batch by accident.
+CREATE OR REPLACE FUNCTION public.write_off_stock_batch(
+  p_organization_id uuid,
+  p_store_id uuid,
+  p_batch_id uuid,
+  p_quantity numeric,
+  p_reason text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $function$
+DECLARE
+  v_batch public.stock_batches%ROWTYPE;
+  v_remaining numeric(14,3);
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Not authenticated' USING ERRCODE = '28000';
+  END IF;
+  IF NOT public.has_org_role(p_organization_id, ARRAY['owner','admin'])
+    OR NOT public.has_store_access(p_organization_id,p_store_id)
+    OR NOT public.has_workspace_entitlement(p_organization_id,'inventory') THEN
+    RAISE EXCEPTION 'Owner/admin, branch access and inventory entitlement required' USING ERRCODE = '42501';
+  END IF;
+  IF p_quantity IS NULL OR p_quantity <= 0 OR round(p_quantity,3) <> p_quantity
+    OR p_reason IS NULL OR length(trim(p_reason)) < 3 THEN
+    RAISE EXCEPTION 'A positive three-decimal quantity and wastage reason are required' USING ERRCODE = '22023';
+  END IF;
+  SELECT * INTO v_batch
+  FROM public.stock_batches
+  WHERE organization_id=p_organization_id AND store_id=p_store_id AND id=p_batch_id
+  FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Stock batch not found' USING ERRCODE = 'P0002'; END IF;
+  IF v_batch.remaining_quantity < p_quantity THEN
+    RAISE EXCEPTION 'Wastage quantity exceeds the selected batch balance' USING ERRCODE = '23514';
+  END IF;
+  UPDATE public.store_inventory
+  SET quantity_on_hand=quantity_on_hand-p_quantity,updated_at=now()
+  WHERE organization_id=p_organization_id AND store_id=p_store_id
+    AND product_id=v_batch.product_id AND quantity_on_hand >= p_quantity
+  RETURNING quantity_on_hand INTO v_remaining;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Wastage quantity exceeds branch inventory' USING ERRCODE = '23514'; END IF;
+  INSERT INTO public.stock_movements (
+    organization_id,store_id,product_id,quantity_delta,movement_type,source_type,source_id,reason,actor_id
+  ) VALUES (
+    p_organization_id,p_store_id,v_batch.product_id,-p_quantity,'adjustment','batch_wastage',
+    p_batch_id,'Wastage: '||trim(p_reason),auth.uid()
+  );
+  RETURN jsonb_build_object('batch_id',p_batch_id,'written_off',p_quantity,'remaining_quantity',v_batch.remaining_quantity-p_quantity);
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.write_off_stock_batch(uuid,uuid,uuid,numeric,text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.write_off_stock_batch(uuid,uuid,uuid,numeric,text) TO authenticated;
 
 NOTIFY pgrst, 'reload schema';
