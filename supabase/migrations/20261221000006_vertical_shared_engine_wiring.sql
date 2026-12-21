@@ -17,6 +17,7 @@ DECLARE v_customer_id uuid; v_patient public.clinic_patients%ROWTYPE;
 BEGIN
   IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Not authenticated' USING ERRCODE='28000'; END IF;
   IF NOT public.has_store_access(p_organization_id,p_store_id)
+     OR NOT EXISTS(SELECT 1 FROM public.stores WHERE organization_id=p_organization_id AND id=p_store_id AND is_active)
      OR NOT public.has_workspace_entitlement(p_organization_id,'crm') THEN
     RAISE EXCEPTION 'Branch access and CRM entitlement required' USING ERRCODE='42501';
   END IF;
