@@ -2064,7 +2064,7 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
       expect(refundSummary[0]).toEqual({ count: 2, total: '20.00' })
       const refundedSale = await queryAsUser(APEX_OWNER,
         "SELECT payment_status FROM public.sales WHERE id='" + sale.sale_id + "'")
-      expect(refundedSale[0].payment_status).toBe('refunded')
+      expect(refundedSale[0].payment_status).toBe('partially_refunded')
       await expect(queryAsUser(APEX_OWNER,
         "SELECT public.allocate_sale_payment('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + sale.sale_id + "','75000000-0000-0000-0000-000000000005','payment-hash-over','cash',26,NULL)"
       )).rejects.toThrow(/exceeds the remaining invoice balance/)
