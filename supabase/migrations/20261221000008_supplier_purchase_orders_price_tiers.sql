@@ -248,7 +248,7 @@ BEGIN
     RAISE EXCEPTION 'Purchase order must be approved before receiving' USING ERRCODE='23514';
   END IF;
   SELECT * INTO v_supplier FROM public.suppliers
-  WHERE organization_id=p_organization_id AND id=v_order.supplier_id AND is_active FOR SHARE;
+  WHERE organization_id=p_organization_id AND id=v_order.supplier_id AND is_active FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Supplier is inactive; reactivate it before receiving this purchase order' USING ERRCODE='23514'; END IF;
   IF p_invoice_number IS NULL OR length(trim(p_invoice_number))=0
     OR p_lines IS NULL OR jsonb_typeof(p_lines)<>'array' OR jsonb_array_length(p_lines)=0 THEN
