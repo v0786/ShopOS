@@ -55,7 +55,7 @@ function GroceryWorkspace({ organizationId, storeId, role }: Props) {
   const [receiptForm, setReceiptForm] = useState({ productId: '', quantity: '1', unitCost: '0', supplier: '', invoice: '', batchCode: '', supplierLot: '', manufacturedOn: '', expiresOn: '' })
   const [returnForm, setReturnForm] = useState({ saleId: '', productId: '', quantity: '1', reason: '' })
   const [releaseForm, setReleaseForm] = useState({ batchId: '', batchCode: '', manufacturedOn: '', expiresOn: '' })
-  const [wastageForm, setWastageForm] = useState({ batchId: '', quantity: '', reason: '' })
+  const [wastageForm, setWastageForm] = useState({ batchId: '', quantity: '', reason: '', idempotencyKey: crypto.randomUUID() })
   const [paymentForm, setPaymentForm] = useState({ saleId: '', amount: '', method: 'cash' as SalePaymentMethod, reference: '' })
   const admin = canManage(role)
   const sellableQuantity = (productId: string) => (batches.data || []).filter(batch => batch.product_id === productId && batch.is_sellable && (!batch.expires_on || batch.expires_on >= today)).reduce((sum, batch) => sum + Number(batch.remaining_quantity), 0)
@@ -131,10 +131,10 @@ function GroceryWorkspace({ organizationId, storeId, role }: Props) {
       if (wastageForm.reason.trim().length < 3) throw new Error('Enter a wastage reason.')
       await industryService.grocery.writeOffBatch({
         organizationId, storeId, batchId: wastageForm.batchId,
-        quantity, reason: wastageForm.reason.trim(),
+        quantity, reason: wastageForm.reason.trim(), idempotencyKey: wastageForm.idempotencyKey,
       })
       setMessage('Wastage recorded. Batch quantities and inventory ledger updated.')
-      setWastageForm({ batchId: '', quantity: '', reason: '' })
+      setWastageForm({ batchId: '', quantity: '', reason: '', idempotencyKey: crypto.randomUUID() })
       await Promise.all([stock.refresh(), batches.refresh()])
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not record wastage.') }
     finally { setBusy(false) }
