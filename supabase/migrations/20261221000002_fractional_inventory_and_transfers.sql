@@ -204,7 +204,7 @@ AS $$
 DECLARE
   v_product public.products%ROWTYPE;
   v_inventory public.store_inventory%ROWTYPE;
-  v_current numeric(14,3);
+  v_current numeric;
 BEGIN
   IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Not authenticated' USING ERRCODE = '28000'; END IF;
   IF NOT public.has_org_role(p_organization_id,ARRAY['owner','admin'])
@@ -265,10 +265,10 @@ DECLARE
   v_existing record;
   v_line record;
   v_product public.products%ROWTYPE;
-  v_qty numeric(14,3);
+  v_qty numeric;
   v_source_qty numeric;
   v_source_cost numeric(14,4);
-  v_destination_qty numeric(14,3);
+  v_destination_qty numeric;
   v_destination_cost numeric(14,4);
   v_new_qty numeric;
   v_hash text;
