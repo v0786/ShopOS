@@ -103,6 +103,26 @@ BEGIN
   IF NEW.quantity_on_hand > 0 AND NOT EXISTS (
     SELECT 1 FROM public.stock_batches
     WHERE organization_id=NEW.organization_id AND store_id=NEW.store_id AND product_id=NEW.product_id
+  ) AND NOT EXISTS (
+    -- The transfer RPC creates the destination balance before it writes the
+    -- paired movement rows. Do not mistake that in-flight quantity for opening stock.
+    SELECT 1
+    FROM public.stock_transfer_lines tl
+    JOIN public.stock_transfers t
+      ON t.organization_id=tl.organization_id
+      AND t.source_store_id=tl.source_store_id
+      AND t.id=tl.transfer_id
+    WHERE t.organization_id=NEW.organization_id
+      AND t.destination_store_id=NEW.store_id
+      AND tl.product_id=NEW.product_id
+      AND NOT EXISTS (
+        SELECT 1 FROM public.stock_movements sm
+        WHERE sm.organization_id=t.organization_id
+          AND sm.store_id=t.destination_store_id
+          AND sm.source_type='stock_transfer'
+          AND sm.source_id=t.id
+          AND sm.movement_type='transfer_in'
+      )
   ) THEN
     INSERT INTO public.stock_batches (
       organization_id,store_id,product_id,source_type,source_id,
