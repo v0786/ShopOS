@@ -74,6 +74,41 @@ AFTER INSERT ON public.restaurant_order_lines
 FOR EACH ROW EXECUTE FUNCTION public.create_restaurant_kitchen_ticket_for_line();
 REVOKE ALL ON FUNCTION public.create_restaurant_kitchen_ticket_for_line() FROM PUBLIC,anon,authenticated;
 
+-- Backfill open orders created before this migration so they are not stranded
+-- without station tickets after rollout.
+INSERT INTO public.restaurant_kitchen_tickets(
+  organization_id,store_id,order_id,station_name,status,queued_at,started_at,ready_at
+)
+SELECT o.organization_id,o.store_id,o.id,
+  coalesce(nullif(trim(m.prep_station),''),'Kitchen'),
+  CASE o.status WHEN 'ready' THEN 'ready' WHEN 'preparing' THEN 'preparing' ELSE 'queued' END,
+  o.created_at,
+  CASE WHEN o.status IN ('preparing','ready') THEN o.updated_at ELSE NULL END,
+  CASE WHEN o.status='ready' THEN o.updated_at ELSE NULL END
+FROM public.restaurant_orders o
+JOIN public.restaurant_order_lines l
+  ON l.organization_id=o.organization_id AND l.store_id=o.store_id AND l.order_id=o.id
+JOIN public.restaurant_menu_items m
+  ON m.organization_id=l.organization_id AND m.id=l.menu_item_id
+WHERE o.status IN ('placed','preparing','ready')
+GROUP BY o.organization_id,o.store_id,o.id,m.prep_station,o.status,o.created_at,o.updated_at
+ON CONFLICT (organization_id,store_id,order_id,station_name) DO NOTHING;
+
+INSERT INTO public.restaurant_kitchen_ticket_lines(
+  organization_id,store_id,ticket_id,order_line_id,item_name_snapshot,quantity
+)
+SELECT l.organization_id,l.store_id,t.id,l.id,l.item_name_snapshot,l.quantity
+FROM public.restaurant_order_lines l
+JOIN public.restaurant_orders o
+  ON o.organization_id=l.organization_id AND o.store_id=l.store_id AND o.id=l.order_id
+JOIN public.restaurant_menu_items m
+  ON m.organization_id=l.organization_id AND m.id=l.menu_item_id
+JOIN public.restaurant_kitchen_tickets t
+  ON t.organization_id=l.organization_id AND t.store_id=l.store_id AND t.order_id=l.order_id
+ AND t.station_name=coalesce(nullif(trim(m.prep_station),''),'Kitchen')
+WHERE o.status IN ('placed','preparing','ready')
+ON CONFLICT (organization_id,store_id,ticket_id,order_line_id) DO NOTHING;
+
 CREATE OR REPLACE FUNCTION public.update_restaurant_kitchen_ticket_status(
   p_organization_id uuid,p_store_id uuid,p_ticket_id uuid,p_status text
 )
