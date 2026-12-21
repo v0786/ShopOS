@@ -18,12 +18,18 @@ This file is the short actionable queue. [PRD.md](PRD.md) Section 17 is the phas
 - [x] Add Grocery product, stock, purchase-receipt and invoice UI using shared backend services.
 - [x] Add Restaurant menu, branch tables, order creation and kitchen status workflow with tenant/branch RLS.
 - [x] Add Clinic patient registration and appointment scheduling with branch RLS; no clinical notes or diagnosis data in this MVP slice.
-- [ ] Verify all new migrations and the full PGlite suite, typecheck, lint and production build in GitHub Actions.
-- [ ] Add fractional sale returns, barcode/batch/expiry, wholesale price tiers, wastage and supplier management.
-- [ ] Add Restaurant payments, tax invoices, menu-to-stock consumption, kitchen stations and table reservations.
-- [ ] Add Clinic service catalogue, billing, practitioner scheduling and a separately reviewed clinical-record security model.
+- [x] Add idempotent fractional sale returns that restore stock through the shared movement ledger.
+- [x] Add partial/deferred invoice payment allocation with outstanding-balance checks and manual settlement confirmation.
+- [x] Add Grocery return and deferred-payment UI.
+- [x] Add Restaurant menu-to-inventory mapping, item-level KDS tickets and shared invoice/stock posting when an order is served.
+- [x] Add Clinic prescriptions with prescriber identity/registration and owner/admin-only access; keep diagnosis and consultation notes out of this initial release.
+- [x] Link Clinic patient registration to the shared branch-scoped CRM customer record.
+- [ ] Verify migrations 20261221000001–20261221000006, full PGlite suite, typecheck, lint and production build; current GitHub Actions jobs are failing before runner startup (runner_id 0, no steps/logs).
+- [ ] Add Grocery barcode scanning/labels, batch/expiry, wholesale price tiers, wastage and supplier management.
+- [ ] Add Restaurant refunds/payment collection UI, recipe/ingredient consumption, kitchen stations and table reservations.
+- [ ] Add Clinic practitioner scheduling, clinical notes/records with a reviewed access model, consent, billing and regulatory review.
 - [x] Start Phase 4 shared catalog: organization-scoped product reads, owner/admin create/update, soft archive, and search. Existing local demo inventory is preserved and clearly separated; see `docs/implementation-plan.md`.
-- [ ] Define customer contact access scope (organization roles and branch assignments) before wiring the PII-bearing customer table to the UI.
+- [x] Add branch-scoped customer access and a trusted Clinic patient-to-CRM creation RPC.
 - [ ] Implement password recovery and the post-link password update screen.
 - [ ] Verify live Supabase project state before any hosted deployment or production claim.
 
