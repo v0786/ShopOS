@@ -335,16 +335,22 @@ GRANT SELECT ON public.restaurant_recipes,public.restaurant_recipe_lines TO auth
 
 CREATE OR REPLACE FUNCTION public.save_restaurant_recipe(p_organization_id uuid,p_store_id uuid,p_menu_item_id uuid,p_instructions text,p_lines jsonb)
 RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
-DECLARE v_recipe_id uuid; v_line jsonb; v_product_id uuid; v_qty numeric; v_precision smallint; v_menu_product uuid; v_menu_price numeric;
+DECLARE v_recipe_id uuid; v_line jsonb; v_product_id uuid; v_qty numeric; v_precision smallint; v_menu_product uuid; v_menu_price numeric; v_menu_tracks_imei boolean; v_menu_tracks_serial boolean;
 BEGIN
   IF auth.uid() IS NULL OR NOT public.has_org_role(p_organization_id,ARRAY['owner','admin'])
     OR NOT public.has_store_access(p_organization_id,p_store_id)
     OR NOT public.has_workspace_entitlement(p_organization_id,'inventory') THEN
     RAISE EXCEPTION 'Owner/admin, branch access and inventory entitlement required' USING ERRCODE='42501';
   END IF;
-  SELECT inventory_product_id,price INTO v_menu_product,v_menu_price FROM public.restaurant_menu_items
-  WHERE organization_id=p_organization_id AND id=p_menu_item_id;
+  SELECT mi.inventory_product_id,mi.price,p.tracks_imei,p.tracks_serial INTO v_menu_product,v_menu_price,v_menu_tracks_imei,v_menu_tracks_serial FROM public.restaurant_menu_items mi JOIN public.products p ON p.organization_id=mi.organization_id AND p.id=mi.inventory_product_id
+  WHERE mi.organization_id=p_organization_id AND mi.id=p_menu_item_id;
   IF NOT FOUND OR v_menu_product IS NULL THEN RAISE EXCEPTION 'Menu item must link to a catalogue product' USING ERRCODE='23514'; END IF;
+  IF coalesce(v_menu_tracks_imei,false) OR coalesce(v_menu_tracks_serial,false) THEN
+    RAISE EXCEPTION 'A recipe menu SKU cannot be IMEI/serial tracked' USING ERRCODE='23514';
+  END IF;
+  IF EXISTS(SELECT 1 FROM public.store_inventory WHERE organization_id=p_organization_id AND store_id=p_store_id AND product_id=v_menu_product AND quantity_on_hand>0) THEN
+    RAISE EXCEPTION 'The menu SKU already has stock. Clear or reconcile its stock before switching it to recipe-based ingredient depletion.' USING ERRCODE='23514';
+  END IF;
   IF p_lines IS NULL OR jsonb_typeof(p_lines)<>'array' OR jsonb_array_length(p_lines)=0 THEN
     RAISE EXCEPTION 'Recipe must contain at least one ingredient' USING ERRCODE='22023';
   END IF;
