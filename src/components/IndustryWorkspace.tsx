@@ -116,7 +116,7 @@ function GroceryWorkspace({ organizationId, storeId, role }: Props) {
         lines: [{ product_id: selected.product_id, quantity }],
       })
       setMessage('Invoice ' + result.invoice_number + ' created · ' + money(result.total))
-      setBillingForm({ productId: '', quantity: '1', customer: '', phone: '', paymentMethod: 'cash' })
+      setBillingForm({ productId: '', barcode: '', quantity: '1', customer: '', phone: '', paymentMethod: 'cash' })
       setDeferPayment(false)
       await Promise.all([stock.refresh(), sales.refresh()])
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not complete sale.') }
