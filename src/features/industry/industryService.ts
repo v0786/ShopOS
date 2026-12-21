@@ -22,6 +22,7 @@ export type GroceryStockBatch = {
 export type GrocerySupplier = { id: string; name: string; phone: string; email: string; address: string; gstin: string; is_active: boolean }
 export type GroceryPurchaseOrderLine = { id: string; product_id: string; product_name_snapshot: string; quantity_ordered: number; quantity_received: number; unit_cost: number }
 export type GroceryPurchaseOrder = { id: string; supplier_id: string; order_number: string; status: 'draft'|'approved'|'partially_received'|'received'|'cancelled'; expected_on: string|null; notes: string; created_at: string; lines: GroceryPurchaseOrderLine[] }
+export type GrocerySupplierLedgerEntry = { id:string; supplier_id:string; entry_type:'purchase'|'payment'|'adjustment'; amount:number; reference:string; created_at:string }
 export type GroceryPriceTier = { id: string; product_id: string; tier_code: 'retail'|'wholesale'; minimum_quantity: number; unit_price: number }
 
 export type RestaurantMenuItem = {
@@ -68,6 +69,14 @@ export const industryService = {
         .eq('organization_id',organizationId).eq('is_active',true).order('name')
       if(error) throw error
       return (data||[]) as GrocerySupplier[]
+    },
+    async listSupplierLedger(organizationId:string,storeId:string):Promise<GrocerySupplierLedgerEntry[]>{
+      const {data,error}=await supabase.from('supplier_ledger_entries')
+        .select('id,supplier_id,entry_type,amount,reference,created_at')
+        .eq('organization_id',organizationId).eq('store_id',storeId)
+        .order('created_at',{ascending:false}).limit(500)
+      if(error) throw error
+      return (data||[]).map(row=>({...row,amount:Number(row.amount)})) as GrocerySupplierLedgerEntry[]
     },
     async createSupplier(input: { organizationId: string; name: string; phone?: string; email?: string; address?: string; gstin?: string }): Promise<void> {
       const { error } = await supabase.from('suppliers').insert({
