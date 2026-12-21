@@ -21,6 +21,7 @@ export type ClinicPatient = {
   id: string; patient_number: number; full_name: string; phone: string;
   email: string; date_of_birth: string | null; created_at: string
 }
+export type ClinicPrescription = { id: string; patient_id: string; prescriber_name: string; prescriber_registration: string; issued_at: string; status: 'draft' | 'issued' | 'cancelled'; medications: { name: string; strength: string; dosage: string; frequency: string; duration: string }[]; instructions: string }
 export type ClinicAppointment = {
   id: string; patient_id: string; appointment_at: string; reason: string;
   status: 'scheduled' | 'checked_in' | 'completed' | 'cancelled'
@@ -75,7 +76,20 @@ export const industryService = {
         .eq('organization_id', organizationId).eq('store_id', storeId)
         .order('created_at', { ascending: false }).limit(50)
       if (error) throw error
-      return (data || []) as RestaurantOrder[]
+      const rows = (data || []) as RestaurantOrder[]
+      if (!rows.length) return rows
+      const { data: lineRows, error: lineError } = await supabase.from('restaurant_order_lines')
+        .select('order_id,item_name_snapshot,quantity,line_total')
+        .eq('organization_id', organizationId).eq('store_id', storeId)
+        .in('order_id', rows.map(row => row.id))
+      if (lineError) throw lineError
+      const byOrder = new Map<string, NonNullable<RestaurantOrder['lines']>>()
+      for (const line of lineRows || []) {
+        const list = byOrder.get(line.order_id) || []
+        list.push({ item_name_snapshot: line.item_name_snapshot, quantity: Number(line.quantity), line_total: Number(line.line_total) })
+        byOrder.set(line.order_id, list)
+      }
+      return rows.map(row => ({ ...row, lines: byOrder.get(row.id) || [] }))
     },
     async createOrder(input: { organizationId: string; storeId: string; idempotencyKey: string; tableId?: string | null; orderType: string; customerName: string; notes: string; lines: { menu_item_id: string; quantity: number }[] }): Promise<{ order_id: string; order_number: number; total: number; duplicate: boolean }> {
       const { data, error } = await supabase.rpc('create_restaurant_order', {
@@ -137,6 +151,26 @@ export const industryService = {
     async updateAppointmentStatus(organizationId: string, storeId: string, id: string, status: string): Promise<void> {
       const { error } = await supabase.from('clinic_appointments').update({ status })
         .eq('organization_id', organizationId).eq('store_id', storeId).eq('id', id)
+      if (error) throw error
+    },
+    async listPrescriptions(organizationId: string, storeId: string): Promise<ClinicPrescription[]> {
+      const { data, error } = await supabase.from('clinic_prescriptions')
+        .select('id,patient_id,prescriber_name,prescriber_registration,issued_at,status,medications,instructions')
+        .eq('organization_id', organizationId).eq('store_id', storeId)
+        .order('issued_at', { ascending: false }).limit(100)
+      if (error) throw error
+      return (data || []) as ClinicPrescription[]
+    },
+    async createPrescription(input: { organizationId: string; storeId: string; patientId: string; prescriberName: string; prescriberRegistration: string; medication: { name: string; strength: string; dosage: string; frequency: string; duration: string }; instructions: string }): Promise<void> {
+      const { data: userData } = await supabase.auth.getUser()
+      if (!userData.user) throw new Error('Sign in is required.')
+      const medication = Object.fromEntries(Object.entries(input.medication).map(([key, value]) => [key, value.trim()]))
+      if (Object.values(medication).some(value => !value)) throw new Error('Complete all medication details.')
+      const { error } = await supabase.from('clinic_prescriptions').insert({
+        organization_id: input.organizationId, store_id: input.storeId, patient_id: input.patientId,
+        prescriber_name: input.prescriberName.trim(), prescriber_registration: input.prescriberRegistration.trim(),
+        medications: [medication], instructions: input.instructions.trim(), created_by: userData.user.id,
+      })
       if (error) throw error
     },
   },
