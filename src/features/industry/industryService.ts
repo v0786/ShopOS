@@ -22,6 +22,7 @@ export type GroceryStockBatch = {
 export type GrocerySupplier = { id: string; name: string; phone: string; email: string; address: string; gstin: string; is_active: boolean }
 export type GroceryPurchaseOrderLine = { id: string; product_id: string; product_name_snapshot: string; quantity_ordered: number; quantity_received: number; unit_cost: number }
 export type GroceryPurchaseOrder = { id: string; supplier_id: string; order_number: string; status: 'draft'|'approved'|'partially_received'|'received'|'cancelled'; expected_on: string|null; notes: string; created_at: string; lines: GroceryPurchaseOrderLine[] }
+export type GrocerySupplierBalance = { supplier_id:string; outstanding_balance:number; purchases_total:number; payments_total:number; last_activity_at:string|null }
 export type GrocerySupplierLedgerEntry = { id:string; supplier_id:string; entry_type:'purchase'|'payment'|'adjustment'; amount:number; reference:string; created_at:string }
 export type GroceryPriceTier = { id: string; product_id: string; tier_code: 'retail'|'wholesale'; minimum_quantity: number; unit_price: number }
 
@@ -72,6 +73,13 @@ export const industryService = {
         .eq('organization_id',organizationId).eq('is_active',true).order('name')
       if(error) throw error
       return (data||[]) as GrocerySupplier[]
+    },
+    async listSupplierBalances(organizationId:string,storeId:string):Promise<GrocerySupplierBalance[]>{
+      const {data,error}=await supabase.from('supplier_balance_summary')
+        .select('supplier_id,outstanding_balance,purchases_total,payments_total,last_activity_at')
+        .eq('organization_id',organizationId).eq('store_id',storeId)
+      if(error) throw error
+      return (data||[]).map(row=>({...row,outstanding_balance:Number(row.outstanding_balance),purchases_total:Number(row.purchases_total),payments_total:Number(row.payments_total)})) as GrocerySupplierBalance[]
     },
     async listSupplierLedger(organizationId:string,storeId:string):Promise<GrocerySupplierLedgerEntry[]>{
       const {data,error}=await supabase.from('supplier_ledger_entries')
