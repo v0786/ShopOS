@@ -10,6 +10,7 @@ export type GroceryStockBatch = {
   receipt_id: string | null
   batch_code: string
   supplier_lot: string
+  is_sellable: boolean
   source_type: 'receipt' | 'opening_balance' | 'adjustment' | 'return' | 'transfer_in'
   received_quantity: number
   remaining_quantity: number
@@ -58,7 +59,7 @@ export const industryService = {
     receiveStock: stockIntakeService.postReceipt,
     async listBatches(organizationId: string, storeId: string): Promise<GroceryStockBatch[]> {
       const { data, error } = await supabase.from('stock_batches')
-        .select('id,product_id,receipt_id,batch_code,supplier_lot,source_type,received_quantity,remaining_quantity,unit_cost,manufactured_on,expires_on,received_at')
+        .select('id,product_id,receipt_id,batch_code,supplier_lot,is_sellable,source_type,received_quantity,remaining_quantity,unit_cost,manufactured_on,expires_on,received_at')
         .eq('organization_id', organizationId).eq('store_id', storeId)
         .order('expires_on', { ascending: true, nullsFirst: false })
         .order('received_at', { ascending: true })
@@ -69,6 +70,17 @@ export const industryService = {
         remaining_quantity: Number(row.remaining_quantity),
         unit_cost: Number(row.unit_cost),
       })) as GroceryStockBatch[]
+    },
+    async releaseBatch(input: { organizationId: string; storeId: string; batchId: string; batchCode?: string; manufacturedOn?: string; expiresOn?: string }): Promise<void> {
+      const { error } = await supabase.rpc('release_stock_batch', {
+        p_organization_id: input.organizationId,
+        p_store_id: input.storeId,
+        p_batch_id: input.batchId,
+        p_batch_code: input.batchCode || null,
+        p_manufactured_on: input.manufacturedOn || null,
+        p_expires_on: input.expiresOn || null,
+      })
+      if (error) throw error
     },
   },
   restaurant: {
