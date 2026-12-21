@@ -555,6 +555,7 @@ AS $function$
 DECLARE
   v_batch public.stock_batches%ROWTYPE;
   v_remaining numeric(14,3);
+  v_decimal_places smallint;
 BEGIN
   IF auth.uid() IS NULL THEN
     RAISE EXCEPTION 'Not authenticated' USING ERRCODE = '28000';
@@ -573,6 +574,12 @@ BEGIN
   WHERE organization_id=p_organization_id AND store_id=p_store_id AND id=p_batch_id
   FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Stock batch not found' USING ERRCODE = 'P0002'; END IF;
+  SELECT quantity_decimal_places INTO v_decimal_places
+  FROM public.products
+  WHERE organization_id=p_organization_id AND id=v_batch.product_id;
+  IF round(p_quantity,v_decimal_places) <> p_quantity THEN
+    RAISE EXCEPTION 'Wastage precision exceeds the configured product unit precision' USING ERRCODE = '22023';
+  END IF;
   IF v_batch.remaining_quantity < p_quantity THEN
     RAISE EXCEPTION 'Wastage quantity exceeds the selected batch balance' USING ERRCODE = '23514';
   END IF;
