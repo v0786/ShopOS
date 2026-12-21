@@ -28,6 +28,7 @@ export type GroceryPriceTier = { id: string; product_id: string; tier_code: 'ret
 
 export type RestaurantRecipeLine = { ingredient_product_id:string; ingredient_name_snapshot:string; quantity_per_serving:number }
 export type RestaurantRecipe = { id:string; menu_item_id:string; instructions:string; lines:RestaurantRecipeLine[] }
+export type RestaurantReservation = { id:string; table_id:string; guest_name:string; guest_phone:string; party_size:number; starts_at:string; ends_at:string; notes:string; status:'confirmed'|'seated'|'completed'|'cancelled'|'no_show'; created_at:string }
 
 export type RestaurantMenuItem = {
   id: string; organization_id: string; name: string; category: string; price: number; inventory_product_id: string | null;
@@ -287,6 +288,33 @@ export const industryService = {
         table_number: input.tableNumber.trim(), seats: input.seats,
       })
       if (error) throw error
+    },
+    async listReservations(organizationId:string,storeId:string,from?:string,to?:string):Promise<RestaurantReservation[]> {
+      let query=supabase.from('restaurant_reservations')
+        .select('id,table_id,guest_name,guest_phone,party_size,starts_at,ends_at,notes,status,created_at')
+        .eq('organization_id',organizationId).eq('store_id',storeId)
+        .order('starts_at',{ascending:true}).limit(250)
+      if(from) query=query.gte('starts_at',from)
+      if(to) query=query.lt('starts_at',to)
+      const {data,error}=await query
+      if(error) throw error
+      return (data||[]).map(row=>({...row,party_size:Number(row.party_size)})) as RestaurantReservation[]
+    },
+    async createReservation(input:{organizationId:string;storeId:string;tableId:string;idempotencyKey:string;guestName:string;guestPhone:string;partySize:number;startsAt:string;endsAt:string;notes?:string}):Promise<{reservation_id:string;duplicate:boolean;status:string}> {
+      const {data,error}=await supabase.rpc('create_restaurant_reservation',{
+        p_organization_id:input.organizationId,p_store_id:input.storeId,p_table_id:input.tableId,
+        p_idempotency_key:input.idempotencyKey,p_guest_name:input.guestName.trim(),
+        p_guest_phone:input.guestPhone.trim(),p_party_size:input.partySize,
+        p_starts_at:input.startsAt,p_ends_at:input.endsAt,p_notes:input.notes?.trim()||'',
+      })
+      if(error) throw error
+      return data as {reservation_id:string;duplicate:boolean;status:string}
+    },
+    async updateReservationStatus(organizationId:string,storeId:string,reservationId:string,status:'seated'|'completed'|'cancelled'|'no_show'):Promise<void>{
+      const {error}=await supabase.rpc('update_restaurant_reservation_status',{
+        p_organization_id:organizationId,p_store_id:storeId,p_reservation_id:reservationId,p_status:status,
+      })
+      if(error) throw error
     },
     async listOrders(organizationId: string, storeId: string): Promise<RestaurantOrder[]> {
       const { data, error } = await supabase.from('restaurant_orders')
