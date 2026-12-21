@@ -80,7 +80,7 @@ BEGIN
     END IF;
   END IF;
   RETURN NEW;
-END $;
+END $guard$;
 CREATE TRIGGER suppliers_archive_guard
 BEFORE UPDATE OF is_active ON public.suppliers
 FOR EACH ROW EXECUTE FUNCTION public.guard_supplier_archive();
