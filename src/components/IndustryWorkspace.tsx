@@ -4,7 +4,8 @@ import { CalendarDays, ChefHat, CircleAlert, Clock3, Plus, RefreshCw, ShoppingBa
 import { industryService, type ClinicAppointment, type ClinicPatient, type GroceryStockRow, type RestaurantMenuItem, type RestaurantOrder, type RestaurantTable } from '../features/industry/industryService'
 import { inventoryService } from '../features/catalog/inventoryService'
 import { productService } from '../features/catalog/productService'
-import type { OrgRole } from '../types/database'
+import type { OrgRole, SalePaymentMethod, SaleRecord } from '../types/database'
+import { salesService } from '../features/billing/salesService'
 import './industry-workspace.css'
 
 type Props = { organizationId: string; storeId: string; role: OrgRole }
@@ -40,7 +41,9 @@ function PageHeader({ icon: Icon, eyebrow, title, description, action }: { icon:
 function GroceryWorkspace({ organizationId, storeId, role }: Props) {
   const stock = useLoad<GroceryStockRow[]>(() => inventoryService.listForStore(organizationId, storeId), [organizationId, storeId])
   const products = useLoad(() => productService.listForOrganization(organizationId), [organizationId])
-  const [mode, setMode] = useState<'stock' | 'products' | 'receive'>('stock')
+  const sales = useLoad<SaleRecord[]>(() => salesService.listSales(organizationId, storeId), [organizationId, storeId])
+  const [mode, setMode] = useState<'stock' | 'products' | 'receive' | 'billing'>('stock')
+  const [billingForm, setBillingForm] = useState({ productId: '', quantity: '1', customer: '', phone: '', paymentMethod: 'cash' as SalePaymentMethod })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
@@ -80,10 +83,30 @@ function GroceryWorkspace({ organizationId, storeId, role }: Props) {
     finally { setBusy(false) }
   }
 
+  const sell = async (event: React.FormEvent) => {
+    event.preventDefault(); setBusy(true); setError(''); setMessage('')
+    try {
+      const selected = (stock.data || []).find(row => row.product_id === billingForm.productId)
+      if (!selected) throw new Error('Choose an in-stock product.')
+      const quantity = Number(billingForm.quantity)
+      if (!Number.isFinite(quantity) || quantity <= 0) throw new Error('Enter a valid sale quantity.')
+      const result = await salesService.createSaleQuantity({
+        organizationId, storeId, customerName: billingForm.customer.trim() || 'Walk-in customer',
+        customerPhone: billingForm.phone.trim(), customerAddress: '', customerStateCode: '',
+        customerGstin: '', paymentMethod: billingForm.paymentMethod,
+        idempotencyKey: crypto.randomUUID(), lines: [{ product_id: selected.product_id, quantity }],
+      })
+      setMessage('Invoice ' + result.invoice_number + ' created · ' + money(result.total))
+      setBillingForm({ productId: '', quantity: '1', customer: '', phone: '', paymentMethod: 'cash' })
+      await Promise.all([stock.refresh(), sales.refresh()])
+    } catch (e) { setError(e instanceof Error ? e.message : 'Could not complete sale.') }
+    finally { setBusy(false) }
+  }
+
   return <section className="industry-workspace">
-    <PageHeader icon={ShoppingBasket} eyebrow="GROCERY & KIRANA" title="Store operations" description="Manage products, loose quantities, purchases and branch stock." action={<button className="industry-button ghost" onClick={() => { void stock.refresh(); void products.refresh() }}><RefreshCw size={15}/> Refresh</button>} />
+    <PageHeader icon={ShoppingBasket} eyebrow="GROCERY & KIRANA" title="Store operations" description="Manage products, loose quantities, purchases and branch stock." action={<button className="industry-button ghost" onClick={() => { void stock.refresh(); void products.refresh(); void sales.refresh() }}><RefreshCw size={15}/> Refresh</button>} />
     <div className="industry-tabs" role="tablist" aria-label="Grocery sections">
-      {(['stock','products','receive'] as const).map(key => <button key={key} role="tab" aria-selected={mode===key} className={mode===key?'active':''} onClick={() => {setMode(key);setError('');setMessage('')}}>{key==='stock'?'Stock overview':key==='products'?'Products':'Receive stock'}</button>)}
+      {(['stock','products','receive','billing'] as const).map(key => <button key={key} role="tab" aria-selected={mode===key} className={mode===key?'active':''} onClick={() => {setMode(key);setError('');setMessage('')}}>{key==='stock'?'Stock overview':key==='products'?'Products':key==='receive'?'Receive stock':'Billing'}</button>)}
     </div>
     <Notice error={error || stock.error || products.error} message={message}/>
     {mode==='stock' && <>
@@ -94,6 +117,19 @@ function GroceryWorkspace({ organizationId, storeId, role }: Props) {
     </>}
     {mode==='products' && <div className="industry-two-col"><div className="industry-card"><div className="industry-card-head"><div><h3>Product catalogue</h3><p>Products are shared across your organization's branches.</p></div></div>{products.loading?<p className="industry-muted">Loading products…</p>:<div className="industry-list">{(products.data||[]).map(product=><div className="industry-list-row" key={product.id}><div><strong>{product.name}</strong><small>{product.sku||'No SKU'} · {product.unit}</small></div><b>{money(product.default_selling_price)}</b></div>)}{!products.data?.length&&<p className="industry-empty">No products yet.</p>}</div>}</div>
       {admin&&<form className="industry-card industry-form" onSubmit={createProduct}><h3>Add a product</h3><label>Product name<input required value={productForm.name} onChange={e=>setProductForm({...productForm,name:e.target.value})}/></label><label>SKU / code<input value={productForm.sku} onChange={e=>setProductForm({...productForm,sku:e.target.value})}/></label><label>Measurement unit<select value={productForm.unit} onChange={e=>setProductForm({...productForm,unit:e.target.value})}>{['piece','pack','kg','g','litre','ml','dozen'].map(unit=><option key={unit}>{unit}</option>)}</select></label><label>Selling price (₹)<input type="number" min="0" step="0.01" value={productForm.sellingPrice} onChange={e=>setProductForm({...productForm,sellingPrice:e.target.value})}/></label><button className="industry-button primary" disabled={busy}>{busy?'Saving…':'Add product'}</button></form>}</div>}
+    {mode==='billing' && <div className="industry-two-col">
+      <form className="industry-card industry-form" onSubmit={sell}>
+        <h3><ShoppingBasket size={17}/> New grocery bill</h3>
+        <p>Uses the shared invoice, tax, payment and stock ledger with decimal quantity support.</p>
+        <label>Product<select required value={billingForm.productId} onChange={e=>setBillingForm({...billingForm,productId:e.target.value})}><option value="">Choose in-stock product</option>{(stock.data||[]).filter(row=>Number(row.quantity_on_hand)>0).map(row=><option key={row.product_id} value={row.product_id}>{row.product.name} · {row.product.unit} · {Number(row.quantity_on_hand)} available</option>)}</select></label>
+        <label>Quantity<input required type="number" min="0.001" step="0.001" value={billingForm.quantity} onChange={e=>setBillingForm({...billingForm,quantity:e.target.value})}/></label>
+        <label>Customer name<input value={billingForm.customer} onChange={e=>setBillingForm({...billingForm,customer:e.target.value})} placeholder="Walk-in customer"/></label>
+        <label>Phone number<input type="tel" value={billingForm.phone} onChange={e=>setBillingForm({...billingForm,phone:e.target.value})}/></label>
+        <label>Payment method<select value={billingForm.paymentMethod} onChange={e=>setBillingForm({...billingForm,paymentMethod:e.target.value as SalePaymentMethod})}><option value="cash">Cash</option><option value="upi">UPI</option><option value="card">Card</option><option value="bank_transfer">Bank transfer</option></select></label>
+        <button className="industry-button primary" disabled={busy||!stock.data?.length}>{busy?'Creating invoice…':'Create invoice & deduct stock'}</button>
+      </form>
+      <div className="industry-card"><h3>Recent invoices</h3><div className="industry-list">{(sales.data||[]).map(sale=><div className="industry-list-row" key={sale.id}><div><strong>{sale.invoice_number}</strong><small>{sale.customer_name_snapshot} · {dateTime(sale.created_at)}</small></div><b>{money(sale.total)}</b></div>)}{!sales.data?.length&&<p className="industry-empty">No sales recorded yet.</p>}</div></div>
+    </div>}
     {mode==='receive' && <form className="industry-card industry-form industry-form-wide" onSubmit={receive}><h3>Receive purchase stock</h3><p>Posting a receipt updates branch inventory and the stock movement ledger atomically.</p><div className="industry-form-grid"><label>Product<select required value={receiptForm.productId} onChange={e=>setReceiptForm({...receiptForm,productId:e.target.value})}><option value="">Select product</option>{(products.data||[]).map(p=><option key={p.id} value={p.id}>{p.name} · {p.unit}</option>)}</select></label><label>Supplier<input value={receiptForm.supplier} onChange={e=>setReceiptForm({...receiptForm,supplier:e.target.value})} placeholder="Supplier name"/></label><label>Invoice number<input value={receiptForm.invoice} onChange={e=>setReceiptForm({...receiptForm,invoice:e.target.value})} placeholder="Supplier invoice"/></label><label>Quantity<input required type="number" min="0.001" step="0.001" value={receiptForm.quantity} onChange={e=>setReceiptForm({...receiptForm,quantity:e.target.value})}/></label><label>Unit purchase cost (₹)<input required type="number" min="0.01" step="0.01" value={receiptForm.unitCost} onChange={e=>setReceiptForm({...receiptForm,unitCost:e.target.value})}/></label></div><button className="industry-button primary" disabled={busy}>{busy?'Posting…':'Post stock receipt'}</button></form>}
   </section>
 }
