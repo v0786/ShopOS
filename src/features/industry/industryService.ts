@@ -29,6 +29,7 @@ export type GroceryPriceTier = { id: string; product_id: string; tier_code: 'ret
 export type RestaurantRecipeLine = { ingredient_product_id:string; ingredient_name_snapshot:string; quantity_per_serving:number }
 export type RestaurantRecipe = { id:string; menu_item_id:string; instructions:string; lines:RestaurantRecipeLine[] }
 export type RestaurantReservation = { id:string; table_id:string; guest_name:string; guest_phone:string; party_size:number; starts_at:string; ends_at:string; notes:string; status:'confirmed'|'seated'|'completed'|'cancelled'|'no_show'; created_at:string }
+export type RestaurantKitchenTicket = { id:string; order_id:string; order_number:number; order_type:string; customer_name:string; station_name:string; status:'queued'|'preparing'|'ready'|'served'|'cancelled'; queued_at:string; started_at:string|null; ready_at:string|null; lines:{id:string;order_line_id:string;item_name_snapshot:string;quantity:number;notes:string}[] }
 
 export type RestaurantMenuItem = {
   id: string; organization_id: string; name: string; category: string; price: number; inventory_product_id: string | null;
@@ -315,6 +316,28 @@ export const industryService = {
         p_organization_id:organizationId,p_store_id:storeId,p_reservation_id:reservationId,p_status:status,
       })
       if(error) throw error
+    },
+    async listKitchenTickets(organizationId:string,storeId:string):Promise<RestaurantKitchenTicket[]>{
+      const {data,error}=await supabase.from('restaurant_kitchen_tickets')
+        .select('id,order_id,station_name,status,queued_at,started_at,ready_at,restaurant_orders!inner(order_number,order_type,customer_name),restaurant_kitchen_ticket_lines(id,order_line_id,item_name_snapshot,quantity,notes)')
+        .eq('organization_id',organizationId).eq('store_id',storeId)
+        .in('status',['queued','preparing','ready']).order('queued_at',{ascending:true})
+      if(error) throw error
+      return (data||[]).map((row:any)=>({
+        id:row.id,order_id:row.order_id,station_name:row.station_name,status:row.status,
+        queued_at:row.queued_at,started_at:row.started_at,ready_at:row.ready_at,
+        order_number:Number(row.restaurant_orders?.order_number||0),
+        order_type:row.restaurant_orders?.order_type||'takeaway',
+        customer_name:row.restaurant_orders?.customer_name||'',
+        lines:(row.restaurant_kitchen_ticket_lines||[]).map((line:any)=>({...line,quantity:Number(line.quantity)})),
+      })) as RestaurantKitchenTicket[]
+    },
+    async updateKitchenTicketStatus(organizationId:string,storeId:string,ticketId:string,status:'preparing'|'ready'|'cancelled'):Promise<{order_ready:boolean;ticket_status:string}>{
+      const {data,error}=await supabase.rpc('update_restaurant_kitchen_ticket_status',{
+        p_organization_id:organizationId,p_store_id:storeId,p_ticket_id:ticketId,p_status:status,
+      })
+      if(error) throw error
+      return data as {order_ready:boolean;ticket_status:string}
     },
     async listOrders(organizationId: string, storeId: string): Promise<RestaurantOrder[]> {
       const { data, error } = await supabase.from('restaurant_orders')
