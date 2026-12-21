@@ -240,6 +240,9 @@ BEGIN
     OR NOT public.has_store_access(p_organization_id, p_store_id) THEN
     RAISE EXCEPTION 'Owner/admin and branch access required' USING ERRCODE = '42501';
   END IF;
+  IF p_lines IS NULL OR jsonb_typeof(p_lines) <> 'array' OR jsonb_array_length(p_lines) = 0 THEN
+    RAISE EXCEPTION 'Receipt lines must be a non-empty array' USING ERRCODE = '22023';
+  END IF;
   IF p_batch_details IS NULL OR jsonb_typeof(p_batch_details) <> 'array' THEN
     RAISE EXCEPTION 'Batch details must be an array' USING ERRCODE = '22023';
   END IF;
