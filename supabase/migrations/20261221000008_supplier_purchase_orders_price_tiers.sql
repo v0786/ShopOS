@@ -963,13 +963,13 @@ CREATE OR REPLACE FUNCTION public.create_sale_quantity(
   p_organization_id uuid,p_store_id uuid,p_customer_id uuid,p_customer_name text,
   p_customer_phone text,p_customer_address text,p_customer_state_code text,p_customer_gstin text,
   p_payment_method text,p_idempotency_key uuid,p_request_hash text,p_lines jsonb,p_payments jsonb DEFAULT NULL
-) RETURNS jsonb LANGUAGE sql SECURITY DEFINER SET search_path=public AS $
+) RETURNS jsonb LANGUAGE sql SECURITY DEFINER SET search_path=public AS $wrapper$
   SELECT public.create_sale_quantity(
     p_organization_id,p_store_id,p_customer_id,p_customer_name,p_customer_phone,p_customer_address,
     p_customer_state_code,p_customer_gstin,p_payment_method,p_idempotency_key,p_request_hash,
     p_lines,p_payments,'retail'
   );
-$;
+$wrapper$;
 REVOKE ALL ON FUNCTION public.create_sale_quantity(uuid,uuid,uuid,text,text,text,text,text,text,uuid,text,jsonb,jsonb) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.create_sale_quantity(uuid,uuid,uuid,text,text,text,text,text,text,uuid,text,jsonb,jsonb) TO authenticated;
 
