@@ -884,10 +884,10 @@ BEGIN
     'duplicate', false
   );
 END;
-$;
+$$;
 
 
-REVOKE ALL ON FUNCTION public.create_sale_quantity(uuid,uuid,uuid,text,text,text,text,text,text,uuid,text,jsonb,jsonb) FROM PUBLIC,anon;
+REVOKE ALL ON FUNCTION public.create_sale_quantity(uuid,uuid,uuid,text,text,text,text,text,text,uuid,text,jsonb,jsonb,text) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.create_sale_quantity(uuid,uuid,uuid,text,text,text,text,text,text,uuid,text,jsonb,jsonb,text) TO authenticated;
 
 NOTIFY pgrst,'reload schema';
