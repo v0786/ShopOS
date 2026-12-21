@@ -243,6 +243,24 @@ BEGIN
   IF p_batch_details IS NULL OR jsonb_typeof(p_batch_details) <> 'array' THEN
     RAISE EXCEPTION 'Batch details must be an array' USING ERRCODE = '22023';
   END IF;
+  -- The current receipt form captures one lot per product. Reject ambiguous
+  -- repeated product lines rather than assigning one expiry to several lots.
+  IF EXISTS (
+    SELECT 1 FROM (
+      SELECT elem->>'product_id' AS product_id, count(*) AS line_count
+      FROM jsonb_array_elements(p_lines) AS elem
+      GROUP BY elem->>'product_id'
+    ) repeated WHERE repeated.line_count > 1
+  ) OR EXISTS (
+    SELECT 1 FROM (
+      SELECT elem->>'product_id' AS product_id, count(*) AS detail_count
+      FROM jsonb_array_elements(p_batch_details) AS elem
+      GROUP BY elem->>'product_id'
+    ) repeated WHERE repeated.detail_count > 1
+  ) THEN
+    RAISE EXCEPTION 'Use one receipt line and one batch detail per product; combine same-product quantities first'
+      USING ERRCODE = '22023';
+  END IF;
 
   v_result := public.post_stock_receipt_quantity(
     p_organization_id, p_store_id, p_supplier_name, p_supplier_id,
