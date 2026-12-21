@@ -1,7 +1,7 @@
 import type React from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { CalendarDays, ChefHat, CircleAlert, Clock3, Plus, RefreshCw, ShoppingBasket, Stethoscope, Utensils, Users } from 'lucide-react'
-import { industryService, type ClinicAppointment, type ClinicPatient, type ClinicPrescription, type GroceryStockRow, type GroceryStockBatch, type RestaurantMenuItem, type RestaurantOrder, type RestaurantTable } from '../features/industry/industryService'
+import { industryService, type ClinicAppointment, type ClinicPatient, type ClinicPrescription, type GroceryStockRow, type GroceryStockBatch, type GrocerySupplier, type GroceryPurchaseOrder, type GroceryPriceTier, type GrocerySupplierLedgerEntry, type RestaurantMenuItem, type RestaurantOrder, type RestaurantTable } from '../features/industry/industryService'
 import { inventoryService } from '../features/catalog/inventoryService'
 import { productService } from '../features/catalog/productService'
 import type { OrgRole, SalePaymentMethod, SaleRecord } from '../types/database'
@@ -45,18 +45,27 @@ function GroceryWorkspace({ organizationId, storeId, role }: Props) {
   const batches = useLoad<GroceryStockBatch[]>(() => industryService.grocery.listBatches(organizationId, storeId), [organizationId, storeId])
   const products = useLoad(() => productService.listForOrganization(organizationId), [organizationId])
   const sales = useLoad<SaleRecord[]>(() => salesService.listSales(organizationId, storeId), [organizationId, storeId])
-  const [mode, setMode] = useState<'stock' | 'products' | 'receive' | 'billing' | 'returns' | 'batches'>('stock')
+  const suppliers = useLoad<GrocerySupplier[]>(() => industryService.grocery.listSuppliers(organizationId), [organizationId])
+  const supplierLedger = useLoad<GrocerySupplierLedgerEntry[]>(() => industryService.grocery.listSupplierLedger(organizationId, storeId), [organizationId, storeId])
+  const purchaseOrders = useLoad<GroceryPurchaseOrder[]>(() => industryService.grocery.listPurchaseOrders(organizationId, storeId), [organizationId, storeId])
+  const priceTiers = useLoad<GroceryPriceTier[]>(() => industryService.grocery.listPriceTiers(organizationId, storeId), [organizationId, storeId])
+  const [mode, setMode] = useState<'stock' | 'products' | 'receive' | 'billing' | 'returns' | 'batches' | 'suppliers' | 'purchase' | 'pricing'>('stock')
   const [billingForm, setBillingForm] = useState({ productId: '', barcode: '', quantity: '1', customer: '', phone: '', paymentMethod: 'cash' as SalePaymentMethod })
   const [deferPayment, setDeferPayment] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [productForm, setProductForm] = useState({ name: '', sku: '', barcode: '', unit: 'kg', sellingPrice: '0' })
-  const [receiptForm, setReceiptForm] = useState({ productId: '', quantity: '1', unitCost: '0', supplier: '', invoice: '', batchCode: '', supplierLot: '', manufacturedOn: '', expiresOn: '' })
+  const [receiptForm, setReceiptForm] = useState({ productId: '', quantity: '1', unitCost: '0', supplier: '', supplierId: '', invoice: '', batchCode: '', supplierLot: '', manufacturedOn: '', expiresOn: '' })
   const [returnForm, setReturnForm] = useState({ saleId: '', productId: '', quantity: '1', reason: '' })
   const [releaseForm, setReleaseForm] = useState({ batchId: '', batchCode: '', manufacturedOn: '', expiresOn: '' })
   const [wastageForm, setWastageForm] = useState(() => ({ batchId: '', quantity: '', reason: '', idempotencyKey: crypto.randomUUID() }))
   const [paymentForm, setPaymentForm] = useState({ saleId: '', amount: '', method: 'cash' as SalePaymentMethod, reference: '' })
+  const [supplierForm,setSupplierForm]=useState({name:'',phone:'',email:'',address:'',gstin:''})
+  const [purchaseForm,setPurchaseForm]=useState({supplierId:'',orderNumber:'',expectedOn:'',productId:'',quantity:'1',unitCost:'0',notes:''})
+  const [receiveOrderForm,setReceiveOrderForm]=useState({orderId:'',productId:'',quantity:'',invoiceNumber:'',batchCode:'',supplierLot:'',manufacturedOn:'',expiresOn:'',idempotencyKey:crypto.randomUUID()})
+  const [priceForm,setPriceForm]=useState({productId:'',tierCode:'wholesale' as 'retail'|'wholesale',minimumQuantity:'10',unitPrice:'0'})
+
   const admin = canManage(role)
   const sellableQuantity = (productId: string) => (batches.data || []).filter(batch => batch.product_id === productId && batch.is_sellable && (!batch.expires_on || batch.expires_on >= today)).reduce((sum, batch) => sum + Number(batch.remaining_quantity), 0)
 
@@ -75,6 +84,56 @@ function GroceryWorkspace({ organizationId, storeId, role }: Props) {
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not create product.') }
     finally { setBusy(false) }
   }
+  const saveSupplier = async (event:React.FormEvent) => {
+    event.preventDefault();setBusy(true);setError('');setMessage('')
+    try{
+      if(!supplierForm.name.trim()) throw new Error('Supplier name is required.')
+      await industryService.grocery.createSupplier({organizationId,...supplierForm})
+      setSupplierForm({name:'',phone:'',email:'',address:'',gstin:''})
+      setMessage('Supplier saved to this organization.')
+      await suppliers.refresh()
+    }catch(e){setError(e instanceof Error?e.message:'Could not save supplier.')}finally{setBusy(false)}
+  }
+  const createPurchaseOrder = async (event:React.FormEvent) => {
+    event.preventDefault();setBusy(true);setError('');setMessage('')
+    try{
+      const quantity=Number(purchaseForm.quantity),unitCost=Number(purchaseForm.unitCost)
+      if(!purchaseForm.supplierId||!purchaseForm.productId||!purchaseForm.orderNumber.trim()||quantity<=0||unitCost<0) throw new Error('Complete supplier, order number, product, quantity and cost.')
+      await industryService.grocery.createPurchaseOrder({organizationId,storeId,supplierId:purchaseForm.supplierId,orderNumber:purchaseForm.orderNumber,expectedOn:purchaseForm.expectedOn,notes:purchaseForm.notes,lines:[{product_id:purchaseForm.productId,quantity,unit_cost:unitCost}]})
+      setPurchaseForm({supplierId:'',orderNumber:'',expectedOn:'',productId:'',quantity:'1',unitCost:'0',notes:''})
+      setMessage('Purchase order created as draft. Approve it before receiving stock.')
+      await purchaseOrders.refresh()
+    }catch(e){setError(e instanceof Error?e.message:'Could not create purchase order.')}finally{setBusy(false)}
+  }
+  const approvePurchaseOrder = async (orderId:string) => {
+    setBusy(true);setError('');setMessage('')
+    try{await industryService.grocery.approvePurchaseOrder(organizationId,storeId,orderId);setMessage('Purchase order approved. It can now be received.');await purchaseOrders.refresh()}
+    catch(e){setError(e instanceof Error?e.message:'Could not approve purchase order.')}finally{setBusy(false)}
+  }
+  const receivePurchaseOrder = async (event:React.FormEvent) => {
+    event.preventDefault();setBusy(true);setError('');setMessage('')
+    try{
+      const order=purchaseOrders.data?.find(item=>item.id===receiveOrderForm.orderId)
+      const line=order?.lines.find(item=>item.product_id===receiveOrderForm.productId)
+      const quantity=Number(receiveOrderForm.quantity)
+      if(!order||!line||!receiveOrderForm.invoiceNumber.trim()||quantity<=0||quantity>line.quantity_ordered-line.quantity_received) throw new Error('Select an open order line and enter a valid received quantity.')
+      const result=await industryService.grocery.receivePurchaseOrder({organizationId,storeId,orderId:order.id,invoiceNumber:receiveOrderForm.invoiceNumber,invoiceDate:today,idempotencyKey:receiveOrderForm.idempotencyKey,lines:[{product_id:line.product_id,quantity,unit_cost:line.unit_cost,batch_code:receiveOrderForm.batchCode,supplier_lot:receiveOrderForm.supplierLot,manufactured_on:receiveOrderForm.manufacturedOn||undefined,expires_on:receiveOrderForm.expiresOn||undefined}]})
+      setMessage('Purchase received into inventory · '+result.status+'.')
+      setReceiveOrderForm({orderId:'',productId:'',quantity:'',invoiceNumber:'',batchCode:'',supplierLot:'',manufacturedOn:'',expiresOn:'',idempotencyKey:crypto.randomUUID()})
+      await Promise.all([purchaseOrders.refresh(),stock.refresh(),batches.refresh(),supplierLedger.refresh()])
+    }catch(e){setError(e instanceof Error?e.message:'Could not receive purchase order.')}finally{setBusy(false)}
+  }
+  const savePriceTier = async (event:React.FormEvent) => {
+    event.preventDefault();setBusy(true);setError('');setMessage('')
+    try{
+      const minimumQuantity=Number(priceForm.minimumQuantity),unitPrice=Number(priceForm.unitPrice)
+      if(!priceForm.productId||minimumQuantity<=0||unitPrice<0) throw new Error('Choose a product and enter valid quantity and price.')
+      await industryService.grocery.savePriceTier({organizationId,storeId,productId:priceForm.productId,tierCode:priceForm.tierCode,minimumQuantity,unitPrice})
+      setMessage('Price tier saved. The sales engine will apply it when this tier is selected at billing.')
+      await priceTiers.refresh()
+    }catch(e){setError(e instanceof Error?e.message:'Could not save price tier.')}finally{setBusy(false)}
+  }
+
   const matchGroceryBarcode = (rawValue: string) => {
     const barcode = rawValue.trim()
     if (!barcode) return
@@ -94,7 +153,8 @@ function GroceryWorkspace({ organizationId, storeId, role }: Props) {
       const product = products.data?.find(item => item.id === receiptForm.productId)
       if (!product) throw new Error('Choose a product first.')
       await industryService.grocery.receiveStock({
-        organizationId, storeId, supplierName: receiptForm.supplier || 'Walk-in supplier',
+        organizationId, storeId, supplierName: suppliers.data?.find(item=>item.id===receiptForm.supplierId)?.name || receiptForm.supplier || 'Walk-in supplier',
+        supplierId: receiptForm.supplierId || null,
         invoiceNumber: receiptForm.invoice || 'MANUAL-' + Date.now(), invoiceDate: today,
         intakeMethod: 'manual', idempotencyKey: crypto.randomUUID(),
         lines: [{ product_id: product.id, quantity: Number(receiptForm.quantity), unit_cost: Number(receiptForm.unitCost) }],
@@ -198,9 +258,9 @@ function GroceryWorkspace({ organizationId, storeId, role }: Props) {
   return <section className="industry-workspace">
     <PageHeader icon={ShoppingBasket} eyebrow="GROCERY & KIRANA" title="Store operations" description="Manage products, loose quantities, purchases and branch stock." action={<button className="industry-button ghost" onClick={() => { void stock.refresh(); void products.refresh(); void sales.refresh(); void batches.refresh() }}><RefreshCw size={15}/> Refresh</button>} />
     <div className="industry-tabs" role="tablist" aria-label="Grocery sections">
-      {(['stock','products','receive','billing','batches',...(admin?['returns' as const]:[])] as const).map(key => <button key={key} role="tab" aria-selected={mode===key} className={mode===key?'active':''} onClick={() => {setMode(key);setError('');setMessage('')}}>{key==='stock'?'Stock overview':key==='products'?'Products':key==='receive'?'Receive stock':key==='billing'?'Billing':key==='batches'?'Batches & expiry':'Returns'}</button>)}
+      {(['stock','products','receive','billing','batches','suppliers','purchase','pricing',...(admin?['returns' as const]:[])] as const).map(key => <button key={key} role="tab" aria-selected={mode===key} className={mode===key?'active':''} onClick={() => {setMode(key);setError('');setMessage('')}}>{key==='stock'?'Stock overview':key==='products'?'Products':key==='receive'?'Receive stock':key==='billing'?'Billing':key==='batches'?'Batches & expiry':key==='suppliers'?'Suppliers':key==='purchase'?'Purchase orders':key==='pricing'?'Price tiers':'Returns'}</button>)}
     </div>
-    <Notice error={error || stock.error || products.error || sales.error || batches.error} message={message}/>
+    <Notice error={error || stock.error || products.error || sales.error || batches.error || suppliers.error || supplierLedger.error || purchaseOrders.error || priceTiers.error} message={message}/>
     {mode==='stock' && <>
       <div className="industry-stat-grid"><article><span>Products in stock</span><strong>{stock.data?.length ?? '—'}</strong><small>Current branch</small></article><article><span>Units on hand</span><strong>{(stock.data||[]).reduce((sum,row)=>sum+Number(row.quantity_on_hand),0).toLocaleString('en-IN',{maximumFractionDigits:3})}</strong><small>Mixed units; see product rows</small></article><article><span>Inventory value</span><strong>{money((stock.data||[]).reduce((sum,row)=>sum+Number(row.inventory_value||0),0))}</strong><small>At available average cost</small></article></div>
       <div className="industry-card"><div className="industry-card-head"><div><h3>Branch inventory</h3><p>Quantities are stored with decimal precision where the unit allows it.</p></div><button className="industry-button" onClick={()=>setMode('receive')}><Plus size={15}/> Receive stock</button></div>
@@ -253,7 +313,20 @@ function GroceryWorkspace({ organizationId, storeId, role }: Props) {
       </div>
     </div>}
     {mode==='returns' && admin && <div className="industry-two-col"><form className="industry-card industry-form" onSubmit={processReturn}><h3>Process a fractional return</h3><p>Returns restore stock through the same movement ledger. Only quantities originally sold can be returned.</p><label>Original invoice<select required value={returnForm.saleId} onChange={e=>setReturnForm({...returnForm,saleId:e.target.value,productId:''})}><option value="">Choose invoice</option>{(sales.data||[]).map(sale=><option key={sale.id} value={sale.id}>{sale.invoice_number} · {sale.customer_name_snapshot}</option>)}</select></label><label>Product<select required value={returnForm.productId} onChange={e=>setReturnForm({...returnForm,productId:e.target.value})}><option value="">Choose sold product</option>{(sales.data||[]).find(sale=>sale.id===returnForm.saleId)?.lines.map(line=><option key={line.product_id} value={line.product_id}>{line.product_name_snapshot} · sold {line.quantity}</option>)}</select></label><label>Return quantity<input required type="number" min="0.001" step="0.001" value={returnForm.quantity} onChange={e=>setReturnForm({...returnForm,quantity:e.target.value})}/></label><label>Reason<input required minLength={3} value={returnForm.reason} onChange={e=>setReturnForm({...returnForm,reason:e.target.value})}/></label><button className="industry-button primary" disabled={busy||!returnForm.saleId||!returnForm.productId}>{busy?'Processing…':'Process return & restore stock'}</button></form><div className="industry-card"><h3>Return controls</h3><p className="industry-privacy-note">Return quantity, product precision, tracked-unit rules and remaining sold quantity are validated by PostgreSQL. A repeated request cannot restore stock twice.</p></div></div>}
-    {mode==='receive' && <form className="industry-card industry-form industry-form-wide" onSubmit={receive}><h3>Receive purchase stock</h3><p>Receipt, batch metadata, inventory and movement ledger are posted in one database transaction. Leave expiry blank for non-perishable goods.</p><div className="industry-form-grid"><label>Product<select required value={receiptForm.productId} onChange={e=>setReceiptForm({...receiptForm,productId:e.target.value})}><option value="">Select product</option>{(products.data||[]).map(p=><option key={p.id} value={p.id}>{p.name} · {p.unit}</option>)}</select></label><label>Supplier<input value={receiptForm.supplier} onChange={e=>setReceiptForm({...receiptForm,supplier:e.target.value})} placeholder="Supplier name"/></label><label>Invoice number<input value={receiptForm.invoice} onChange={e=>setReceiptForm({...receiptForm,invoice:e.target.value})} placeholder="Supplier invoice"/></label><label>Quantity<input required type="number" min="0.001" step="0.001" value={receiptForm.quantity} onChange={e=>setReceiptForm({...receiptForm,quantity:e.target.value})}/></label><label>Unit purchase cost (₹)<input required type="number" min="0.01" step="0.01" value={receiptForm.unitCost} onChange={e=>setReceiptForm({...receiptForm,unitCost:e.target.value})}/></label><label>Batch number<input value={receiptForm.batchCode} onChange={e=>setReceiptForm({...receiptForm,batchCode:e.target.value})} placeholder="Printed batch / lot code"/></label><label>Supplier lot<input value={receiptForm.supplierLot} onChange={e=>setReceiptForm({...receiptForm,supplierLot:e.target.value})}/></label><label>Manufacturing date<input type="date" max={receiptForm.expiresOn||undefined} value={receiptForm.manufacturedOn} onChange={e=>setReceiptForm({...receiptForm,manufacturedOn:e.target.value})}/></label><label>Expiry / best-before date<input type="date" min={receiptForm.manufacturedOn||undefined} value={receiptForm.expiresOn} onChange={e=>setReceiptForm({...receiptForm,expiresOn:e.target.value})}/></label></div><button className="industry-button primary" disabled={busy}>{busy?'Posting…':'Post stock receipt & batch'}</button></form>}
+    {mode==='receive' && <form className="industry-card industry-form industry-form-wide" onSubmit={receive}><h3>Receive purchase stock</h3><p>Receipt, batch metadata, inventory and movement ledger are posted in one database transaction. Leave expiry blank for non-perishable goods.</p><div className="industry-form-grid"><label>Product<select required value={receiptForm.productId} onChange={e=>setReceiptForm({...receiptForm,productId:e.target.value})}><option value="">Select product</option>{(products.data||[]).map(p=><option key={p.id} value={p.id}>{p.name} · {p.unit}</option>)}</select></label><label>Supplier<select value={receiptForm.supplierId} onChange={e=>setReceiptForm({...receiptForm,supplierId:e.target.value})}><option value="">Walk-in / unregistered supplier</option>{(suppliers.data||[]).map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label><label>Supplier<input value={receiptForm.supplier} onChange={e=>setReceiptForm({...receiptForm,supplier:e.target.value})} placeholder="Supplier name"/></label><label>Invoice number<input value={receiptForm.invoice} onChange={e=>setReceiptForm({...receiptForm,invoice:e.target.value})} placeholder="Supplier invoice"/></label><label>Quantity<input required type="number" min="0.001" step="0.001" value={receiptForm.quantity} onChange={e=>setReceiptForm({...receiptForm,quantity:e.target.value})}/></label><label>Unit purchase cost (₹)<input required type="number" min="0.01" step="0.01" value={receiptForm.unitCost} onChange={e=>setReceiptForm({...receiptForm,unitCost:e.target.value})}/></label><label>Batch number<input value={receiptForm.batchCode} onChange={e=>setReceiptForm({...receiptForm,batchCode:e.target.value})} placeholder="Printed batch / lot code"/></label><label>Supplier lot<input value={receiptForm.supplierLot} onChange={e=>setReceiptForm({...receiptForm,supplierLot:e.target.value})}/></label><label>Manufacturing date<input type="date" max={receiptForm.expiresOn||undefined} value={receiptForm.manufacturedOn} onChange={e=>setReceiptForm({...receiptForm,manufacturedOn:e.target.value})}/></label><label>Expiry / best-before date<input type="date" min={receiptForm.manufacturedOn||undefined} value={receiptForm.expiresOn} onChange={e=>setReceiptForm({...receiptForm,expiresOn:e.target.value})}/></label></div><button className="industry-button primary" disabled={busy}>{busy?'Posting…':'Post stock receipt & batch'}</button></form>}
+    {mode==='suppliers'&&<div className="industry-two-col">
+      <div className="industry-card"><h3>Supplier directory & balances</h3><div className="industry-list">{(suppliers.data||[]).map(supplier=>{const entries=(supplierLedger.data||[]).filter(entry=>entry.supplier_id===supplier.id);const balance=entries.reduce((sum,entry)=>sum+entry.amount,0);return <div className="industry-list-row" key={supplier.id}><div><strong>{supplier.name}</strong><small>{supplier.phone||'No phone'} · {supplier.gstin||'No GSTIN'}</small></div><div><b>{money(balance)}</b><small>Outstanding payable</small></div></div>})}{!suppliers.data?.length&&<p className="industry-empty">No suppliers added yet.</p>}</div></div>
+      {admin&&<form className="industry-card industry-form" onSubmit={saveSupplier}><h3>Add supplier</h3><label>Supplier name<input required value={supplierForm.name} onChange={e=>setSupplierForm({...supplierForm,name:e.target.value})}/></label><label>Phone<input value={supplierForm.phone} onChange={e=>setSupplierForm({...supplierForm,phone:e.target.value})}/></label><label>Email<input type="email" value={supplierForm.email} onChange={e=>setSupplierForm({...supplierForm,email:e.target.value})}/></label><label>Address<textarea value={supplierForm.address} onChange={e=>setSupplierForm({...supplierForm,address:e.target.value})}/></label><label>GSTIN<input value={supplierForm.gstin} onChange={e=>setSupplierForm({...supplierForm,gstin:e.target.value.toUpperCase()})}/></label><button className="industry-button primary" disabled={busy}>Save supplier</button></form>}
+    </div>}
+    {mode==='purchase'&&<div className="industry-two-col">
+      <form className="industry-card industry-form" onSubmit={createPurchaseOrder}><h3>Create purchase order</h3><label>Supplier<select required value={purchaseForm.supplierId} onChange={e=>setPurchaseForm({...purchaseForm,supplierId:e.target.value})}><option value="">Choose supplier</option>{(suppliers.data||[]).map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label><label>PO number<input required value={purchaseForm.orderNumber} onChange={e=>setPurchaseForm({...purchaseForm,orderNumber:e.target.value})}/></label><label>Expected date<input type="date" value={purchaseForm.expectedOn} onChange={e=>setPurchaseForm({...purchaseForm,expectedOn:e.target.value})}/></label><label>Product<select required value={purchaseForm.productId} onChange={e=>setPurchaseForm({...purchaseForm,productId:e.target.value})}><option value="">Choose product</option>{(products.data||[]).map(item=><option key={item.id} value={item.id}>{item.name} · {item.unit}</option>)}</select></label><label>Order quantity<input required type="number" min="0.001" step="0.001" value={purchaseForm.quantity} onChange={e=>setPurchaseForm({...purchaseForm,quantity:e.target.value})}/></label><label>Unit cost (₹)<input required type="number" min="0" step="0.01" value={purchaseForm.unitCost} onChange={e=>setPurchaseForm({...purchaseForm,unitCost:e.target.value})}/></label><label>Notes<input value={purchaseForm.notes} onChange={e=>setPurchaseForm({...purchaseForm,notes:e.target.value})}/></label><button className="industry-button primary" disabled={busy||!admin}>Create draft PO</button></form>
+      <div className="industry-card"><h3>Purchase orders</h3><div className="industry-list">{(purchaseOrders.data||[]).map(order=><article className="industry-list-row" key={order.id}><div><strong>{order.order_number}</strong><small>{suppliers.data?.find(item=>item.id===order.supplier_id)?.name||'Supplier'} · {order.lines.map(line=>line.product_name_snapshot+' '+line.quantity_received+'/'+line.quantity_ordered).join(' · ')}</small></div><div><span className={'industry-status '+order.status}>{order.status.replace('_',' ')}</span>{admin&&order.status==='draft'&&<button className="industry-button small" onClick={()=>void approvePurchaseOrder(order.id)}>Approve</button>}</div></article>)}{!purchaseOrders.data?.length&&<p className="industry-empty">No purchase orders yet.</p>}</div>
+      <form className="industry-form" onSubmit={receivePurchaseOrder}><h3>Receive against approved PO</h3><label>Purchase order<select required value={receiveOrderForm.orderId} onChange={e=>setReceiveOrderForm({...receiveOrderForm,orderId:e.target.value,productId:'',quantity:''})}><option value="">Choose approved order</option>{(purchaseOrders.data||[]).filter(order=>['approved','partially_received'].includes(order.status)).map(order=><option key={order.id} value={order.id}>{order.order_number}</option>)}</select></label><label>Open line<select required value={receiveOrderForm.productId} onChange={e=>{const order=purchaseOrders.data?.find(item=>item.id===receiveOrderForm.orderId);const line=order?.lines.find(item=>item.product_id===e.target.value);setReceiveOrderForm({...receiveOrderForm,productId:e.target.value,quantity:line?String(line.quantity_ordered-line.quantity_received):''})}}><option value="">Choose product</option>{(purchaseOrders.data||[]).find(order=>order.id===receiveOrderForm.orderId)?.lines.filter(line=>line.quantity_received<line.quantity_ordered).map(line=><option key={line.product_id} value={line.product_id}>{line.product_name_snapshot} · remaining {line.quantity_ordered-line.quantity_received}</option>)}</select></label><label>Received quantity<input required type="number" min="0.001" step="0.001" value={receiveOrderForm.quantity} onChange={e=>setReceiveOrderForm({...receiveOrderForm,quantity:e.target.value})}/></label><label>Supplier invoice number<input required value={receiveOrderForm.invoiceNumber} onChange={e=>setReceiveOrderForm({...receiveOrderForm,invoiceNumber:e.target.value})}/></label><label>Batch number<input value={receiveOrderForm.batchCode} onChange={e=>setReceiveOrderForm({...receiveOrderForm,batchCode:e.target.value})}/></label><label>Supplier lot<input value={receiveOrderForm.supplierLot} onChange={e=>setReceiveOrderForm({...receiveOrderForm,supplierLot:e.target.value})}/></label><label>Manufactured on<input type="date" value={receiveOrderForm.manufacturedOn} onChange={e=>setReceiveOrderForm({...receiveOrderForm,manufacturedOn:e.target.value})}/></label><label>Expires on<input type="date" value={receiveOrderForm.expiresOn} onChange={e=>setReceiveOrderForm({...receiveOrderForm,expiresOn:e.target.value})}/></label><button className="industry-button primary" disabled={busy||!admin}>Receive stock into inventory</button></form></div>
+    </div>}
+    {mode==='pricing'&&<div className="industry-two-col">
+      <div className="industry-card"><h3>Configured price tiers</h3><div className="industry-list">{(priceTiers.data||[]).map(tier=><div className="industry-list-row" key={tier.id}><div><strong>{products.data?.find(item=>item.id===tier.product_id)?.name||'Product'}</strong><small>{tier.tier_code} · minimum {tier.minimum_quantity}</small></div><b>{money(tier.unit_price)}</b></div>)}{!priceTiers.data?.length&&<p className="industry-empty">No custom price tiers configured.</p>}</div><p className="industry-privacy-note">The checkout RPC applies the best matching tier for the selected customer group and quantity; otherwise it uses the branch's normal selling price.</p></div>
+      {admin&&<form className="industry-card industry-form" onSubmit={savePriceTier}><h3>Configure product price</h3><label>Product<select required value={priceForm.productId} onChange={e=>setPriceForm({...priceForm,productId:e.target.value})}><option value="">Choose product</option>{(products.data||[]).map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label><label>Customer tier<select value={priceForm.tierCode} onChange={e=>setPriceForm({...priceForm,tierCode:e.target.value as 'retail'|'wholesale'})}><option value="retail">Retail</option><option value="wholesale">Wholesale</option></select></label><label>Minimum quantity<input required type="number" min="0.001" step="0.001" value={priceForm.minimumQuantity} onChange={e=>setPriceForm({...priceForm,minimumQuantity:e.target.value})}/></label><label>Unit price (₹)<input required type="number" min="0" step="0.01" value={priceForm.unitPrice} onChange={e=>setPriceForm({...priceForm,unitPrice:e.target.value})}/></label><button className="industry-button primary" disabled={busy}>Save price tier</button></form>}
+    </div>}
   </section>
 }
 
