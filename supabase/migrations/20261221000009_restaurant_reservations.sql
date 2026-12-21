@@ -69,7 +69,7 @@ BEGIN
   END IF;
   IF p_idempotency_key IS NULL OR p_table_id IS NULL
     OR p_guest_name IS NULL OR length(trim(p_guest_name)) NOT BETWEEN 1 AND 120
-    OR p_party_size NOT BETWEEN 1 AND 40
+    OR p_party_size IS NULL OR p_party_size NOT BETWEEN 1 AND 40
     OR p_starts_at IS NULL OR p_ends_at IS NULL OR p_ends_at <= p_starts_at
     OR p_ends_at - p_starts_at > interval '8 hours' THEN
     RAISE EXCEPTION 'Valid guest, table, party size and reservation time are required' USING ERRCODE='22023';
@@ -144,6 +144,10 @@ BEGIN
     RAISE EXCEPTION 'Only confirmed reservations can be seated' USING ERRCODE='22023';
   END IF;
   UPDATE public.restaurant_reservations SET status=p_status,updated_at=now() WHERE id=p_reservation_id;
+  IF p_status='seated' THEN
+    UPDATE public.restaurant_tables SET status='occupied',updated_at=now()
+     WHERE organization_id=p_organization_id AND store_id=p_store_id AND id=v_row.table_id;
+  END IF;
   IF p_status IN ('completed','cancelled','no_show') THEN
     UPDATE public.restaurant_tables t SET status='available',updated_at=now()
      WHERE t.organization_id=p_organization_id AND t.store_id=p_store_id AND t.id=v_row.table_id
