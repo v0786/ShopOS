@@ -46,6 +46,7 @@ function GroceryWorkspace({ organizationId, storeId, role }: Props) {
   const sales = useLoad<SaleRecord[]>(() => salesService.listSales(organizationId, storeId), [organizationId, storeId])
   const [mode, setMode] = useState<'stock' | 'products' | 'receive' | 'billing' | 'returns'>('stock')
   const [billingForm, setBillingForm] = useState({ productId: '', quantity: '1', customer: '', phone: '', paymentMethod: 'cash' as SalePaymentMethod })
+  const [deferPayment, setDeferPayment] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
@@ -98,10 +99,12 @@ function GroceryWorkspace({ organizationId, storeId, role }: Props) {
         organizationId, storeId, customerName: billingForm.customer.trim() || 'Walk-in customer',
         customerPhone: billingForm.phone.trim(), customerAddress: '', customerStateCode: '',
         customerGstin: '', paymentMethod: billingForm.paymentMethod,
-        idempotencyKey: crypto.randomUUID(), lines: [{ product_id: selected.product_id, quantity }],
+        idempotencyKey: crypto.randomUUID(), payments: deferPayment ? [] : null,
+        lines: [{ product_id: selected.product_id, quantity }],
       })
       setMessage('Invoice ' + result.invoice_number + ' created · ' + money(result.total))
       setBillingForm({ productId: '', quantity: '1', customer: '', phone: '', paymentMethod: 'cash' })
+      setDeferPayment(false)
       await Promise.all([stock.refresh(), sales.refresh()])
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not complete sale.') }
     finally { setBusy(false) }
@@ -161,6 +164,7 @@ function GroceryWorkspace({ organizationId, storeId, role }: Props) {
         <label>Customer name<input value={billingForm.customer} onChange={e=>setBillingForm({...billingForm,customer:e.target.value})} placeholder="Walk-in customer"/></label>
         <label>Phone number<input type="tel" value={billingForm.phone} onChange={e=>setBillingForm({...billingForm,phone:e.target.value})}/></label>
         <label>Payment method<select value={billingForm.paymentMethod} onChange={e=>setBillingForm({...billingForm,paymentMethod:e.target.value as SalePaymentMethod})}><option value="cash">Cash</option><option value="upi">UPI</option><option value="card">Card</option><option value="bank_transfer">Bank transfer</option></select></label>
+        <label className="industry-check"><input type="checkbox" checked={deferPayment} onChange={e=>setDeferPayment(e.target.checked)}/> Save as unpaid / credit invoice (allocate payment later)</label>
         <button className="industry-button primary" disabled={busy||!stock.data?.length}>{busy?'Creating invoice…':'Create invoice & deduct stock'}</button>
       </form>
       <div className="industry-card"><h3>Recent invoices & balances</h3><div className="industry-list">{(sales.data||[]).map(sale=>{const allocated=(sale.payments||[]).filter(p=>p.status!=='refunded').reduce((sum,p)=>sum+Number(p.amount),0);return <div className="industry-list-row" key={sale.id}><div><strong>{sale.invoice_number}</strong><small>{sale.customer_name_snapshot} · {dateTime(sale.created_at)} · {sale.payment_status.replace('_',' ')}</small></div><div><b>{money(sale.total)}</b><small>Payment entries: {money(allocated)}</small></div></div>})}{!sales.data?.length&&<p className="industry-empty">No sales recorded yet.</p>}</div>
