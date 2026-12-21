@@ -102,6 +102,11 @@ export const industryService = {
       if(balanceError) throw balanceError
       const outstanding=(balances||[]).reduce((sum,row)=>sum+Number(row.outstanding_balance||0),0)
       if(Math.abs(outstanding)>0.009) throw new Error('Settle or reconcile this supplier balance across all branches before archiving the supplier.')
+      const {data:openOrders,error:orderError}=await supabase.from('purchase_orders')
+        .select('id').eq('organization_id',organizationId).eq('supplier_id',supplierId)
+        .in('status',['draft','approved','partially_received']).limit(1)
+      if(orderError) throw orderError
+      if((openOrders||[]).length) throw new Error('Complete or cancel this supplier\'s open purchase orders before archiving.')
       const {error}=await supabase.from('suppliers').update({is_active:false})
         .eq('organization_id',organizationId).eq('id',supplierId)
       if(error) throw error
