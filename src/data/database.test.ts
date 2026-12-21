@@ -214,6 +214,12 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
     ), 'utf8')
     await db.exec(weightedAverageCostMigration)
 
+    const branchTransfersMigration = fs.readFileSync(path.resolve(
+      process.cwd(),
+      'supabase/migrations/20261221000001_branch_stock_transfers.sql'
+    ), 'utf8')
+    await db.exec(branchTransfersMigration)
+
     const fractionalInventoryMigration = fs.readFileSync(path.resolve(
       process.cwd(),
       'supabase/migrations/20261221000001_fractional_inventory_and_transfers.sql'
@@ -1838,7 +1844,7 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
         "SELECT public.transfer_store_stock_quantity('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + APEX_STORE_WST + "','62000000-0000-0000-0000-000000000001','Branch replenishment',$1::jsonb) AS transfer_id",
         [JSON.stringify([{ product_id: GROCERY_PRODUCT, quantity: 0.5 }])]
       )
-      expect(transfer[0].transfer_id).toBeTruthy()
+      expect((transfer[0].transfer_id as any).transfer_id).toBeTruthy()
 
       const balances = await queryAsUser(APEX_OWNER,
         "SELECT store_id, quantity_on_hand FROM public.store_inventory WHERE organization_id='" + APEX_ORG + "' AND product_id='" + GROCERY_PRODUCT + "' ORDER BY store_id")
