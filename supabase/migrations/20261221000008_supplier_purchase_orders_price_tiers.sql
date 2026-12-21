@@ -232,6 +232,25 @@ END $$;
 REVOKE ALL ON FUNCTION public.approve_purchase_order(uuid,uuid,uuid) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.approve_purchase_order(uuid,uuid,uuid) TO authenticated;
 
+CREATE OR REPLACE FUNCTION public.cancel_purchase_order(p_organization_id uuid,p_store_id uuid,p_order_id uuid,p_reason text)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $
+BEGIN
+  IF auth.uid() IS NULL OR NOT public.has_org_role(p_organization_id,ARRAY['owner','admin'])
+    OR NOT public.has_store_access(p_organization_id,p_store_id) THEN
+    RAISE EXCEPTION 'Owner/admin and branch access required' USING ERRCODE='42501';
+  END IF;
+  IF p_reason IS NULL OR length(trim(p_reason))<3 THEN
+    RAISE EXCEPTION 'A cancellation reason is required' USING ERRCODE='22023';
+  END IF;
+  UPDATE public.purchase_orders SET status='cancelled',notes=concat_ws(E'\\n',nullif(notes,''),'Cancelled: '||trim(p_reason)),updated_at=now()
+  WHERE organization_id=p_organization_id AND store_id=p_store_id AND id=p_order_id
+    AND status IN ('draft','approved','partially_received');
+  IF NOT FOUND THEN RAISE EXCEPTION 'Purchase order cannot be cancelled in its current status' USING ERRCODE='23514'; END IF;
+END $;
+REVOKE ALL ON FUNCTION public.cancel_purchase_order(uuid,uuid,uuid,text) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.cancel_purchase_order(uuid,uuid,uuid,text) TO authenticated;
+
+
 CREATE OR REPLACE FUNCTION public.receive_purchase_order(
   p_organization_id uuid,p_store_id uuid,p_order_id uuid,p_invoice_number text,p_invoice_date date,
   p_idempotency_key uuid,p_lines jsonb,p_batch_details jsonb DEFAULT '[]'::jsonb
