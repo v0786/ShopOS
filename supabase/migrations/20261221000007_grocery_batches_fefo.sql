@@ -1,0 +1,254 @@
+-- Grocery batch / expiry tracking with atomic FEFO stock allocation.
+-- Existing stock is migrated into non-expiring opening batches. New receipt batches
+-- carry expiry metadata; sales can only consume batches that are not expired.
+
+CREATE TABLE public.stock_batches (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  organization_id uuid NOT NULL,
+  store_id uuid NOT NULL,
+  product_id uuid NOT NULL,
+  receipt_id uuid,
+  receipt_line_id uuid,
+  batch_code text NOT NULL DEFAULT '',
+  supplier_lot text NOT NULL DEFAULT '',
+  source_type text NOT NULL CHECK (source_type IN ('receipt','opening_balance','adjustment','return','transfer_in')),
+  source_id uuid NOT NULL,
+  received_quantity numeric(14,3) NOT NULL CHECK (received_quantity > 0),
+  remaining_quantity numeric(14,3) NOT NULL CHECK (remaining_quantity >= 0 AND remaining_quantity <= received_quantity),
+  unit_cost numeric(14,4) NOT NULL DEFAULT 0 CHECK (unit_cost >= 0),
+  manufactured_on date,
+  expires_on date,
+  received_at timestamptz NOT NULL DEFAULT now(),
+  created_by uuid REFERENCES auth.users(id) ON DELETE SET NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  FOREIGN KEY (organization_id, store_id) REFERENCES public.stores(organization_id, id) ON DELETE RESTRICT,
+  FOREIGN KEY (organization_id, product_id) REFERENCES public.products(organization_id, id) ON DELETE RESTRICT,
+  FOREIGN KEY (organization_id, store_id, receipt_id) REFERENCES public.stock_receipts(organization_id, store_id, id) ON DELETE RESTRICT,
+  FOREIGN KEY (organization_id, store_id, receipt_line_id) REFERENCES public.stock_receipt_lines(organization_id, store_id, id) ON DELETE RESTRICT,
+  CHECK (manufactured_on IS NULL OR expires_on IS NULL OR expires_on >= manufactured_on),
+  UNIQUE (organization_id, store_id, receipt_line_id)
+);
+
+CREATE INDEX stock_batches_fefo_idx
+  ON public.stock_batches (organization_id, store_id, product_id, expires_on, received_at)
+  WHERE remaining_quantity > 0;
+CREATE INDEX stock_batches_expiry_idx
+  ON public.stock_batches (organization_id, store_id, expires_on)
+  WHERE remaining_quantity > 0 AND expires_on IS NOT NULL;
+
+ALTER TABLE public.stock_batches ENABLE ROW LEVEL SECURITY;
+CREATE POLICY stock_batches_branch_read ON public.stock_batches
+  FOR SELECT TO authenticated
+  USING (public.is_active_member(organization_id) AND public.has_store_access(organization_id, store_id));
+REVOKE ALL ON public.stock_batches FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON public.stock_batches TO authenticated;
+
+-- Existing stock has no lot provenance. Preserve its quantity as a non-expiring
+-- opening batch rather than fabricating an expiry date.
+INSERT INTO public.stock_batches (
+  organization_id, store_id, product_id, source_type, source_id,
+  received_quantity, remaining_quantity, unit_cost, received_at
+)
+SELECT si.organization_id, si.store_id, si.product_id, 'opening_balance', gen_random_uuid(),
+       si.quantity_on_hand, si.quantity_on_hand, coalesce(si.average_cost, si.purchase_price, 0), si.updated_at
+FROM public.store_inventory si
+WHERE si.quantity_on_hand > 0
+  AND NOT EXISTS (
+    SELECT 1 FROM public.stock_batches b
+    WHERE b.organization_id = si.organization_id
+      AND b.store_id = si.store_id AND b.product_id = si.product_id
+  );
+
+CREATE OR REPLACE FUNCTION public.create_stock_batch_from_receipt_line()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_receipt public.stock_receipts%ROWTYPE;
+  v_cost numeric(14,4);
+BEGIN
+  SELECT * INTO v_receipt
+  FROM public.stock_receipts
+  WHERE organization_id = NEW.organization_id
+    AND store_id = NEW.store_id AND id = NEW.receipt_id;
+  SELECT coalesce(average_cost, purchase_price, 0) INTO v_cost
+  FROM public.store_inventory
+  WHERE organization_id = NEW.organization_id
+    AND store_id = NEW.store_id AND product_id = NEW.product_id;
+
+  INSERT INTO public.stock_batches (
+    organization_id, store_id, product_id, receipt_id, receipt_line_id,
+    batch_code, supplier_lot, source_type, source_id,
+    received_quantity, remaining_quantity, unit_cost, received_at, created_by
+  ) VALUES (
+    NEW.organization_id, NEW.store_id, NEW.product_id, NEW.receipt_id, NEW.id,
+    v_receipt.invoice_number, '', 'receipt', NEW.receipt_id,
+    NEW.quantity, NEW.quantity, NEW.unit_cost, coalesce(v_receipt.posted_at, now()), v_receipt.posted_by
+  );
+  RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER stock_receipt_line_create_batch
+AFTER INSERT ON public.stock_receipt_lines
+FOR EACH ROW EXECUTE FUNCTION public.create_stock_batch_from_receipt_line();
+
+CREATE OR REPLACE FUNCTION public.apply_stock_movement_to_batches()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_needed numeric(14,3);
+  v_take numeric(14,3);
+  v_batch record;
+  v_include_expired boolean := false;
+BEGIN
+  IF NEW.movement_type = 'receipt' AND NEW.source_type = 'stock_receipt' THEN
+    RETURN NEW; -- The receipt-line trigger already created the batch.
+  END IF;
+
+  IF NEW.quantity_delta < 0 THEN
+    v_needed := abs(NEW.quantity_delta);
+    -- A negative adjustment is normally used for wastage/write-off and may
+    -- intentionally remove expired stock. Sales and transfers cannot use it.
+    v_include_expired := NEW.movement_type = 'adjustment';
+
+    FOR v_batch IN
+      SELECT id, remaining_quantity
+      FROM public.stock_batches
+      WHERE organization_id = NEW.organization_id
+        AND store_id = NEW.store_id
+        AND product_id = NEW.product_id
+        AND remaining_quantity > 0
+        AND (v_include_expired OR expires_on IS NULL OR expires_on >= current_date)
+      ORDER BY
+        CASE WHEN expires_on IS NULL THEN 1 ELSE 0 END,
+        expires_on ASC NULLS LAST,
+        received_at ASC,
+        id ASC
+      FOR UPDATE
+    LOOP
+      EXIT WHEN v_needed <= 0;
+      v_take := least(v_needed, v_batch.remaining_quantity);
+      UPDATE public.stock_batches
+      SET remaining_quantity = remaining_quantity - v_take
+      WHERE id = v_batch.id;
+      v_needed := v_needed - v_take;
+    END LOOP;
+
+    IF v_needed > 0 THEN
+      IF v_include_expired THEN
+        RAISE EXCEPTION 'Batch quantities do not reconcile with inventory; cannot write off requested quantity'
+          USING ERRCODE = '23514';
+      END IF;
+      RAISE EXCEPTION 'Insufficient unexpired batch stock; expired stock cannot be sold or transferred'
+        USING ERRCODE = '23514';
+    END IF;
+  ELSIF NEW.quantity_delta > 0 AND NEW.movement_type IN ('return','adjustment','transfer_in') THEN
+    INSERT INTO public.stock_batches (
+      organization_id, store_id, product_id, batch_code, supplier_lot,
+      source_type, source_id, received_quantity, remaining_quantity,
+      unit_cost, received_at, created_by
+    )
+    SELECT NEW.organization_id, NEW.store_id, NEW.product_id,
+      CASE WHEN NEW.movement_type = 'return' THEN 'RETURN-' || left(NEW.source_id::text, 8)
+           WHEN NEW.movement_type = 'transfer_in' THEN 'TRANSFER-' || left(NEW.source_id::text, 8)
+           ELSE 'ADJUST-' || left(NEW.source_id::text, 8) END,
+      '', CASE NEW.movement_type WHEN 'return' THEN 'return' WHEN 'transfer_in' THEN 'transfer_in' ELSE 'adjustment' END,
+      NEW.source_id, NEW.quantity_delta, NEW.quantity_delta,
+      coalesce(si.average_cost, si.purchase_price, 0), NEW.created_at, NEW.actor_id
+    FROM public.store_inventory si
+    WHERE si.organization_id = NEW.organization_id
+      AND si.store_id = NEW.store_id AND si.product_id = NEW.product_id;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER stock_movement_apply_batches
+AFTER INSERT ON public.stock_movements
+FOR EACH ROW EXECUTE FUNCTION public.apply_stock_movement_to_batches();
+
+-- A wrapper preserves the existing receipt RPC contract while adding batch
+-- metadata in the same database transaction as the stock receipt itself.
+CREATE OR REPLACE FUNCTION public.post_stock_receipt_with_batches(
+  p_organization_id uuid,
+  p_store_id uuid,
+  p_supplier_name text,
+  p_supplier_id uuid,
+  p_invoice_number text,
+  p_invoice_date date,
+  p_intake_method text,
+  p_idempotency_key uuid,
+  p_request_hash text,
+  p_lines jsonb,
+  p_original_source_rows jsonb DEFAULT '[]'::jsonb,
+  p_batch_details jsonb DEFAULT '[]'::jsonb
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_result jsonb;
+  v_receipt_id uuid;
+  v_detail jsonb;
+  v_product_id uuid;
+  v_manufactured date;
+  v_expires date;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Not authenticated' USING ERRCODE = '28000';
+  END IF;
+  IF NOT public.has_org_role(p_organization_id, ARRAY['owner','admin'])
+    OR NOT public.has_store_access(p_organization_id, p_store_id) THEN
+    RAISE EXCEPTION 'Owner/admin and branch access required' USING ERRCODE = '42501';
+  END IF;
+  IF p_batch_details IS NULL OR jsonb_typeof(p_batch_details) <> 'array' THEN
+    RAISE EXCEPTION 'Batch details must be an array' USING ERRCODE = '22023';
+  END IF;
+
+  v_result := public.post_stock_receipt_quantity(
+    p_organization_id, p_store_id, p_supplier_name, p_supplier_id,
+    p_invoice_number, p_invoice_date, p_intake_method, p_idempotency_key,
+    p_request_hash, p_lines, p_original_source_rows
+  );
+  v_receipt_id := (v_result->>'receipt_id')::uuid;
+
+  FOR v_detail IN SELECT value FROM jsonb_array_elements(p_batch_details)
+  LOOP
+    v_product_id := nullif(v_detail->>'product_id', '')::uuid;
+    IF v_product_id IS NULL OR NOT EXISTS (
+      SELECT 1 FROM public.stock_batches
+      WHERE organization_id=p_organization_id AND store_id=p_store_id
+        AND receipt_id=v_receipt_id AND product_id=v_product_id
+    ) THEN
+      RAISE EXCEPTION 'Batch metadata references a product not present in this receipt' USING ERRCODE = '22023';
+    END IF;
+    v_manufactured := nullif(v_detail->>'manufactured_on','')::date;
+    v_expires := nullif(v_detail->>'expires_on','')::date;
+    IF v_manufactured IS NOT NULL AND v_expires IS NOT NULL AND v_expires < v_manufactured THEN
+      RAISE EXCEPTION 'Expiry date cannot be earlier than manufacturing date' USING ERRCODE = '22023';
+    END IF;
+    UPDATE public.stock_batches
+    SET batch_code = coalesce(nullif(trim(v_detail->>'batch_code'), ''), batch_code),
+        supplier_lot = coalesce(nullif(trim(v_detail->>'supplier_lot'), ''), ''),
+        manufactured_on = v_manufactured,
+        expires_on = v_expires
+    WHERE organization_id=p_organization_id AND store_id=p_store_id
+      AND receipt_id=v_receipt_id AND product_id=v_product_id;
+  END LOOP;
+
+  RETURN v_result;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.post_stock_receipt_with_batches(uuid,uuid,text,uuid,text,date,text,uuid,text,jsonb,jsonb,jsonb) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.post_stock_receipt_with_batches(uuid,uuid,text,uuid,text,date,text,uuid,text,jsonb,jsonb,jsonb) TO authenticated;
+
+NOTIFY pgrst, 'reload schema';
