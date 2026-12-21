@@ -82,13 +82,14 @@ export const industryService = {
       })
       if (error) throw error
     },
-    async writeOffBatch(input: { organizationId: string; storeId: string; batchId: string; quantity: number; reason: string }): Promise<void> {
+    async writeOffBatch(input: { organizationId: string; storeId: string; batchId: string; quantity: number; reason: string; idempotencyKey: string }): Promise<void> {
       const { error } = await supabase.rpc('write_off_stock_batch', {
         p_organization_id: input.organizationId,
         p_store_id: input.storeId,
         p_batch_id: input.batchId,
         p_quantity: input.quantity,
         p_reason: input.reason.trim(),
+        p_idempotency_key: input.idempotencyKey,
       })
       if (error) throw error
     },
