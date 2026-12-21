@@ -53,6 +53,80 @@ ALTER TABLE public.sale_lines
 ALTER TABLE public.inventory_cost_receipts
   ALTER COLUMN received_quantity TYPE numeric(14,3) USING received_quantity::numeric;
 
+
+-- Replace the original integer-based receipt-cost trigger with decimal-safe arithmetic.
+CREATE OR REPLACE FUNCTION public.apply_weighted_average_receipt_cost()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $
+DECLARE
+  v_received_quantity numeric;
+  v_received_value numeric(14,2);
+  v_current_quantity numeric;
+  v_previous_quantity numeric;
+  v_previous_average numeric(14,4);
+  v_new_average numeric(14,4);
+BEGIN
+  IF NEW.movement_type <> 'receipt' OR NEW.source_type <> 'stock_receipt' THEN
+    RETURN NEW;
+  END IF;
+
+  INSERT INTO public.inventory_cost_receipts (
+    organization_id, store_id, receipt_id, product_id, received_quantity, received_value
+  )
+  SELECT
+    NEW.organization_id, NEW.store_id, NEW.source_id, NEW.product_id,
+    sum(quantity), round(sum(quantity * unit_cost), 2)
+  FROM public.stock_receipt_lines
+  WHERE organization_id = NEW.organization_id
+    AND store_id = NEW.store_id
+    AND receipt_id = NEW.source_id
+    AND product_id = NEW.product_id
+  GROUP BY organization_id, store_id, receipt_id, product_id
+  ON CONFLICT (organization_id, store_id, receipt_id, product_id) DO NOTHING
+  RETURNING received_quantity, received_value INTO v_received_quantity, v_received_value;
+
+  IF NOT FOUND THEN RETURN NEW; END IF;
+
+  SELECT quantity_on_hand, average_cost
+  INTO v_current_quantity, v_previous_average
+  FROM public.store_inventory
+  WHERE organization_id = NEW.organization_id
+    AND store_id = NEW.store_id
+    AND product_id = NEW.product_id
+  FOR UPDATE;
+
+  IF NOT FOUND OR v_current_quantity < v_received_quantity THEN
+    RAISE EXCEPTION 'Inventory quantity does not reconcile with receipt cost for product %', NEW.product_id
+      USING ERRCODE = '23514';
+  END IF;
+
+  v_previous_quantity := v_current_quantity - v_received_quantity;
+  IF v_current_quantity = 0 THEN
+    v_new_average := 0;
+  ELSE
+    v_new_average := round(
+      ((v_previous_quantity * coalesce(v_previous_average, 0)) + v_received_value)
+      / v_current_quantity,
+      4
+    );
+  END IF;
+
+  UPDATE public.store_inventory
+  SET average_cost = v_new_average,
+      average_cost_source = 'receipt_weighted_average',
+      updated_at = now()
+  WHERE organization_id = NEW.organization_id
+    AND store_id = NEW.store_id
+    AND product_id = NEW.product_id;
+
+  RETURN NEW;
+END;
+$;
+
+
 ALTER TABLE public.stock_transfer_lines
   ALTER COLUMN quantity TYPE numeric(14,3) USING quantity::numeric;
 
