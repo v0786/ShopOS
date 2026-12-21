@@ -152,3 +152,98 @@ export const inventoryService = {
     }))
   },
 }
+
+export type InventoryValuationRow = {
+  organization_id: string
+  store_id: string
+  product_id: string
+  quantity_on_hand: number
+  average_cost: number
+  inventory_value: number
+  updated_at: string
+}
+
+export type StockMovementSummaryRow = {
+  organization_id: string
+  store_id: string
+  product_id: string
+  received: number
+  sold: number
+  returned: number
+  adjusted: number
+  transferred_in: number
+  transferred_out: number
+  sale_count: number
+  last_movement_at: string | null
+}
+
+export type LowStockReportRow = {
+  organization_id: string
+  store_id: string
+  product_id: string
+  product_name: string
+  sku: string | null
+  barcode: string | null
+  quantity_on_hand: number
+  reorder_level: number
+  selling_price: number
+  average_cost: number
+  inventory_value: number
+  is_low_stock: boolean
+  is_out_of_stock: boolean
+}
+
+export const inventoryReportService = {
+  async getInventoryValuation(organizationId: string, storeId: string): Promise<InventoryValuationRow[]> {
+    const { data, error } = await supabase
+      .from('store_inventory_valuation')
+      .select('*')
+      .eq('organization_id', organizationId)
+      .eq('store_id', storeId)
+      .order('inventory_value', { ascending: false })
+    if (error) throw error
+    return (data || []).map(row => ({
+      ...row,
+      quantity_on_hand: Number(row.quantity_on_hand),
+      average_cost: Number(row.average_cost),
+      inventory_value: Number(row.inventory_value),
+    })) as unknown as InventoryValuationRow[]
+  },
+
+  async getStockMovementSummary(organizationId: string, storeId: string): Promise<StockMovementSummaryRow[]> {
+    const { data, error } = await supabase
+      .from('stock_movement_summary')
+      .select('*')
+      .eq('organization_id', organizationId)
+      .eq('store_id', storeId)
+      .order('product_id')
+    if (error) throw error
+    return (data || []).map(row => ({
+      ...row,
+      received: Number(row.received),
+      sold: Number(row.sold),
+      returned: Number(row.returned),
+      adjusted: Number(row.adjusted),
+      transferred_in: Number(row.transferred_in),
+      transferred_out: Number(row.transferred_out),
+    })) as unknown as StockMovementSummaryRow[]
+  },
+
+  async getLowStockReport(organizationId: string, storeId: string): Promise<LowStockReportRow[]> {
+    const { data, error } = await supabase
+      .from('low_stock_report')
+      .select('*')
+      .eq('organization_id', organizationId)
+      .eq('store_id', storeId)
+      .order('quantity_on_hand', { ascending: true })
+    if (error) throw error
+    return (data || []).map(row => ({
+      ...row,
+      quantity_on_hand: Number(row.quantity_on_hand),
+      reorder_level: Number(row.reorder_level),
+      selling_price: Number(row.selling_price),
+      average_cost: Number(row.average_cost),
+      inventory_value: Number(row.inventory_value),
+    })) as unknown as LowStockReportRow[]
+  },
+}

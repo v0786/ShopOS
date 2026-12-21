@@ -252,3 +252,19 @@ export interface ExpenseRecord {
   voided_at: string | null
   audit_voids_enabled?: boolean
 }
+
+export interface CustomerLedgerEntry {
+  id: string
+  organization_id: string
+  store_id: string
+  customer_id: string
+  entry_type: 'sale' | 'payment' | 'adjustment' | 'refund' | 'credit'
+  source_type: string
+  source_id: string
+  amount: number
+  reference: string
+  idempotency_key: string | null
+  request_hash: string | null
+  created_by: string | null
+  created_at: string
+}

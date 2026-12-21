@@ -25,6 +25,8 @@ export type GroceryPurchaseOrder = { id: string; supplier_id: string; supplier_n
 export type GrocerySupplierBalance = { supplier_id:string; outstanding_balance:number; purchases_total:number; payments_total:number; last_activity_at:string|null }
 export type GrocerySupplierLedgerEntry = { id:string; supplier_id:string; entry_type:'purchase'|'payment'|'adjustment'; amount:number; reference:string; created_at:string }
 export type GroceryPriceTier = { id: string; product_id: string; tier_code: 'retail'|'wholesale'; minimum_quantity: number; unit_price: number }
+export type GrocerySupplierPurchaseReturn = { id: string; supplier_id: string; supplier_name_snapshot: string; return_number: string; status: 'posted'|'cancelled'; total_amount: number; reason: string; created_at: string }
+export type GrocerySupplierPurchaseReturnLine = { product_id: string; product_name_snapshot: string; quantity: number; unit_cost: number; line_amount: number }
 
 export type RestaurantRecipeLine = { ingredient_product_id:string; ingredient_name_snapshot:string; quantity_per_serving:number }
 export type RestaurantRecipe = { id:string; menu_item_id:string; instructions:string; lines:RestaurantRecipeLine[] }
@@ -174,6 +176,34 @@ export const industryService = {
       const {error}=await supabase.rpc('record_supplier_payment',{
         p_organization_id:input.organizationId,p_store_id:input.storeId,p_supplier_id:input.supplierId,
         p_amount:input.amount,p_reference:input.reference.trim(),p_idempotency_key:input.idempotencyKey,
+      })
+      if(error) throw error
+    },
+    async listSupplierPurchaseReturns(organizationId:string,storeId:string):Promise<GrocerySupplierPurchaseReturn[]>{
+      const {data,error}=await supabase.from('supplier_purchase_returns')
+        .select('id,supplier_id,supplier_name_snapshot,return_number,status,total_amount,reason,created_at')
+        .eq('organization_id',organizationId).eq('store_id',storeId)
+        .order('created_at',{ascending:false}).limit(200)
+      if(error) throw error
+      return (data||[]).map(row=>({...row,total_amount:Number(row.total_amount)})) as GrocerySupplierPurchaseReturn[]
+    },
+    async recordSupplierPurchaseReturn(input:{organizationId:string;storeId:string;supplierId:string;returnNumber:string;reason:string;idempotencyKey:string;lines:{product_id:string;quantity:number;unit_cost:number}[]}):Promise<{return_id:string;return_number:string;total_amount:number;duplicate:boolean}>{
+      const {data,error}=await supabase.rpc('record_supplier_purchase_return',{
+        p_organization_id:input.organizationId,p_store_id:input.storeId,p_supplier_id:input.supplierId,
+        p_return_number:input.returnNumber.trim(),p_reason:input.reason.trim(),
+        p_idempotency_key:input.idempotencyKey,
+        p_request_hash:JSON.stringify({supplierId:input.supplierId,returnNumber:input.returnNumber,lines:input.lines,reason:input.reason}),
+        p_lines:input.lines.map(l=>({product_id:l.product_id,quantity:l.quantity,unit_cost:l.unit_cost})),
+      })
+      if(error) throw error
+      return data as {return_id:string;return_number:string;total_amount:number;duplicate:boolean}
+    },
+    async recordSupplierOpeningBalance(input:{organizationId:string;storeId:string;supplierId:string;amount:number;reference:string;idempotencyKey:string}):Promise<void>{
+      const {error}=await supabase.rpc('record_supplier_opening_balance',{
+        p_organization_id:input.organizationId,p_store_id:input.storeId,p_supplier_id:input.supplierId,
+        p_amount:input.amount,p_reference:input.reference.trim(),
+        p_idempotency_key:input.idempotencyKey,
+        p_request_hash:JSON.stringify({supplierId:input.supplierId,amount:input.amount,reference:input.reference}),
       })
       if(error) throw error
     },

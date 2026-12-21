@@ -485,3 +485,226 @@ export const salesService = {
     return data as unknown as ExpenseRecord
   },
 }
+
+export type CashSessionRecord = {
+  id: string
+  organization_id: string
+  store_id: string
+  user_id: string
+  status: 'open' | 'closed'
+  opening_cash: number
+  closing_cash: number | null
+  expected_cash: number | null
+  variance: number | null
+  opened_at: string
+  closed_at: string | null
+  notes: string
+}
+
+export type OpenCashSessionInput = {
+  organizationId: string
+  storeId: string
+  openingCash: number
+  notes?: string
+}
+
+export type CloseCashSessionInput = {
+  organizationId: string
+  storeId: string
+  sessionId: string
+  closingCash: number
+  expectedCash: number
+  notes?: string
+}
+
+export const cashSessionService = {
+  async listCashSessions(organizationId: string, storeId: string): Promise<CashSessionRecord[]> {
+    const { data, error } = await supabase
+      .from('cash_sessions')
+      .select('id, organization_id, store_id, user_id, status, opening_cash, closing_cash, expected_cash, variance, opened_at, closed_at, notes')
+      .eq('organization_id', organizationId)
+      .eq('store_id', storeId)
+      .order('opened_at', { ascending: false })
+      .limit(100)
+    if (error) throw error
+    return (data || []).map(row => ({
+      ...row,
+      opening_cash: Number(row.opening_cash),
+      closing_cash: row.closing_cash ? Number(row.closing_cash) : null,
+      expected_cash: row.expected_cash ? Number(row.expected_cash) : null,
+      variance: row.variance ? Number(row.variance) : null,
+    })) as unknown as CashSessionRecord[]
+  },
+
+  async openCashSession(input: OpenCashSessionInput): Promise<{
+    session_id: string
+    status: string
+    opening_cash: number
+    opened_at: string
+  }> {
+    const { data, error } = await supabase.rpc('open_cash_session', {
+      p_organization_id: input.organizationId,
+      p_store_id: input.storeId,
+      p_opening_cash: input.openingCash,
+      p_notes: input.notes ?? '',
+    })
+    if (error) throw error
+    return data as {
+      session_id: string
+      status: string
+      opening_cash: number
+      opened_at: string
+    }
+  },
+
+  async closeCashSession(input: CloseCashSessionInput): Promise<{
+    session_id: string
+    status: string
+    opening_cash: number
+    closing_cash: number
+    expected_cash: number
+    variance: number
+    closed_at: string
+  }> {
+    const { data, error } = await supabase.rpc('close_cash_session', {
+      p_organization_id: input.organizationId,
+      p_store_id: input.storeId,
+      p_session_id: input.sessionId,
+      p_closing_cash: input.closingCash,
+      p_expected_cash: input.expectedCash,
+      p_notes: input.notes ?? '',
+    })
+    if (error) throw error
+    return data as {
+      session_id: string
+      status: string
+      opening_cash: number
+      closing_cash: number
+      expected_cash: number
+      variance: number
+      closed_at: string
+    }
+  },
+}
+
+export type DailySalesSummary = {
+  organization_id: string
+  store_id: string
+  sale_date: string
+  sale_count: number
+  gross_sales: number
+  tax_collected: number
+  discounts: number
+  cogs: number
+  returned_cogs: number
+}
+
+export type MonthlySalesSummary = {
+  organization_id: string
+  store_id: string
+  sale_month: string
+  sale_count: number
+  gross_sales: number
+  tax_collected: number
+  discounts: number
+  cogs: number
+  returned_cogs: number
+}
+
+export type ExpenseSummaryRow = {
+  organization_id: string
+  store_id: string
+  category: string
+  expense_count: number
+  total_amount: number
+  last_expense_date: string | null
+}
+
+export type FinancialSummaryRow = {
+  organization_id: string
+  store_id: string
+  gross_sales: number
+  tax_collected: number
+  cogs: number
+  returned_cogs: number
+  net_sales: number
+  estimated_gross_profit: number
+  total_expenses: number
+  estimated_operating_profit: number
+}
+
+export const financialReportService = {
+  async getDailySalesSummary(organizationId: string, storeId: string): Promise<DailySalesSummary[]> {
+    const { data, error } = await supabase
+      .from('daily_sales_summary')
+      .select('*')
+      .eq('organization_id', organizationId)
+      .eq('store_id', storeId)
+      .order('sale_date', { ascending: false })
+      .limit(100)
+    if (error) throw error
+    return (data || []).map(row => ({
+      ...row,
+      gross_sales: Number(row.gross_sales),
+      tax_collected: Number(row.tax_collected),
+      discounts: Number(row.discounts),
+      cogs: Number(row.cogs),
+      returned_cogs: Number(row.returned_cogs),
+    })) as unknown as DailySalesSummary[]
+  },
+
+  async getMonthlySalesSummary(organizationId: string, storeId: string): Promise<MonthlySalesSummary[]> {
+    const { data, error } = await supabase
+      .from('monthly_sales_summary')
+      .select('*')
+      .eq('organization_id', organizationId)
+      .eq('store_id', storeId)
+      .order('sale_month', { ascending: false })
+      .limit(100)
+    if (error) throw error
+    return (data || []).map(row => ({
+      ...row,
+      gross_sales: Number(row.gross_sales),
+      tax_collected: Number(row.tax_collected),
+      discounts: Number(row.discounts),
+      cogs: Number(row.cogs),
+      returned_cogs: Number(row.returned_cogs),
+    })) as unknown as MonthlySalesSummary[]
+  },
+
+  async getExpenseSummary(organizationId: string, storeId: string): Promise<ExpenseSummaryRow[]> {
+    const { data, error } = await supabase
+      .from('expense_summary')
+      .select('*')
+      .eq('organization_id', organizationId)
+      .eq('store_id', storeId)
+      .order('total_amount', { ascending: false })
+    if (error) throw error
+    return (data || []).map(row => ({
+      ...row,
+      total_amount: Number(row.total_amount),
+    })) as unknown as ExpenseSummaryRow[]
+  },
+
+  async getFinancialSummary(organizationId: string, storeId: string): Promise<FinancialSummaryRow | null> {
+    const { data, error } = await supabase
+      .from('financial_summary')
+      .select('*')
+      .eq('organization_id', organizationId)
+      .eq('store_id', storeId)
+      .maybeSingle()
+    if (error) throw error
+    if (!data) return null
+    return {
+      ...data,
+      gross_sales: Number(data.gross_sales),
+      tax_collected: Number(data.tax_collected),
+      cogs: Number(data.cogs),
+      returned_cogs: Number(data.returned_cogs),
+      net_sales: Number(data.net_sales),
+      estimated_gross_profit: Number(data.estimated_gross_profit),
+      total_expenses: Number(data.total_expenses),
+      estimated_operating_profit: Number(data.estimated_operating_profit),
+    } as unknown as FinancialSummaryRow
+  },
+}
