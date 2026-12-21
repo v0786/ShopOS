@@ -157,7 +157,7 @@ BEGIN
     WHERE organization_id=p_organization_id AND store_id=p_store_id
       AND sale_id=p_sale_id AND status='confirmed';
 
-  v_status:=CASE WHEN v_refunded_sale>=v_confirmed_sale AND v_confirmed_sale>0
+  v_status:=CASE WHEN v_refunded_sale>=v_sale.total AND v_sale.total>0
     THEN 'refunded' ELSE 'partially_refunded' END;
   UPDATE public.sales SET payment_status=v_status
     WHERE organization_id=p_organization_id AND store_id=p_store_id AND id=p_sale_id;
