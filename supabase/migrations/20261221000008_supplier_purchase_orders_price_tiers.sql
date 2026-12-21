@@ -155,6 +155,9 @@ BEGIN
   SELECT supplier_id INTO v_supplier_id FROM public.stock_receipts
   WHERE organization_id=NEW.organization_id AND store_id=NEW.store_id AND id=NEW.receipt_id;
   IF v_supplier_id IS NOT NULL THEN
+    -- Serialize payable creation with supplier payments and archive checks.
+    PERFORM 1 FROM public.suppliers
+    WHERE organization_id=NEW.organization_id AND id=v_supplier_id FOR UPDATE;
     v_amount := round(NEW.quantity * NEW.unit_cost,2);
     INSERT INTO public.supplier_ledger_entries(
       organization_id,store_id,supplier_id,entry_type,source_type,source_id,amount,reference,created_by
@@ -317,6 +320,9 @@ BEGIN
     END IF;
     RETURN v_existing.id;
   END IF;
+  -- Lock the supplier row so concurrent receipts/payments cannot both
+  -- validate against the same stale payable balance.
+  PERFORM 1 FROM public.suppliers WHERE organization_id=p_organization_id AND id=p_supplier_id FOR UPDATE;
   SELECT coalesce(sum(amount),0) INTO v_balance FROM public.supplier_ledger_entries
   WHERE organization_id=p_organization_id AND store_id=p_store_id AND supplier_id=p_supplier_id;
   IF p_amount>v_balance THEN
