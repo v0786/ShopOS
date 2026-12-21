@@ -6,6 +6,7 @@ CREATE TABLE public.purchase_orders (
   organization_id uuid NOT NULL,
   store_id uuid NOT NULL,
   supplier_id uuid NOT NULL,
+  supplier_name_snapshot text NOT NULL,
   order_number text NOT NULL,
   status text NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','approved','partially_received','received','cancelled')),
   notes text NOT NULL DEFAULT '',
@@ -164,8 +165,9 @@ BEGIN
     OR jsonb_typeof(p_lines)<>'array' OR jsonb_array_length(p_lines)=0 THEN
     RAISE EXCEPTION 'Order number and at least one line are required' USING ERRCODE='22023';
   END IF;
-  INSERT INTO public.purchase_orders(organization_id,store_id,supplier_id,order_number,expected_on,notes,created_by)
-  VALUES(p_organization_id,p_store_id,p_supplier_id,trim(p_order_number),p_expected_on,coalesce(p_notes,''),auth.uid())
+  INSERT INTO public.purchase_orders(organization_id,store_id,supplier_id,supplier_name_snapshot,order_number,expected_on,notes,created_by)
+  SELECT p_organization_id,p_store_id,p_supplier_id,s.name,trim(p_order_number),p_expected_on,coalesce(p_notes,''),auth.uid()
+  FROM public.suppliers s WHERE s.organization_id=p_organization_id AND s.id=p_supplier_id
   RETURNING id INTO v_order_id;
   FOR v_line IN SELECT value FROM jsonb_array_elements(p_lines) LOOP
     v_product_id := (v_line->>'product_id')::uuid;
