@@ -102,6 +102,7 @@ END $;
 CREATE TRIGGER product_price_tier_precision_guard
 BEFORE INSERT OR UPDATE ON public.product_price_tiers
 FOR EACH ROW EXECUTE FUNCTION public.validate_product_price_tier();
+REVOKE ALL ON FUNCTION public.validate_product_price_tier() FROM PUBLIC,anon,authenticated;
 
 
 ALTER TABLE public.purchase_orders ENABLE ROW LEVEL SECURITY;
@@ -143,6 +144,7 @@ END $$;
 CREATE TRIGGER stock_receipt_supplier_ledger
 AFTER INSERT ON public.stock_receipt_lines
 FOR EACH ROW EXECUTE FUNCTION public.record_supplier_purchase_entry();
+REVOKE ALL ON FUNCTION public.record_supplier_purchase_entry() FROM PUBLIC,anon,authenticated;
 
 CREATE OR REPLACE FUNCTION public.create_purchase_order(
   p_organization_id uuid,p_store_id uuid,p_supplier_id uuid,p_order_number text,
