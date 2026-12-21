@@ -306,8 +306,9 @@ BEGIN
     RAISE EXCEPTION 'Not authenticated' USING ERRCODE = '28000';
   END IF;
   IF NOT public.has_org_role(p_organization_id, ARRAY['owner','admin'])
-    OR NOT public.has_store_access(p_organization_id, p_store_id) THEN
-    RAISE EXCEPTION 'Owner/admin and branch access required' USING ERRCODE = '42501';
+    OR NOT public.has_store_access(p_organization_id, p_store_id)
+    OR NOT public.has_workspace_entitlement(p_organization_id, 'inventory') THEN
+    RAISE EXCEPTION 'Owner/admin, branch access and inventory entitlement required' USING ERRCODE = '42501';
   END IF;
   SELECT * INTO v_batch
   FROM public.stock_batches
