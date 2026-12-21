@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Activity, CalendarDays, CheckCircle2, ChefHat, CircleAlert, Clock3, Plus, RefreshCw, ShoppingBasket, Stethoscope, Utensils, Users, X } from 'lucide-react'
+import type React from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import { CalendarDays, ChefHat, CircleAlert, Clock3, Plus, RefreshCw, ShoppingBasket, Stethoscope, Utensils, Users } from 'lucide-react'
 import { industryService, type ClinicAppointment, type ClinicPatient, type GroceryStockRow, type RestaurantMenuItem, type RestaurantOrder, type RestaurantTable } from '../features/industry/industryService'
 import { inventoryService } from '../features/catalog/inventoryService'
 import { productService } from '../features/catalog/productService'
