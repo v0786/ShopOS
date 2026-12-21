@@ -2116,11 +2116,13 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
         [JSON.stringify([{ product_id: productId, quantity: 0.25 }])])
       ).rejects.toThrow(/expired stock cannot be sold or transferred/)
 
-      await queryAsUser(APEX_OWNER,
-        "SELECT public.adjust_store_inventory_quantity('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + productId + "',-1,'Expired stock wastage write-off')")
       const batch = await queryAsUser(APEX_OWNER,
-        "SELECT remaining_quantity FROM public.stock_batches WHERE organization_id='" + APEX_ORG + "' AND store_id='" + APEX_STORE_DT + "' AND product_id='" + productId + "'")
-      expect(batch[0].remaining_quantity).toBe('0.000')
+        "SELECT id,remaining_quantity FROM public.stock_batches WHERE organization_id='" + APEX_ORG + "' AND store_id='" + APEX_STORE_DT + "' AND product_id='" + productId + "'")
+      await queryAsUser(APEX_OWNER,
+        "SELECT public.write_off_stock_batch('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + batch[0].id + "',1,'Expired stock wastage write-off')")
+      const afterWriteOff = await queryAsUser(APEX_OWNER,
+        "SELECT remaining_quantity FROM public.stock_batches WHERE id='" + batch[0].id + "'")
+      expect(afterWriteOff[0].remaining_quantity).toBe('0.000')
     })
   })
 
