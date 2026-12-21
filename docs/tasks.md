@@ -32,7 +32,8 @@ This file is the short actionable queue. [PRD.md](PRD.md) Section 17 is the phas
 - [x] Add Restaurant recipe BOM management, ingredient-level stock depletion on served orders, and recipe-based COGS snapshots through the shared sales engine.\n- [x] Add branch-scoped Restaurant table reservations with server-side capacity checks, overlapping-slot locking, idempotent booking, guest details, and reservation lifecycle controls.
 - [x] Add station-filtered KDS views using each menu item's configured prep station; station filtering preserves the shared order lifecycle.
 - [x] Add shared append-only sale refund ledger tied to confirmed original payments, with partial/full refunds, payment-level caps, idempotency and branch-scoped read access; expose the workflow in Grocery.
-- [ ] Extend the refund ledger UI into Restaurant order/payment workflows; add kitchen timing analytics and kitchen ticket reassignment.
+- [x] Extend the shared refund ledger UI into Restaurant invoice/payment workflows.
+- [ ] Add kitchen timing analytics and kitchen ticket reassignment.
 - [ ] Add Clinic practitioner scheduling, clinical notes/records with a reviewed access model, consent, billing and regulatory review.
 - [x] Start Phase 4 shared catalog: organization-scoped product reads, owner/admin create/update, soft archive, and search. Existing local demo inventory is preserved and clearly separated; see `docs/implementation-plan.md`.
 - [x] Add branch-scoped customer access and a trusted Clinic patient-to-CRM creation RPC.
