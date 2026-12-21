@@ -237,6 +237,12 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
       'supabase/migrations/20261221000004_fractional_sales.sql'
     ), 'utf8')
     await db.exec(fractionalSalesMigration)
+
+    const fractionalReturnsPaymentsMigration = fs.readFileSync(path.resolve(
+      process.cwd(),
+      'supabase/migrations/20261221000005_fractional_returns_payments_prescriptions.sql'
+    ), 'utf8')
+    await db.exec(fractionalReturnsPaymentsMigration)
   }, 30_000)
 
   describe('Self-service Onboarding (create_organization_with_store)', () => {
