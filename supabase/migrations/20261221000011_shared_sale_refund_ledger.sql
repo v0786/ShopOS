@@ -148,6 +148,11 @@ BEGIN
     coalesce(trim(p_external_reference),''),trim(p_reason),p_idempotency_key,trim(p_request_hash),auth.uid()
   ) RETURNING id INTO v_refund_id;
 
+  IF v_remaining_payment-p_amount<=0 THEN
+    UPDATE public.sale_payments SET status='refunded'
+    WHERE organization_id=p_organization_id AND store_id=p_store_id AND id=p_payment_id;
+  END IF;
+
   SELECT coalesce(sum(amount),0) INTO v_refunded_sale
     FROM public.sale_refunds
     WHERE organization_id=p_organization_id AND store_id=p_store_id AND sale_id=p_sale_id;
