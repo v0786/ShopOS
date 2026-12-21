@@ -1875,7 +1875,7 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
       await expect(queryAsUser(STAR_OWNER,
         "SELECT public.transfer_store_stock_quantity('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + APEX_STORE_WST + "','62000000-0000-0000-0000-000000000002','Unauthorized',$1::jsonb)",
         [JSON.stringify([{ product_id: GROCERY_PRODUCT, quantity: 0.5 }])]
-      )).rejects.toThrow(/Owner\/admin access/)
+      ) ).rejects.toThrow(/Access to both different branches/)
     })
   })
 
