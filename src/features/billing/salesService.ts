@@ -48,6 +48,30 @@ export type CreateSaleReturnInput = {
   lines: { product_id: string; quantity: number; unit_ids?: string[] }[]
 }
 
+
+export type SaleRefundRecord = {
+  id: string
+  sale_id: string
+  payment_id: string
+  amount: number
+  refund_method: 'cash' | 'upi' | 'card' | 'bank_transfer' | 'other'
+  external_reference: string
+  reason: string
+  recorded_at: string
+}
+
+export type RecordSaleRefundInput = {
+  organizationId: string
+  storeId: string
+  saleId: string
+  paymentId: string
+  amount: number
+  refundMethod: SaleRefundRecord['refund_method']
+  externalReference?: string
+  reason: string
+  idempotencyKey: string
+}
+
 export type VoidExpenseInput = {
   organizationId: string
   storeId: string
@@ -220,6 +244,59 @@ export const salesService = {
       sale_id: string
       confirmed_amount: number
       remaining_amount: number
+      sale_payment_status: SaleRecord['payment_status']
+      duplicate: boolean
+    }
+  },
+
+
+  async listSaleRefunds(organizationId: string, storeId: string): Promise<SaleRefundRecord[]> {
+    const { data, error } = await supabase
+      .from('sale_refunds')
+      .select('id,sale_id,payment_id,amount,refund_method,external_reference,reason,recorded_at')
+      .eq('organization_id', organizationId)
+      .eq('store_id', storeId)
+      .order('recorded_at', { ascending: false })
+      .limit(200)
+    if (error) throw error
+    return (data || []).map(row => ({ ...row, amount: Number(row.amount) })) as SaleRefundRecord[]
+  },
+
+  async recordSaleRefund(input: RecordSaleRefundInput): Promise<{
+    refund_id: string
+    amount: number
+    payment_remaining: number
+    sale_refunded_total: number
+    sale_payment_status: SaleRecord['payment_status']
+    duplicate: boolean
+  }> {
+    const payload = {
+      saleId: input.saleId,
+      paymentId: input.paymentId,
+      amount: Number(input.amount.toFixed(2)),
+      refundMethod: input.refundMethod,
+      externalReference: (input.externalReference || '').trim(),
+      reason: input.reason.trim(),
+    }
+    const requestHash = await computeRequestHash(payload)
+    const { data, error } = await supabase.rpc('record_sale_refund', {
+      p_organization_id: input.organizationId,
+      p_store_id: input.storeId,
+      p_sale_id: input.saleId,
+      p_payment_id: input.paymentId,
+      p_amount: input.amount,
+      p_refund_method: input.refundMethod,
+      p_external_reference: payload.externalReference,
+      p_reason: payload.reason,
+      p_idempotency_key: input.idempotencyKey,
+      p_request_hash: requestHash,
+    })
+    if (error) throw error
+    return data as {
+      refund_id: string
+      amount: number
+      payment_remaining: number
+      sale_refunded_total: number
       sale_payment_status: SaleRecord['payment_status']
       duplicate: boolean
     }
