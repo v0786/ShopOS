@@ -337,7 +337,7 @@ GRANT SELECT ON public.restaurant_recipes,public.restaurant_recipe_lines TO auth
 
 CREATE OR REPLACE FUNCTION public.save_restaurant_recipe(p_organization_id uuid,p_store_id uuid,p_menu_item_id uuid,p_instructions text,p_lines jsonb)
 RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
-DECLARE v_recipe_id uuid; v_line jsonb; v_product_id uuid; v_qty numeric; v_precision smallint; v_menu_product uuid; v_menu_price numeric; v_menu_tracks_imei boolean; v_menu_tracks_serial boolean;
+DECLARE v_recipe_id uuid; v_line jsonb; v_product_id uuid; v_qty numeric; v_precision smallint; v_menu_product uuid; v_menu_price numeric; v_menu_tracks_imei boolean; v_menu_tracks_serial boolean; v_ingredient_tracks_imei boolean; v_ingredient_tracks_serial boolean;
 BEGIN
   IF auth.uid() IS NULL OR NOT public.has_org_role(p_organization_id,ARRAY['owner','admin'])
     OR NOT public.has_store_access(p_organization_id,p_store_id)
@@ -367,10 +367,11 @@ BEGIN
   ON CONFLICT(organization_id,store_id,product_id) DO UPDATE SET selling_price=excluded.selling_price,updated_at=now();
   FOR v_line IN SELECT value FROM jsonb_array_elements(p_lines) LOOP
     v_product_id:=(v_line->>'product_id')::uuid; v_qty:=(v_line->>'quantity_per_serving')::numeric;
-    SELECT quantity_decimal_places INTO v_precision FROM public.products
+    SELECT quantity_decimal_places,tracks_imei,tracks_serial INTO v_precision,v_ingredient_tracks_imei,v_ingredient_tracks_serial FROM public.products
     WHERE organization_id=p_organization_id AND id=v_product_id AND is_active;
-    IF NOT FOUND OR v_qty IS NULL OR v_qty<=0 OR round(v_qty,v_precision)<>v_qty OR v_product_id=v_menu_product THEN
-      RAISE EXCEPTION 'Invalid recipe ingredient or quantity precision' USING ERRCODE='22023';
+    IF NOT FOUND OR v_qty IS NULL OR v_qty<=0 OR round(v_qty,v_precision)<>v_qty OR v_product_id=v_menu_product
+      OR coalesce(v_ingredient_tracks_imei,false) OR coalesce(v_ingredient_tracks_serial,false) THEN
+      RAISE EXCEPTION 'Recipe ingredient must be active, untracked and use valid product quantity precision' USING ERRCODE='22023';
     END IF;
     INSERT INTO public.restaurant_recipe_lines(organization_id,store_id,recipe_id,ingredient_product_id,ingredient_name_snapshot,quantity_per_serving)
     SELECT p_organization_id,p_store_id,v_recipe_id,p.id,p.name,v_qty FROM public.products p
