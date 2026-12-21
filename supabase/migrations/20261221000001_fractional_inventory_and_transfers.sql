@@ -105,6 +105,9 @@ BEGIN
     SELECT 1 FROM public.suppliers WHERE organization_id=p_organization_id AND id=p_supplier_id
   ) THEN RAISE EXCEPTION 'Supplier not found in organization' USING ERRCODE = '23503'; END IF;
 
+  PERFORM pg_advisory_xact_lock(hashtextextended(
+    p_organization_id::text||':'||p_store_id::text||':'||p_idempotency_key::text,0
+  ));
   SELECT id, request_hash INTO v_existing FROM public.stock_receipts
   WHERE organization_id=p_organization_id AND store_id=p_store_id AND idempotency_key=p_idempotency_key;
   IF FOUND THEN
