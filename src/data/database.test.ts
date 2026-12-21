@@ -2062,6 +2062,9 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
       const refundSummary = await queryAsUser(APEX_OWNER,
         "SELECT count(*)::integer AS count,sum(amount)::numeric(14,2) AS total FROM public.sale_refunds WHERE organization_id='" + APEX_ORG + "' AND sale_id='" + sale.sale_id + "'")
       expect(refundSummary[0]).toEqual({ count: 2, total: '20.00' })
+      const refundedPayment = await queryAsUser(APEX_OWNER,
+        "SELECT status FROM public.sale_payments WHERE id='" + paymentId + "'")
+      expect(refundedPayment[0].status).toBe('refunded')
       const refundedSale = await queryAsUser(APEX_OWNER,
         "SELECT payment_status FROM public.sales WHERE id='" + sale.sale_id + "'")
       expect(refundedSale[0].payment_status).toBe('partially_refunded')
