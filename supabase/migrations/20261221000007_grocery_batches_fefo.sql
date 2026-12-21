@@ -651,6 +651,6 @@ END;
 $function$;
 
 REVOKE ALL ON FUNCTION public.write_off_stock_batch(uuid,uuid,uuid,numeric,text,uuid) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.write_off_stock_batch(uuid,uuid,uuid,numeric,text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.write_off_stock_batch(uuid,uuid,uuid,numeric,text,uuid) TO authenticated;
 
 NOTIFY pgrst, 'reload schema';
