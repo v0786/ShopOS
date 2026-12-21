@@ -213,6 +213,12 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
       'supabase/migrations/20261220000004_weighted_average_inventory_costing.sql'
     ), 'utf8')
     await db.exec(weightedAverageCostMigration)
+
+    const fractionalInventoryMigration = fs.readFileSync(path.resolve(
+      process.cwd(),
+      'supabase/migrations/20261221000001_fractional_inventory_and_transfers.sql'
+    ), 'utf8')
+    await db.exec(fractionalInventoryMigration)
   }, 30_000)
 
   describe('Self-service Onboarding (create_organization_with_store)', () => {
@@ -1800,4 +1806,71 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
       )).rejects.toThrow(/Only active organization owners or admins/)
     })
   })
+  describe('Fractional inventory and branch transfers', () => {
+    const GROCERY_PRODUCT = '30000000-0000-0000-0000-000000000031'
+
+    it('posts fractional kg receipts, preserves weighted-average cost, adjusts stock and transfers between branches', async () => {
+      await db.exec("INSERT INTO public.products (id, organization_id, name, unit, is_taxable, default_selling_price, default_purchase_price) VALUES ('" + GROCERY_PRODUCT + "', '" + APEX_ORG + "', 'Basmati Rice', 'kg', false, 60, 40)")
+
+      const unit = await queryAsUser(APEX_OWNER, "SELECT unit_code, quantity_decimal_places FROM public.products WHERE id='" + GROCERY_PRODUCT + "'")
+      expect(unit[0]).toEqual({ unit_code: 'kg', quantity_decimal_places: 3 })
+
+      const receipt = await queryAsUser(
+        APEX_OWNER,
+        "SELECT public.post_stock_receipt_quantity('" + APEX_ORG + "','" + APEX_STORE_DT + "','Grain Supplier',NULL,'RICE-INV-001','2026-12-21','manual','61000000-0000-0000-0000-000000000001','rice-receipt-hash-1',$1::jsonb) AS result",
+        [JSON.stringify([{ product_id: GROCERY_PRODUCT, quantity: 1.25, unit_cost: 40 }])]
+      )
+      expect((receipt[0] as any).result).toMatchObject({ duplicate: false, line_count: 1 })
+
+      const balanceAfterReceipt = await queryAsUser(APEX_OWNER,
+        "SELECT quantity_on_hand, average_cost, average_cost_source FROM public.store_inventory WHERE organization_id='" + APEX_ORG + "' AND store_id='" + APEX_STORE_DT + "' AND product_id='" + GROCERY_PRODUCT + "'")
+      expect(balanceAfterReceipt[0]).toEqual({
+        quantity_on_hand: '1.250',
+        average_cost: '40.0000',
+        average_cost_source: 'receipt_weighted_average',
+      })
+
+      await queryAsUser(APEX_OWNER,
+        "SELECT public.adjust_store_inventory_quantity('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + GROCERY_PRODUCT + "',-0.25,'Damaged packaging')")
+
+      const transfer = await queryAsUser(
+        APEX_OWNER,
+        "SELECT public.transfer_store_stock_quantity('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + APEX_STORE_WST + "','62000000-0000-0000-0000-000000000001','Branch replenishment',$1::jsonb) AS transfer_id",
+        [JSON.stringify([{ product_id: GROCERY_PRODUCT, quantity: 0.5 }])]
+      )
+      expect(transfer[0].transfer_id).toBeTruthy()
+
+      const balances = await queryAsUser(APEX_OWNER,
+        "SELECT store_id, quantity_on_hand FROM public.store_inventory WHERE organization_id='" + APEX_ORG + "' AND product_id='" + GROCERY_PRODUCT + "' ORDER BY store_id")
+      expect(balances).toEqual([
+        { store_id: APEX_STORE_DT, quantity_on_hand: '0.500' },
+        { store_id: APEX_STORE_WST, quantity_on_hand: '0.500' },
+      ])
+
+      const movements = await queryAsUser(APEX_OWNER,
+        "SELECT movement_type, quantity_delta FROM public.stock_movements WHERE organization_id='" + APEX_ORG + "' AND source_type='stock_transfer' ORDER BY movement_type")
+      expect(movements).toEqual([
+        { movement_type: 'transfer_in', quantity_delta: '0.500' },
+        { movement_type: 'transfer_out', quantity_delta: '-0.500' },
+      ])
+    })
+
+    it('rejects over-precision, negative stock and cross-tenant branch transfers', async () => {
+      await db.exec("INSERT INTO public.products (id, organization_id, name, unit, is_taxable, default_selling_price, default_purchase_price) VALUES ('" + GROCERY_PRODUCT + "', '" + APEX_ORG + "', 'Wheat Flour', 'kg', false, 45, 30)")
+
+      await expect(queryAsUser(APEX_OWNER,
+        "SELECT public.adjust_store_inventory_quantity('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + GROCERY_PRODUCT + "',0.0001,'Precision test')"
+      )).rejects.toThrow(/precision exceeds/)
+
+      await expect(queryAsUser(APEX_OWNER,
+        "SELECT public.adjust_store_inventory_quantity('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + GROCERY_PRODUCT + "',-1,'Negative stock test')"
+      )).rejects.toThrow(/make stock negative/)
+
+      await expect(queryAsUser(STAR_OWNER,
+        "SELECT public.transfer_store_stock_quantity('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + APEX_STORE_WST + "','62000000-0000-0000-0000-000000000002','Unauthorized',$1::jsonb)",
+        [JSON.stringify([{ product_id: GROCERY_PRODUCT, quantity: 0.5 }])]
+      )).rejects.toThrow(/Owner\/admin access/)
+    })
+  })
+
 })
