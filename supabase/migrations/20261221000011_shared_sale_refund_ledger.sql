@@ -71,7 +71,6 @@ DECLARE
   v_existing public.sale_refunds%ROWTYPE;
   v_refunded_payment numeric(14,2);
   v_refunded_sale numeric(14,2);
-  v_confirmed_sale numeric(14,2);
   v_remaining_payment numeric(14,2);
   v_refund_id uuid;
   v_status text;
@@ -152,10 +151,6 @@ BEGIN
   SELECT coalesce(sum(amount),0) INTO v_refunded_sale
     FROM public.sale_refunds
     WHERE organization_id=p_organization_id AND store_id=p_store_id AND sale_id=p_sale_id;
-  SELECT coalesce(sum(amount),0) INTO v_confirmed_sale
-    FROM public.sale_payments
-    WHERE organization_id=p_organization_id AND store_id=p_store_id
-      AND sale_id=p_sale_id AND status='confirmed';
 
   v_status:=CASE WHEN v_refunded_sale>=v_sale.total AND v_sale.total>0
     THEN 'refunded' ELSE 'partially_refunded' END;
