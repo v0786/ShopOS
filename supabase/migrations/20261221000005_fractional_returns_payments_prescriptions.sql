@@ -277,9 +277,11 @@ BEGIN
   END LOOP;
 
   IF p_payments IS NOT NULL AND jsonb_typeof(p_payments) <> 'null' THEN
-    IF jsonb_typeof(p_payments) <> 'array' OR jsonb_array_length(p_payments) = 0 THEN
-      RAISE EXCEPTION 'Payments must be a non-empty JSON array when provided' USING ERRCODE = '22023';
+    IF jsonb_typeof(p_payments) <> 'array' THEN
+      RAISE EXCEPTION 'Payments must be a JSON array when provided' USING ERRCODE = '22023';
     END IF;
+    -- An empty array explicitly creates an unpaid/credit invoice. A non-empty
+    -- array supports split or partial tenders; later allocations use the same sale.
     FOR v_payment IN SELECT elem FROM jsonb_array_elements(p_payments) AS elem
     LOOP
       v_payment_method := v_payment->>'payment_method';
@@ -292,8 +294,8 @@ BEGIN
       END IF;
       v_payment_sum := v_payment_sum + v_payment_amount;
     END LOOP;
-    IF v_payment_sum <> v_total THEN
-      RAISE EXCEPTION 'Payment total (%) does not match sale total (%)', v_payment_sum, v_total USING ERRCODE = '22023';
+    IF v_payment_sum > v_total THEN
+      RAISE EXCEPTION 'Allocated payment total (%) exceeds sale total (%)', v_payment_sum, v_total USING ERRCODE = '22023';
     END IF;
   END IF;
 
