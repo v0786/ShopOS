@@ -1,7 +1,7 @@
 import type React from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { CalendarDays, ChefHat, CircleAlert, Clock3, Plus, RefreshCw, ShoppingBasket, Stethoscope, Utensils, Users } from 'lucide-react'
-import { industryService, type ClinicAppointment, type ClinicPatient, type ClinicPrescription, type GroceryStockRow, type RestaurantMenuItem, type RestaurantOrder, type RestaurantTable } from '../features/industry/industryService'
+import { industryService, type ClinicAppointment, type ClinicPatient, type ClinicPrescription, type GroceryStockRow, type GroceryStockBatch, type RestaurantMenuItem, type RestaurantOrder, type RestaurantTable } from '../features/industry/industryService'
 import { inventoryService } from '../features/catalog/inventoryService'
 import { productService } from '../features/catalog/productService'
 import type { OrgRole, SalePaymentMethod, SaleRecord } from '../types/database'
@@ -42,17 +42,19 @@ function PageHeader({ icon: Icon, eyebrow, title, description, action }: { icon:
 
 function GroceryWorkspace({ organizationId, storeId, role }: Props) {
   const stock = useLoad<GroceryStockRow[]>(() => inventoryService.listForStore(organizationId, storeId), [organizationId, storeId])
+  const batches = useLoad<GroceryStockBatch[]>(() => industryService.grocery.listBatches(organizationId, storeId), [organizationId, storeId])
   const products = useLoad(() => productService.listForOrganization(organizationId), [organizationId])
   const sales = useLoad<SaleRecord[]>(() => salesService.listSales(organizationId, storeId), [organizationId, storeId])
-  const [mode, setMode] = useState<'stock' | 'products' | 'receive' | 'billing' | 'returns'>('stock')
+  const [mode, setMode] = useState<'stock' | 'products' | 'receive' | 'billing' | 'returns' | 'batches'>('stock')
   const [billingForm, setBillingForm] = useState({ productId: '', barcode: '', quantity: '1', customer: '', phone: '', paymentMethod: 'cash' as SalePaymentMethod })
   const [deferPayment, setDeferPayment] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [productForm, setProductForm] = useState({ name: '', sku: '', barcode: '', unit: 'kg', sellingPrice: '0' })
-  const [receiptForm, setReceiptForm] = useState({ productId: '', quantity: '1', unitCost: '0', supplier: '', invoice: '' })
+  const [receiptForm, setReceiptForm] = useState({ productId: '', quantity: '1', unitCost: '0', supplier: '', invoice: '', batchCode: '', supplierLot: '', manufacturedOn: '', expiresOn: '' })
   const [returnForm, setReturnForm] = useState({ saleId: '', productId: '', quantity: '1', reason: '' })
+  const [wastageForm, setWastageForm] = useState({ productId: '', quantity: '', reason: '' })
   const [paymentForm, setPaymentForm] = useState({ saleId: '', amount: '', method: 'cash' as SalePaymentMethod, reference: '' })
   const admin = canManage(role)
 
@@ -94,10 +96,29 @@ function GroceryWorkspace({ organizationId, storeId, role }: Props) {
         invoiceNumber: receiptForm.invoice || 'MANUAL-' + Date.now(), invoiceDate: today,
         intakeMethod: 'manual', idempotencyKey: crypto.randomUUID(),
         lines: [{ product_id: product.id, quantity: Number(receiptForm.quantity), unit_cost: Number(receiptForm.unitCost) }],
+        batchDetails: [{ product_id: product.id, batch_code: receiptForm.batchCode, supplier_lot: receiptForm.supplierLot, manufactured_on: receiptForm.manufacturedOn || undefined, expires_on: receiptForm.expiresOn || undefined }],
       })
       setMessage('Stock receipt posted and inventory updated.')
-      await stock.refresh()
+      await Promise.all([stock.refresh(), batches.refresh()])
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not post stock receipt.') }
+    finally { setBusy(false) }
+  }
+
+  const writeOffWastage = async (event: React.FormEvent) => {
+    event.preventDefault(); setBusy(true); setError(''); setMessage('')
+    try {
+      if (!admin) throw new Error('Only an owner or admin can record wastage.')
+      const quantity = Number(wastageForm.quantity)
+      if (!wastageForm.productId || !Number.isFinite(quantity) || quantity <= 0) throw new Error('Choose a product and enter a positive wastage quantity.')
+      if (wastageForm.reason.trim().length < 3) throw new Error('Enter a wastage reason.')
+      await inventoryService.adjustStock({
+        organizationId, storeId, productId: wastageForm.productId,
+        quantityDelta: -quantity, reason: 'Wastage: ' + wastageForm.reason.trim(),
+      })
+      setMessage('Wastage recorded. Batch quantities and inventory ledger updated.')
+      setWastageForm({ productId: '', quantity: '', reason: '' })
+      await Promise.all([stock.refresh(), batches.refresh()])
+    } catch (e) { setError(e instanceof Error ? e.message : 'Could not record wastage.') }
     finally { setBusy(false) }
   }
 
@@ -155,9 +176,9 @@ function GroceryWorkspace({ organizationId, storeId, role }: Props) {
   }
 
   return <section className="industry-workspace">
-    <PageHeader icon={ShoppingBasket} eyebrow="GROCERY & KIRANA" title="Store operations" description="Manage products, loose quantities, purchases and branch stock." action={<button className="industry-button ghost" onClick={() => { void stock.refresh(); void products.refresh(); void sales.refresh() }}><RefreshCw size={15}/> Refresh</button>} />
+    <PageHeader icon={ShoppingBasket} eyebrow="GROCERY & KIRANA" title="Store operations" description="Manage products, loose quantities, purchases and branch stock." action={<button className="industry-button ghost" onClick={() => { void stock.refresh(); void products.refresh(); void sales.refresh(); void batches.refresh() }}><RefreshCw size={15}/> Refresh</button>} />
     <div className="industry-tabs" role="tablist" aria-label="Grocery sections">
-      {(['stock','products','receive','billing',...(admin?['returns' as const]:[])] as const).map(key => <button key={key} role="tab" aria-selected={mode===key} className={mode===key?'active':''} onClick={() => {setMode(key);setError('');setMessage('')}}>{key==='stock'?'Stock overview':key==='products'?'Products':key==='receive'?'Receive stock':key==='billing'?'Billing':'Returns'}</button>)}
+      {(['stock','products','receive','billing','batches',...(admin?['returns' as const]:[])] as const).map(key => <button key={key} role="tab" aria-selected={mode===key} className={mode===key?'active':''} onClick={() => {setMode(key);setError('');setMessage('')}}>{key==='stock'?'Stock overview':key==='products'?'Products':key==='receive'?'Receive stock':key==='billing'?'Billing':key==='batches'?'Batches & expiry':'Returns'}</button>)}
     </div>
     <Notice error={error || stock.error || products.error || sales.error} message={message}/>
     {mode==='stock' && <>
@@ -166,6 +187,25 @@ function GroceryWorkspace({ organizationId, storeId, role }: Props) {
         {stock.loading?<p className="industry-muted">Loading inventory…</p>:<div className="industry-table-wrap"><table className="industry-table"><thead><tr><th>Product</th><th>SKU</th><th>On hand</th><th>Average cost</th><th>Stock value</th></tr></thead><tbody>{(stock.data||[]).map(row=><tr key={row.product_id}><td><strong>{row.product.name}</strong><small>{row.product.brand} {row.product.model}</small></td><td>{row.product.sku||'—'}</td><td>{Number(row.quantity_on_hand).toLocaleString('en-IN',{maximumFractionDigits:3})} {row.product.unit||'pcs'}</td><td>{money(row.average_cost)}</td><td>{money(row.inventory_value)}</td></tr>)}{!stock.data?.length&&<tr><td colSpan={5} className="industry-empty">No stock recorded for this branch yet.</td></tr>}</tbody></table></div>}
       </div>
     </>}
+    {mode==='batches' && <div className="industry-two-col">
+      <div className="industry-card">
+        <div className="industry-card-head"><div><h3>Batch inventory & expiry</h3><p>Sales automatically consume the earliest-expiring unexpired batch first (FEFO).</p></div><button className="industry-button ghost" onClick={()=>void batches.refresh()}><RefreshCw size={14}/> Refresh</button></div>
+        <div className="industry-table-wrap"><table className="industry-table"><thead><tr><th>Product / batch</th><th>Remaining</th><th>Cost</th><th>Manufactured</th><th>Expiry</th><th>Status</th></tr></thead><tbody>{(batches.data||[]).map(batch=>{
+          const product=(products.data||[]).find(item=>item.id===batch.product_id)
+          const expiry=batch.expires_on ? new Date(batch.expires_on+'T00:00:00') : null
+          const days=expiry ? Math.ceil((expiry.getTime()-new Date(today+'T00:00:00').getTime())/86400000) : null
+          const status= batch.remaining_quantity<=0 ? 'Depleted' : days===null ? 'No expiry' : days<0 ? 'Expired' : days<=30 ? 'Expiring soon' : 'Valid'
+          return <tr key={batch.id}><td><strong>{product?.name||'Product'}</strong><small>{batch.batch_code||'Unlabelled'}{batch.supplier_lot?' · Lot '+batch.supplier_lot:''}</small></td><td>{batch.remaining_quantity.toLocaleString('en-IN',{maximumFractionDigits:3})} {product?.unit||''}</td><td>{money(batch.unit_cost)}</td><td>{batch.manufactured_on||'—'}</td><td>{batch.expires_on||'—'}</td><td><span className={'industry-status '+(status==='Expired'?'cancelled':status==='Expiring soon'?'scheduled':status==='Valid'?'served':'')}>{status}</span></td></tr>
+        })}{!batches.data?.length&&<tr><td colSpan={6} className="industry-empty">No batch records yet. New receipts will appear here.</td></tr>}</tbody></table></div>
+      </div>
+      {admin && <form className="industry-card industry-form" onSubmit={writeOffWastage}>
+        <h3>Record wastage / write-off</h3><p>Negative adjustments reduce both branch stock and batch balances. Expired batches are consumed first.</p>
+        <label>Product<select required value={wastageForm.productId} onChange={e=>setWastageForm({...wastageForm,productId:e.target.value})}><option value="">Choose product</option>{(stock.data||[]).filter(row=>Number(row.quantity_on_hand)>0).map(row=><option key={row.product_id} value={row.product_id}>{row.product.name} · {row.quantity_on_hand} {row.product.unit}</option>)}</select></label>
+        <label>Wasted quantity<input required type="number" min="0.001" step="0.001" value={wastageForm.quantity} onChange={e=>setWastageForm({...wastageForm,quantity:e.target.value})}/></label>
+        <label>Reason<input required minLength={3} value={wastageForm.reason} onChange={e=>setWastageForm({...wastageForm,reason:e.target.value})} placeholder="Expired, damaged, spoilage…"/></label>
+        <button className="industry-button primary" disabled={busy}>{busy?'Saving…':'Record wastage'}</button>
+      </form>}
+    </div>}
     {mode==='products' && <div className="industry-two-col"><div className="industry-card"><div className="industry-card-head"><div><h3>Product catalogue</h3><p>Products are shared across your organization's branches.</p></div></div>{products.loading?<p className="industry-muted">Loading products…</p>:<div className="industry-list">{(products.data||[]).map(product=><div className="industry-list-row" key={product.id}><div><strong>{product.name}</strong><small>{product.sku||'No SKU'} · {product.unit}</small></div><b>{money(product.default_selling_price)}</b></div>)}{!products.data?.length&&<p className="industry-empty">No products yet.</p>}</div>}</div>
       {admin&&<form className="industry-card industry-form" onSubmit={createProduct}><h3>Add a product</h3><label>Product name<input required value={productForm.name} onChange={e=>setProductForm({...productForm,name:e.target.value})}/></label><label>SKU / code<input value={productForm.sku} onChange={e=>setProductForm({...productForm,sku:e.target.value})}/></label><label>Barcode<input inputMode="numeric" value={productForm.barcode} onChange={e=>setProductForm({...productForm,barcode:e.target.value})} placeholder="Scan or enter barcode"/></label><label>Measurement unit<select value={productForm.unit} onChange={e=>setProductForm({...productForm,unit:e.target.value})}>{['piece','pack','kg','g','litre','ml','dozen'].map(unit=><option key={unit}>{unit}</option>)}</select></label><label>Selling price (₹)<input type="number" min="0" step="0.01" value={productForm.sellingPrice} onChange={e=>setProductForm({...productForm,sellingPrice:e.target.value})}/></label><button className="industry-button primary" disabled={busy}>{busy?'Saving…':'Add product'}</button></form>}</div>}
     {mode==='billing' && <div className="industry-two-col">
@@ -186,7 +226,7 @@ function GroceryWorkspace({ organizationId, storeId, role }: Props) {
       </div>
     </div>}
     {mode==='returns' && admin && <div className="industry-two-col"><form className="industry-card industry-form" onSubmit={processReturn}><h3>Process a fractional return</h3><p>Returns restore stock through the same movement ledger. Only quantities originally sold can be returned.</p><label>Original invoice<select required value={returnForm.saleId} onChange={e=>setReturnForm({...returnForm,saleId:e.target.value,productId:''})}><option value="">Choose invoice</option>{(sales.data||[]).map(sale=><option key={sale.id} value={sale.id}>{sale.invoice_number} · {sale.customer_name_snapshot}</option>)}</select></label><label>Product<select required value={returnForm.productId} onChange={e=>setReturnForm({...returnForm,productId:e.target.value})}><option value="">Choose sold product</option>{(sales.data||[]).find(sale=>sale.id===returnForm.saleId)?.lines.map(line=><option key={line.product_id} value={line.product_id}>{line.product_name_snapshot} · sold {line.quantity}</option>)}</select></label><label>Return quantity<input required type="number" min="0.001" step="0.001" value={returnForm.quantity} onChange={e=>setReturnForm({...returnForm,quantity:e.target.value})}/></label><label>Reason<input required minLength={3} value={returnForm.reason} onChange={e=>setReturnForm({...returnForm,reason:e.target.value})}/></label><button className="industry-button primary" disabled={busy||!returnForm.saleId||!returnForm.productId}>{busy?'Processing…':'Process return & restore stock'}</button></form><div className="industry-card"><h3>Return controls</h3><p className="industry-privacy-note">Return quantity, product precision, tracked-unit rules and remaining sold quantity are validated by PostgreSQL. A repeated request cannot restore stock twice.</p></div></div>}
-    {mode==='receive' && <form className="industry-card industry-form industry-form-wide" onSubmit={receive}><h3>Receive purchase stock</h3><p>Posting a receipt updates branch inventory and the stock movement ledger atomically.</p><div className="industry-form-grid"><label>Product<select required value={receiptForm.productId} onChange={e=>setReceiptForm({...receiptForm,productId:e.target.value})}><option value="">Select product</option>{(products.data||[]).map(p=><option key={p.id} value={p.id}>{p.name} · {p.unit}</option>)}</select></label><label>Supplier<input value={receiptForm.supplier} onChange={e=>setReceiptForm({...receiptForm,supplier:e.target.value})} placeholder="Supplier name"/></label><label>Invoice number<input value={receiptForm.invoice} onChange={e=>setReceiptForm({...receiptForm,invoice:e.target.value})} placeholder="Supplier invoice"/></label><label>Quantity<input required type="number" min="0.001" step="0.001" value={receiptForm.quantity} onChange={e=>setReceiptForm({...receiptForm,quantity:e.target.value})}/></label><label>Unit purchase cost (₹)<input required type="number" min="0.01" step="0.01" value={receiptForm.unitCost} onChange={e=>setReceiptForm({...receiptForm,unitCost:e.target.value})}/></label></div><button className="industry-button primary" disabled={busy}>{busy?'Posting…':'Post stock receipt'}</button></form>}
+    {mode==='receive' && <form className="industry-card industry-form industry-form-wide" onSubmit={receive}><h3>Receive purchase stock</h3><p>Receipt, batch metadata, inventory and movement ledger are posted in one database transaction. Leave expiry blank for non-perishable goods.</p><div className="industry-form-grid"><label>Product<select required value={receiptForm.productId} onChange={e=>setReceiptForm({...receiptForm,productId:e.target.value})}><option value="">Select product</option>{(products.data||[]).map(p=><option key={p.id} value={p.id}>{p.name} · {p.unit}</option>)}</select></label><label>Supplier<input value={receiptForm.supplier} onChange={e=>setReceiptForm({...receiptForm,supplier:e.target.value})} placeholder="Supplier name"/></label><label>Invoice number<input value={receiptForm.invoice} onChange={e=>setReceiptForm({...receiptForm,invoice:e.target.value})} placeholder="Supplier invoice"/></label><label>Quantity<input required type="number" min="0.001" step="0.001" value={receiptForm.quantity} onChange={e=>setReceiptForm({...receiptForm,quantity:e.target.value})}/></label><label>Unit purchase cost (₹)<input required type="number" min="0.01" step="0.01" value={receiptForm.unitCost} onChange={e=>setReceiptForm({...receiptForm,unitCost:e.target.value})}/></label><label>Batch number<input value={receiptForm.batchCode} onChange={e=>setReceiptForm({...receiptForm,batchCode:e.target.value})} placeholder="Printed batch / lot code"/></label><label>Supplier lot<input value={receiptForm.supplierLot} onChange={e=>setReceiptForm({...receiptForm,supplierLot:e.target.value})}/></label><label>Manufacturing date<input type="date" max={receiptForm.expiresOn||undefined} value={receiptForm.manufacturedOn} onChange={e=>setReceiptForm({...receiptForm,manufacturedOn:e.target.value})}/></label><label>Expiry / best-before date<input type="date" min={receiptForm.manufacturedOn||undefined} value={receiptForm.expiresOn} onChange={e=>setReceiptForm({...receiptForm,expiresOn:e.target.value})}/></label></div><button className="industry-button primary" disabled={busy}>{busy?'Posting…':'Post stock receipt & batch'}</button></form>}
   </section>
 }
 
