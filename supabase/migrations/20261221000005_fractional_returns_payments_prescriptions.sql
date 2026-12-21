@@ -456,7 +456,7 @@ DECLARE
   v_sold numeric(14,3);
   v_returned numeric(14,3);
   v_total numeric(14,3):=0;
-  v_stock numeric(14,3);
+  v_decimal_places integer;
   v_unit_ids uuid[];
   v_updated integer;
   v_tracked boolean;
@@ -524,9 +524,9 @@ BEGIN
     END IF;
 
     SELECT p.quantity_decimal_places,(p.tracks_imei OR p.tracks_serial)
-      INTO v_stock,v_tracked FROM public.products p
+      INTO v_decimal_places,v_tracked FROM public.products p
       WHERE p.organization_id=p_organization_id AND p.id=v_line.product_id;
-    IF NOT FOUND OR round(v_line.quantity,coalesce(v_stock,0))<>v_line.quantity THEN
+    IF NOT FOUND OR round(v_line.quantity,coalesce(v_decimal_places,0))<>v_line.quantity THEN
       RAISE EXCEPTION 'Return quantity precision is invalid for this product' USING ERRCODE='22023';
     END IF;
     IF v_tracked AND v_line.quantity<>trunc(v_line.quantity) THEN
