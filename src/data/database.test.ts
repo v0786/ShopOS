@@ -2065,6 +2065,16 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
       const refundedPayment = await queryAsUser(APEX_OWNER,
         "SELECT status FROM public.sale_payments WHERE id='" + paymentId + "'")
       expect(refundedPayment[0].status).toBe('refunded')
+
+      const hiddenRefunds = await queryAsUser(STAR_OWNER,
+        "SELECT id FROM public.sale_refunds WHERE organization_id='" + APEX_ORG + "'")
+      expect(hiddenRefunds).toEqual([])
+      await expect(queryAsUser(STAR_OWNER,
+        "SELECT public.record_sale_refund('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + sale.sale_id + "','" + paymentId + "',1,'cash','','Cross-tenant attempt','75000000-0000-0000-0000-000000000013','refund-hash-cross-tenant')"
+      )).rejects.toThrow(/Only active organization owners or admins/)
+      await expect(queryAsUser(APEX_OWNER,
+        "INSERT INTO public.sale_refunds(organization_id,store_id,sale_id,payment_id,amount,refund_method,reason,idempotency_key,request_hash,recorded_by) VALUES ('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + sale.sale_id + "','" + paymentId + "',1,'cash','Direct write attempt','75000000-0000-0000-0000-000000000014','direct-write-hash','" + APEX_OWNER + "')"
+      )).rejects.toThrow(/permission denied/)
       const refundedSale = await queryAsUser(APEX_OWNER,
         "SELECT payment_status FROM public.sales WHERE id='" + sale.sale_id + "'")
       expect(refundedSale[0].payment_status).toBe('partially_refunded')
