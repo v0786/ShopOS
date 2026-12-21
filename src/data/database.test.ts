@@ -249,6 +249,12 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
       'supabase/migrations/20261221000006_vertical_shared_engine_wiring.sql'
     ), 'utf8')
     await db.exec(verticalSharedEngineMigration)
+
+    const groceryBatchesMigration = fs.readFileSync(path.resolve(
+      process.cwd(),
+      'supabase/migrations/20261221000007_grocery_batches_fefo.sql'
+    ), 'utf8')
+    await db.exec(groceryBatchesMigration)
   }, 30_000)
 
   describe('Universal industry and fractional transaction foundations', () => {
@@ -2001,6 +2007,60 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
       )).rejects.toThrow(/precision exceeds/)
     })
 
+  })
+
+
+  describe('Grocery batch and FEFO inventory', () => {
+    it('tracks receipt batches and consumes the earliest-expiring eligible batch first', async () => {
+      const productId = '77000000-0000-0000-0000-000000000001'
+      await queryAsUser(APEX_OWNER,
+        "INSERT INTO public.products (id,organization_id,name,unit,is_taxable,default_selling_price,default_purchase_price) VALUES ('" + productId + "','" + APEX_ORG + "','Batch Rice','kg',false,50,20)")
+
+      const receive = (key: string, invoice: string, batch: string, expiry: string, qty: number) =>
+        queryAsUser(APEX_OWNER,
+          "SELECT public.post_stock_receipt_with_batches('" + APEX_ORG + "','" + APEX_STORE_DT + "','Rice Supplier',NULL,'" + invoice + "','2026-12-21','manual','" + key + "','" + invoice + "-hash',$1::jsonb,'[]'::jsonb,$2::jsonb) AS result",
+          [JSON.stringify([{ product_id: productId, quantity: qty, unit_cost: 20 }]),
+           JSON.stringify([{ product_id: productId, batch_code: batch, supplier_lot: 'LOT-' + batch, expires_on: expiry }])])
+
+      await receive('77000000-0000-0000-0000-000000000011','BATCH-INV-1','RICE-OLD','2027-01-15',2)
+      await receive('77000000-0000-0000-0000-000000000012','BATCH-INV-2','RICE-NEW','2027-02-15',2)
+
+      const sold = await queryAsUser(APEX_OWNER,
+        "SELECT public.create_sale_quantity('" + APEX_ORG + "','" + APEX_STORE_DT + "',NULL,'Walk-in','','','','','cash','77000000-0000-0000-0000-000000000013','batch-sale-hash',$1::jsonb,NULL) AS sale",
+        [JSON.stringify([{ product_id: productId, quantity: 2.5 }])])
+      expect(Number((sold[0] as any).sale.total)).toBe(125)
+
+      const batches = await queryAsUser(APEX_OWNER,
+        "SELECT batch_code,remaining_quantity FROM public.stock_batches WHERE organization_id='" + APEX_ORG + "' AND store_id='" + APEX_STORE_DT + "' AND product_id='" + productId + "' ORDER BY expires_on")
+      expect(batches).toEqual([
+        { batch_code: 'RICE-OLD', remaining_quantity: '0.000' },
+        { batch_code: 'RICE-NEW', remaining_quantity: '1.500' },
+      ])
+      const aggregate = await queryAsUser(APEX_OWNER,
+        "SELECT si.quantity_on_hand AS inventory_quantity, sum(b.remaining_quantity) AS batch_quantity FROM public.store_inventory si JOIN public.stock_batches b USING (organization_id,store_id,product_id) WHERE si.organization_id='" + APEX_ORG + "' AND si.store_id='" + APEX_STORE_DT + "' AND si.product_id='" + productId + "' GROUP BY si.quantity_on_hand")
+      expect(aggregate[0]).toEqual({ inventory_quantity: '1.500', batch_quantity: '1.500' })
+    })
+
+    it('blocks sales from expired batches but permits an auditable wastage write-off', async () => {
+      const productId = '77000000-0000-0000-0000-000000000002'
+      await queryAsUser(APEX_OWNER,
+        "INSERT INTO public.products (id,organization_id,name,unit,is_taxable,default_selling_price,default_purchase_price) VALUES ('" + productId + "','" + APEX_ORG + "','Expired Flour','kg',false,40,15)")
+      await queryAsUser(APEX_OWNER,
+        "SELECT public.post_stock_receipt_with_batches('" + APEX_ORG + "','" + APEX_STORE_DT + "','Flour Supplier',NULL,'EXPIRED-INV','2026-12-21','manual','77000000-0000-0000-0000-000000000021','expired-receipt-hash',$1::jsonb,'[]'::jsonb,$2::jsonb)",
+        [JSON.stringify([{ product_id: productId, quantity: 1, unit_cost: 15 }]),
+         JSON.stringify([{ product_id: productId, batch_code: 'EXPIRED-LOT', expires_on: '2026-01-01' }])])
+
+      await expect(queryAsUser(APEX_OWNER,
+        "SELECT public.create_sale_quantity('" + APEX_ORG + "','" + APEX_STORE_DT + "',NULL,'Walk-in','','','','','cash','77000000-0000-0000-0000-000000000022','expired-sale-hash',$1::jsonb,NULL)",
+        [JSON.stringify([{ product_id: productId, quantity: 0.25 }])])
+      ).rejects.toThrow(/expired stock cannot be sold or transferred/)
+
+      await queryAsUser(APEX_OWNER,
+        "SELECT public.adjust_store_inventory_quantity('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + productId + "',-1,'Expired stock wastage write-off')")
+      const batch = await queryAsUser(APEX_OWNER,
+        "SELECT remaining_quantity FROM public.stock_batches WHERE organization_id='" + APEX_ORG + "' AND store_id='" + APEX_STORE_DT + "' AND product_id='" + productId + "'")
+      expect(batch[0].remaining_quantity).toBe('0.000')
+    })
   })
 
   describe('Grocery, Restaurant and Clinic vertical foundations', () => {
