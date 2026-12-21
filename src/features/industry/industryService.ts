@@ -147,6 +147,12 @@ export const industryService = {
       if(error) throw error
       return data as string
     },
+    async cancelPurchaseOrder(organizationId:string,storeId:string,orderId:string,reason:string):Promise<void>{
+      const {error}=await supabase.rpc('cancel_purchase_order',{
+        p_organization_id:organizationId,p_store_id:storeId,p_order_id:orderId,p_reason:reason.trim(),
+      })
+      if(error) throw error
+    },
     async approvePurchaseOrder(organizationId:string,storeId:string,orderId:string):Promise<void>{
       const {error}=await supabase.rpc('approve_purchase_order',{p_organization_id:organizationId,p_store_id:storeId,p_order_id:orderId})
       if(error) throw error
