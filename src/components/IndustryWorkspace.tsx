@@ -175,7 +175,7 @@ function GroceryWorkspace({ organizationId, storeId, role }: Props) {
       })
       setMessage('Returned quantity: ' + result.returned_units + '. Stock ledger updated.')
       setReturnForm({ saleId: '', productId: '', quantity: '1', reason: '' })
-      await Promise.all([stock.refresh(), sales.refresh()])
+      await Promise.all([stock.refresh(), sales.refresh(), batches.refresh()])
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not process return.') }
     finally { setBusy(false) }
   }
