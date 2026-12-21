@@ -206,12 +206,21 @@ BEGIN
         IF v_destination_store_id IS NULL THEN
           RAISE EXCEPTION 'Transfer record not found for batch allocation' USING ERRCODE = '23503';
         END IF;
+        INSERT INTO public.stock_batches (
+          organization_id,store_id,product_id,batch_code,supplier_lot,is_sellable,
+          source_type,source_id,received_quantity,remaining_quantity,unit_cost,
+          manufactured_on,expires_on,received_at,created_by
+        ) VALUES (
+          NEW.organization_id,v_destination_store_id,NEW.product_id,v_batch.batch_code,v_batch.supplier_lot,v_batch.is_sellable,
+          'transfer_in',NEW.source_id,v_take,v_take,v_batch.unit_cost,
+          v_batch.manufactured_on,v_batch.expires_on,NEW.created_at,NEW.actor_id
+        ) RETURNING id INTO v_destination_batch_id;
         INSERT INTO public.stock_batch_transfer_allocations (
           organization_id,transfer_id,source_store_id,destination_store_id,product_id,
-          source_batch_id,batch_code,supplier_lot,is_sellable,quantity,unit_cost,manufactured_on,expires_on
+          source_batch_id,destination_batch_id,batch_code,supplier_lot,is_sellable,quantity,unit_cost,manufactured_on,expires_on
         ) VALUES (
           NEW.organization_id,NEW.source_id,NEW.store_id,v_destination_store_id,NEW.product_id,
-          v_batch.id,v_batch.batch_code,v_batch.supplier_lot,v_batch.is_sellable,v_take,
+          v_batch.id,v_destination_batch_id,v_batch.batch_code,v_batch.supplier_lot,v_batch.is_sellable,v_take,
           v_batch.unit_cost,v_batch.manufactured_on,v_batch.expires_on
         );
       END IF;
@@ -230,34 +239,9 @@ BEGIN
         USING ERRCODE = '23514';
     END IF;
   ELSIF NEW.quantity_delta > 0 AND NEW.movement_type = 'transfer_in' THEN
-    FOR v_batch IN
-      SELECT * FROM public.stock_batch_transfer_allocations
-      WHERE organization_id=NEW.organization_id AND transfer_id=NEW.source_id
-        AND destination_store_id=NEW.store_id AND product_id=NEW.product_id
-        AND destination_batch_id IS NULL
-      ORDER BY id
-      FOR UPDATE
-    LOOP
-      INSERT INTO public.stock_batches (
-        organization_id,store_id,product_id,batch_code,supplier_lot,is_sellable,
-        source_type,source_id,received_quantity,remaining_quantity,unit_cost,
-        manufactured_on,expires_on,received_at,created_by
-      ) VALUES (
-        NEW.organization_id,NEW.store_id,NEW.product_id,v_batch.batch_code,v_batch.supplier_lot,v_batch.is_sellable,
-        'transfer_in',NEW.source_id,v_batch.quantity,v_batch.quantity,v_batch.unit_cost,
-        v_batch.manufactured_on,v_batch.expires_on,NEW.created_at,NEW.actor_id
-      ) RETURNING id INTO v_destination_batch_id;
-      UPDATE public.stock_batch_transfer_allocations
-      SET destination_batch_id=v_destination_batch_id
-      WHERE id=v_batch.id;
-    END LOOP;
-    IF NOT EXISTS (
-      SELECT 1 FROM public.stock_batch_transfer_allocations
-      WHERE organization_id=NEW.organization_id AND transfer_id=NEW.source_id
-        AND destination_store_id=NEW.store_id AND product_id=NEW.product_id
-    ) THEN
-      RAISE EXCEPTION 'Source batch provenance is missing for this transfer' USING ERRCODE = '23514';
-    END IF;
+    -- Destination batches are created from source lots in the transfer_out
+    -- trigger. This branch intentionally does not duplicate them.
+    NULL;
   ELSIF NEW.quantity_delta > 0 AND NEW.movement_type IN ('return','adjustment') THEN
     INSERT INTO public.stock_batches (
       organization_id, store_id, product_id, batch_code, supplier_lot,
