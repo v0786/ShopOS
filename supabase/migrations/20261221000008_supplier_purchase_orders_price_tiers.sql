@@ -29,7 +29,7 @@ CREATE TABLE public.purchase_order_lines (
   product_name_snapshot text NOT NULL,
   quantity_ordered numeric(14,3) NOT NULL CHECK (quantity_ordered > 0),
   quantity_received numeric(14,3) NOT NULL DEFAULT 0 CHECK (quantity_received >= 0 AND quantity_received <= quantity_ordered),
-  unit_cost numeric(14,4) NOT NULL CHECK (unit_cost >= 0),
+  unit_cost numeric(14,4) NOT NULL CHECK (unit_cost > 0),
   created_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (organization_id,store_id,id),
   UNIQUE (purchase_order_id,product_id),
@@ -173,7 +173,7 @@ BEGIN
     v_cost := (v_line->>'unit_cost')::numeric;
     SELECT quantity_decimal_places INTO v_precision FROM public.products
     WHERE organization_id=p_organization_id AND id=v_product_id AND is_active;
-    IF NOT FOUND OR v_qty IS NULL OR v_qty<=0 OR v_cost IS NULL OR v_cost<0
+    IF NOT FOUND OR v_qty IS NULL OR v_qty<=0 OR v_cost IS NULL OR v_cost<=0
       OR round(v_qty,v_precision)<>v_qty THEN
       RAISE EXCEPTION 'Invalid product, quantity precision or unit cost in purchase order' USING ERRCODE='22023';
     END IF;
