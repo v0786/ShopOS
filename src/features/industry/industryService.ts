@@ -77,14 +77,14 @@ export const industryService = {
       if (error) throw error
       return (data || []) as RestaurantOrder[]
     },
-    async createOrder(input: { organizationId: string; storeId: string; tableId?: string | null; orderType: string; customerName: string; notes: string; lines: { menu_item_id: string; quantity: number }[] }): Promise<{ order_id: string; order_number: number; total: number }> {
+    async createOrder(input: { organizationId: string; storeId: string; idempotencyKey: string; tableId?: string | null; orderType: string; customerName: string; notes: string; lines: { menu_item_id: string; quantity: number }[] }): Promise<{ order_id: string; order_number: number; total: number; duplicate: boolean }> {
       const { data, error } = await supabase.rpc('create_restaurant_order', {
         p_organization_id: input.organizationId, p_store_id: input.storeId,
-        p_table_id: input.tableId ?? null, p_order_type: input.orderType,
+        p_idempotency_key: input.idempotencyKey, p_table_id: input.tableId ?? null, p_order_type: input.orderType,
         p_customer_name: input.customerName, p_notes: input.notes, p_lines: input.lines,
       })
       if (error) throw error
-      return data as { order_id: string; order_number: number; total: number }
+      return data as { order_id: string; order_number: number; total: number; duplicate: boolean }
     },
     async updateOrderStatus(organizationId: string, storeId: string, orderId: string, status: string): Promise<void> {
       const { error } = await supabase.rpc('update_restaurant_order_status', {
