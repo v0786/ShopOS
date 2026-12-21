@@ -45,12 +45,13 @@ function GroceryWorkspace({ organizationId, storeId, role }: Props) {
   const batches = useLoad<GroceryStockBatch[]>(() => industryService.grocery.listBatches(organizationId, storeId), [organizationId, storeId])
   const products = useLoad(() => productService.listForOrganization(organizationId), [organizationId])
   const sales = useLoad<SaleRecord[]>(() => salesService.listSales(organizationId, storeId), [organizationId, storeId])
+  const refunds = useLoad(() => salesService.listSaleRefunds(organizationId, storeId), [organizationId, storeId])
   const suppliers = useLoad<GrocerySupplier[]>(() => industryService.grocery.listSuppliers(organizationId), [organizationId])
   const supplierLedger = useLoad<GrocerySupplierLedgerEntry[]>(() => industryService.grocery.listSupplierLedger(organizationId, storeId), [organizationId, storeId])
   const supplierBalances = useLoad<GrocerySupplierBalance[]>(() => industryService.grocery.listSupplierBalances(organizationId,storeId),[organizationId,storeId])
   const purchaseOrders = useLoad<GroceryPurchaseOrder[]>(() => industryService.grocery.listPurchaseOrders(organizationId, storeId), [organizationId, storeId])
   const priceTiers = useLoad<GroceryPriceTier[]>(() => industryService.grocery.listPriceTiers(organizationId, storeId), [organizationId, storeId])
-  const [mode, setMode] = useState<'stock' | 'products' | 'receive' | 'billing' | 'returns' | 'batches' | 'suppliers' | 'purchase' | 'pricing'>('stock')
+  const [mode, setMode] = useState<'stock' | 'products' | 'receive' | 'billing' | 'returns' | 'refunds' | 'batches' | 'suppliers' | 'purchase' | 'pricing'>('stock')
   const [billingForm, setBillingForm] = useState({ productId: '', barcode: '', quantity: '1', customer: '', phone: '', paymentMethod: 'cash' as SalePaymentMethod, customerTier: 'retail' as 'retail'|'wholesale' })
   const [deferPayment, setDeferPayment] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -62,6 +63,7 @@ function GroceryWorkspace({ organizationId, storeId, role }: Props) {
   const [releaseForm, setReleaseForm] = useState({ batchId: '', batchCode: '', manufacturedOn: '', expiresOn: '' })
   const [wastageForm, setWastageForm] = useState(() => ({ batchId: '', quantity: '', reason: '', idempotencyKey: crypto.randomUUID() }))
   const [paymentForm, setPaymentForm] = useState({ saleId: '', amount: '', method: 'cash' as SalePaymentMethod, reference: '' })
+  const [refundForm, setRefundForm] = useState({ saleId: '', paymentId: '', amount: '', method: 'upi' as 'cash'|'upi'|'card'|'bank_transfer'|'other', reference: '', reason: '', idempotencyKey: crypto.randomUUID() })
   const [supplierForm,setSupplierForm]=useState({name:'',phone:'',email:'',address:'',gstin:''})
   const [editingSupplierId,setEditingSupplierId]=useState<string|null>(null)
   const [supplierPaymentForm,setSupplierPaymentForm]=useState({supplierId:'',amount:'',reference:'',idempotencyKey:crypto.randomUUID()})
@@ -262,6 +264,27 @@ function GroceryWorkspace({ organizationId, storeId, role }: Props) {
     finally { setBusy(false) }
   }
 
+
+  const recordRefund = async (event: React.FormEvent) => {
+    event.preventDefault(); setBusy(true); setError(''); setMessage('')
+    try {
+      if (!admin) throw new Error('Only an owner or admin can record refunds.')
+      const amount = Number(refundForm.amount)
+      if (!refundForm.saleId || !refundForm.paymentId || !Number.isFinite(amount) || amount <= 0 || refundForm.reason.trim().length < 3) {
+        throw new Error('Choose an invoice and confirmed payment, enter a positive amount and provide a reason.')
+      }
+      const result = await salesService.recordSaleRefund({
+        organizationId, storeId, saleId: refundForm.saleId, paymentId: refundForm.paymentId,
+        amount, refundMethod: refundForm.method, externalReference: refundForm.reference,
+        reason: refundForm.reason, idempotencyKey: refundForm.idempotencyKey,
+      })
+      setMessage('Refund recorded: ' + money(result.amount) + ' · remaining refundable on payment: ' + money(result.payment_remaining))
+      setRefundForm({ saleId: '', paymentId: '', amount: '', method: 'upi', reference: '', reason: '', idempotencyKey: crypto.randomUUID() })
+      await Promise.all([sales.refresh(), refunds.refresh()])
+    } catch (e) { setError(e instanceof Error ? e.message : 'Could not record refund.') }
+    finally { setBusy(false) }
+  }
+
   const allocatePayment = async (event: React.FormEvent) => {
     event.preventDefault(); setBusy(true); setError(''); setMessage('')
     try {
@@ -278,11 +301,11 @@ function GroceryWorkspace({ organizationId, storeId, role }: Props) {
   }
 
   return <section className="industry-workspace">
-    <PageHeader icon={ShoppingBasket} eyebrow="GROCERY & KIRANA" title="Store operations" description="Manage products, loose quantities, purchases and branch stock." action={<button className="industry-button ghost" onClick={() => { void stock.refresh(); void products.refresh(); void sales.refresh(); void batches.refresh() }}><RefreshCw size={15}/> Refresh</button>} />
+    <PageHeader icon={ShoppingBasket} eyebrow="GROCERY & KIRANA" title="Store operations" description="Manage products, loose quantities, purchases and branch stock." action={<button className="industry-button ghost" onClick={() => { void stock.refresh(); void products.refresh(); void sales.refresh(); void refunds.refresh(); void batches.refresh() }}><RefreshCw size={15}/> Refresh</button>} />
     <div className="industry-tabs" role="tablist" aria-label="Grocery sections">
-      {(['stock','products','receive','billing','batches','suppliers','purchase','pricing',...(admin?['returns' as const]:[])] as const).map(key => <button key={key} role="tab" aria-selected={mode===key} className={mode===key?'active':''} onClick={() => {setMode(key);setError('');setMessage('')}}>{key==='stock'?'Stock overview':key==='products'?'Products':key==='receive'?'Receive stock':key==='billing'?'Billing':key==='batches'?'Batches & expiry':key==='suppliers'?'Suppliers':key==='purchase'?'Purchase orders':key==='pricing'?'Price tiers':'Returns'}</button>)}
+      {(['stock','products','receive','billing','batches','suppliers','purchase','pricing',...(admin?['returns' as const,'refunds' as const]:[])] as const).map(key => <button key={key} role="tab" aria-selected={mode===key} className={mode===key?'active':''} onClick={() => {setMode(key);setError('');setMessage('')}}>{key==='stock'?'Stock overview':key==='products'?'Products':key==='receive'?'Receive stock':key==='billing'?'Billing':key==='batches'?'Batches & expiry':key==='suppliers'?'Suppliers':key==='purchase'?'Purchase orders':key==='pricing'?'Price tiers':key==='returns'?'Returns':'Refunds'}</button>)}
     </div>
-    <Notice error={error || stock.error || products.error || sales.error || batches.error || suppliers.error || supplierLedger.error || supplierBalances.error || purchaseOrders.error || priceTiers.error} message={message}/>
+    <Notice error={error || stock.error || products.error || sales.error || batches.error || suppliers.error || supplierLedger.error || supplierBalances.error || purchaseOrders.error || priceTiers.error || refunds.error} message={message}/>
     {mode==='stock' && <>
       <div className="industry-stat-grid"><article><span>Products in stock</span><strong>{stock.data?.length ?? '—'}</strong><small>Current branch</small></article><article><span>Units on hand</span><strong>{(stock.data||[]).reduce((sum,row)=>sum+Number(row.quantity_on_hand),0).toLocaleString('en-IN',{maximumFractionDigits:3})}</strong><small>Mixed units; see product rows</small></article><article><span>Inventory value</span><strong>{money((stock.data||[]).reduce((sum,row)=>sum+Number(row.inventory_value||0),0))}</strong><small>At available average cost</small></article></div>
       <div className="industry-card"><div className="industry-card-head"><div><h3>Branch inventory</h3><p>Quantities are stored with decimal precision where the unit allows it.</p></div><button className="industry-button" onClick={()=>setMode('receive')}><Plus size={15}/> Receive stock</button></div>
@@ -336,6 +359,25 @@ function GroceryWorkspace({ organizationId, storeId, role }: Props) {
       </div>
     </div>}
     {mode==='returns' && admin && <div className="industry-two-col"><form className="industry-card industry-form" onSubmit={processReturn}><h3>Process a fractional return</h3><p>Returns restore stock through the same movement ledger. Only quantities originally sold can be returned.</p><label>Original invoice<select required value={returnForm.saleId} onChange={e=>setReturnForm({...returnForm,saleId:e.target.value,productId:''})}><option value="">Choose invoice</option>{(sales.data||[]).map(sale=><option key={sale.id} value={sale.id}>{sale.invoice_number} · {sale.customer_name_snapshot}</option>)}</select></label><label>Product<select required value={returnForm.productId} onChange={e=>setReturnForm({...returnForm,productId:e.target.value})}><option value="">Choose sold product</option>{(sales.data||[]).find(sale=>sale.id===returnForm.saleId)?.lines.map(line=><option key={line.product_id} value={line.product_id}>{line.product_name_snapshot} · sold {line.quantity}</option>)}</select></label><label>Return quantity<input required type="number" min="0.001" step="0.001" value={returnForm.quantity} onChange={e=>setReturnForm({...returnForm,quantity:e.target.value})}/></label><label>Reason<input required minLength={3} value={returnForm.reason} onChange={e=>setReturnForm({...returnForm,reason:e.target.value})}/></label><button className="industry-button primary" disabled={busy||!returnForm.saleId||!returnForm.productId}>{busy?'Processing…':'Process return & restore stock'}</button></form><div className="industry-card"><h3>Return controls</h3><p className="industry-privacy-note">Return quantity, product precision, tracked-unit rules and remaining sold quantity are validated by PostgreSQL. A repeated request cannot restore stock twice.</p></div></div>}
+
+    {mode==='refunds' && admin && <div className="industry-two-col">
+      <form className="industry-card industry-form" onSubmit={recordRefund}>
+        <h3>Record customer refund</h3>
+        <p>Refunds can only be recorded against confirmed payments. This does not restore stock; use the Returns section separately when goods are physically returned.</p>
+        <label>Original invoice<select required value={refundForm.saleId} onChange={e=>setRefundForm({...refundForm,saleId:e.target.value,paymentId:''})}><option value="">Choose invoice</option>{(sales.data||[]).map(sale=><option key={sale.id} value={sale.id}>{sale.invoice_number} · {sale.customer_name_snapshot}</option>)}</select></label>
+        <label>Confirmed original payment<select required value={refundForm.paymentId} onChange={e=>setRefundForm({...refundForm,paymentId:e.target.value})}><option value="">Choose confirmed payment</option>{(sales.data||[]).find(sale=>sale.id===refundForm.saleId)?.payments.filter(payment=>payment.status==='confirmed').map(payment=>{const already=(refunds.data||[]).filter(refund=>refund.payment_id===payment.id).reduce((sum,refund)=>sum+refund.amount,0);const remaining=Number(payment.amount)-already;return remaining>0?<option key={payment.id} value={payment.id}>{payment.payment_method.toUpperCase()} · collected {money(Number(payment.amount))} · refundable {money(remaining)}</option>:null})}</select></label>
+        <label>Refund amount (₹)<input required type="number" min="0.01" step="0.01" value={refundForm.amount} onChange={e=>setRefundForm({...refundForm,amount:e.target.value})}/></label>
+        <label>Refund method<select value={refundForm.method} onChange={e=>setRefundForm({...refundForm,method:e.target.value as typeof refundForm.method})}><option value="cash">Cash</option><option value="upi">UPI</option><option value="card">Card</option><option value="bank_transfer">Bank transfer</option><option value="other">Other</option></select></label>
+        <label>Refund reference<input maxLength={160} value={refundForm.reference} onChange={e=>setRefundForm({...refundForm,reference:e.target.value})} placeholder="UPI UTR / transaction reference"/></label>
+        <label>Reason<input required minLength={3} maxLength={500} value={refundForm.reason} onChange={e=>setRefundForm({...refundForm,reason:e.target.value})} placeholder="Customer cancellation, price adjustment…"/></label>
+        <button className="industry-button primary" disabled={busy||!refundForm.saleId||!refundForm.paymentId}>{busy?'Recording…':'Record refund'}</button>
+        <p className="industry-privacy-note">Recording confirms the refund was manually executed outside ShopOS. No bank or payment gateway is called.</p>
+      </form>
+      <div className="industry-card">
+        <div className="industry-card-head"><div><h3>Refund ledger</h3><p>Immutable refund history for this branch.</p></div><button className="industry-button ghost small" onClick={()=>void refunds.refresh()}><RefreshCw size={14}/> Refresh</button></div>
+        <div className="industry-list">{(refunds.data||[]).map(refund=><div className="industry-list-row" key={refund.id}><div><strong>{(sales.data||[]).find(sale=>sale.id===refund.sale_id)?.invoice_number||'Invoice'}</strong><small>{refund.refund_method.toUpperCase()} · {dateTime(refund.recorded_at)}</small><small>{refund.reason}{refund.external_reference?' · Ref: '+refund.external_reference:''}</small></div><b>{money(refund.amount)}</b></div>)}{!refunds.data?.length&&<p className="industry-empty">No refunds recorded for this branch.</p>}</div>
+      </div>
+    </div>}
     {mode==='receive' && <form className="industry-card industry-form industry-form-wide" onSubmit={receive}><h3>Receive purchase stock</h3><p>Receipt, batch metadata, inventory and movement ledger are posted in one database transaction. Leave expiry blank for non-perishable goods.</p><div className="industry-form-grid"><label>Product<select required value={receiptForm.productId} onChange={e=>setReceiptForm({...receiptForm,productId:e.target.value})}><option value="">Select product</option>{(products.data||[]).map(p=><option key={p.id} value={p.id}>{p.name} · {p.unit}</option>)}</select></label><label>Supplier<select value={receiptForm.supplierId} onChange={e=>setReceiptForm({...receiptForm,supplierId:e.target.value})}><option value="">Walk-in / unregistered supplier</option>{(suppliers.data||[]).map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label><label>Supplier<input value={receiptForm.supplier} onChange={e=>setReceiptForm({...receiptForm,supplier:e.target.value})} placeholder="Supplier name"/></label><label>Invoice number<input value={receiptForm.invoice} onChange={e=>setReceiptForm({...receiptForm,invoice:e.target.value})} placeholder="Supplier invoice"/></label><label>Quantity<input required type="number" min="0.001" step="0.001" value={receiptForm.quantity} onChange={e=>setReceiptForm({...receiptForm,quantity:e.target.value})}/></label><label>Unit purchase cost (₹)<input required type="number" min="0.01" step="0.01" value={receiptForm.unitCost} onChange={e=>setReceiptForm({...receiptForm,unitCost:e.target.value})}/></label><label>Batch number<input value={receiptForm.batchCode} onChange={e=>setReceiptForm({...receiptForm,batchCode:e.target.value})} placeholder="Printed batch / lot code"/></label><label>Supplier lot<input value={receiptForm.supplierLot} onChange={e=>setReceiptForm({...receiptForm,supplierLot:e.target.value})}/></label><label>Manufacturing date<input type="date" max={receiptForm.expiresOn||undefined} value={receiptForm.manufacturedOn} onChange={e=>setReceiptForm({...receiptForm,manufacturedOn:e.target.value})}/></label><label>Expiry / best-before date<input type="date" min={receiptForm.manufacturedOn||undefined} value={receiptForm.expiresOn} onChange={e=>setReceiptForm({...receiptForm,expiresOn:e.target.value})}/></label></div><button className="industry-button primary" disabled={busy}>{busy?'Posting…':'Post stock receipt & batch'}</button></form>}
     {mode==='suppliers'&&<div className="industry-two-col">
       <div className="industry-card"><h3>Supplier directory & balances</h3><div className="industry-list">{(suppliers.data||[]).map(supplier=>{const balance=supplierBalances.data?.find(item=>item.supplier_id===supplier.id);return <div className="industry-list-row" key={supplier.id}><div><strong>{supplier.name}</strong><small>{supplier.phone||'No phone'} · {supplier.gstin||'No GSTIN'}</small><small>Purchases {money(balance?.purchases_total||0)} · Payments {money(balance?.payments_total||0)}</small></div><div><b>{money(balance?.outstanding_balance||0)}</b><small>Outstanding payable</small>{admin&&<div className="industry-inline-form"><button type="button" className="industry-button small ghost" onClick={()=>{setEditingSupplierId(supplier.id);setSupplierForm({name:supplier.name,phone:supplier.phone,email:supplier.email,address:supplier.address,gstin:supplier.gstin})}}>Edit</button><button type="button" className="industry-button small ghost" onClick={async()=>{setBusy(true);setError('');try{await industryService.grocery.archiveSupplier(organizationId,supplier.id);setMessage('Supplier archived. Historical ledger entries remain intact.');await suppliers.refresh()}catch(e){setError(e instanceof Error?e.message:'Could not archive supplier.')}finally{setBusy(false)}}}>Archive</button></div>}</div></div>})}{!suppliers.data?.length&&<p className="industry-empty">No suppliers added yet.</p>}</div></div>
