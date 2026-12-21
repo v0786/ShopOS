@@ -25,6 +25,9 @@ export type GroceryPurchaseOrder = { id: string; supplier_id: string; order_numb
 export type GrocerySupplierLedgerEntry = { id:string; supplier_id:string; entry_type:'purchase'|'payment'|'adjustment'; amount:number; reference:string; created_at:string }
 export type GroceryPriceTier = { id: string; product_id: string; tier_code: 'retail'|'wholesale'; minimum_quantity: number; unit_price: number }
 
+export type RestaurantRecipeLine = { ingredient_product_id:string; ingredient_name_snapshot:string; quantity_per_serving:number }
+export type RestaurantRecipe = { id:string; menu_item_id:string; instructions:string; lines:RestaurantRecipeLine[] }
+
 export type RestaurantMenuItem = {
   id: string; organization_id: string; name: string; category: string; price: number; inventory_product_id: string | null;
   prep_station: string; is_available: boolean; created_at: string
@@ -209,6 +212,31 @@ export const industryService = {
       const { error } = await supabase.from('restaurant_menu_items').update({ is_available: isAvailable })
         .eq('organization_id', organizationId).eq('id', id)
       if (error) throw error
+    },
+    async listRecipes(organizationId:string,storeId:string):Promise<RestaurantRecipe[]>{
+      const {data,error}=await supabase.from('restaurant_recipes')
+        .select('id,menu_item_id,instructions').eq('organization_id',organizationId).eq('store_id',storeId).eq('is_active',true)
+      if(error) throw error
+      const recipes=(data||[]) as Omit<RestaurantRecipe,'lines'>[]
+      if(!recipes.length) return []
+      const {data:lines,error:lineError}=await supabase.from('restaurant_recipe_lines')
+        .select('recipe_id,ingredient_product_id,ingredient_name_snapshot,quantity_per_serving')
+        .eq('organization_id',organizationId).eq('store_id',storeId).in('recipe_id',recipes.map(recipe=>recipe.id))
+      if(lineError) throw lineError
+      const byRecipe=new Map<string,RestaurantRecipeLine[]>()
+      for(const line of lines||[]){
+        const rows=byRecipe.get(line.recipe_id)||[]
+        rows.push({...line,quantity_per_serving:Number(line.quantity_per_serving)})
+        byRecipe.set(line.recipe_id,rows)
+      }
+      return recipes.map(recipe=>({...recipe,lines:byRecipe.get(recipe.id)||[]})) as RestaurantRecipe[]
+    },
+    async saveRecipe(input:{organizationId:string;storeId:string;menuItemId:string;instructions:string;lines:{product_id:string;quantity_per_serving:number}[]}):Promise<void>{
+      const {error}=await supabase.rpc('save_restaurant_recipe',{
+        p_organization_id:input.organizationId,p_store_id:input.storeId,p_menu_item_id:input.menuItemId,
+        p_instructions:input.instructions,p_lines:input.lines,
+      })
+      if(error) throw error
     },
     async listTables(organizationId: string, storeId: string): Promise<RestaurantTable[]> {
       const { data, error } = await supabase.from('restaurant_tables')
