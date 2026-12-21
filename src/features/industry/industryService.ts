@@ -5,7 +5,7 @@ import { stockIntakeService } from '../stock-intake/stockIntakeService'
 
 export type GroceryStockRow = Awaited<ReturnType<typeof inventoryService.listForStore>>[number]
 export type RestaurantMenuItem = {
-  id: string; organization_id: string; name: string; category: string; price: number;
+  id: string; organization_id: string; name: string; category: string; price: number; inventory_product_id: string | null;
   prep_station: string; is_available: boolean; created_at: string
 }
 export type RestaurantTable = {
@@ -13,7 +13,7 @@ export type RestaurantTable = {
   seats: number; status: 'available' | 'occupied' | 'reserved'
 }
 export type RestaurantOrder = {
-  id: string; order_number: number; order_type: 'dine_in' | 'takeaway' | 'delivery';
+  id: string; idempotency_key: string; order_number: number; order_type: 'dine_in' | 'takeaway' | 'delivery';
   status: 'placed' | 'preparing' | 'ready' | 'served' | 'cancelled';
   customer_name: string; total: number; created_at: string; table_id: string | null
 }
@@ -38,15 +38,16 @@ export const industryService = {
   restaurant: {
     async listMenu(organizationId: string): Promise<RestaurantMenuItem[]> {
       const { data, error } = await supabase.from('restaurant_menu_items')
-        .select('id,organization_id,name,category,price,prep_station,is_available,created_at')
+        .select('id,organization_id,name,category,price,inventory_product_id,prep_station,is_available,created_at')
         .eq('organization_id', organizationId).order('category').order('name')
       if (error) throw error
       return (data || []) as RestaurantMenuItem[]
     },
-    async saveMenuItem(input: { organizationId: string; name: string; category: string; price: number; prepStation: string }): Promise<void> {
+    async saveMenuItem(input: { organizationId: string; name: string; category: string; price: number; inventoryProductId: string; prepStation: string }): Promise<void> {
       const { error } = await supabase.from('restaurant_menu_items').insert({
         organization_id: input.organizationId, name: input.name.trim(),
         category: input.category.trim() || 'General', price: input.price,
+        inventory_product_id: input.inventoryProductId,
         prep_station: input.prepStation.trim() || 'Kitchen',
       })
       if (error) throw error
@@ -72,21 +73,21 @@ export const industryService = {
     },
     async listOrders(organizationId: string, storeId: string): Promise<RestaurantOrder[]> {
       const { data, error } = await supabase.from('restaurant_orders')
-        .select('id,order_number,order_type,status,customer_name,total,created_at,table_id')
+        .select('id,idempotency_key,order_number,order_type,status,customer_name,total,created_at,table_id')
         .eq('organization_id', organizationId).eq('store_id', storeId)
         .order('created_at', { ascending: false }).limit(50)
       if (error) throw error
       const rows = (data || []) as RestaurantOrder[]
       if (!rows.length) return rows
       const { data: lineRows, error: lineError } = await supabase.from('restaurant_order_lines')
-        .select('order_id,item_name_snapshot,quantity,line_total')
+        .select('order_id,item_name_snapshot,quantity,unit_price,line_total,inventory_product_id')
         .eq('organization_id', organizationId).eq('store_id', storeId)
         .in('order_id', rows.map(row => row.id))
       if (lineError) throw lineError
       const byOrder = new Map<string, NonNullable<RestaurantOrder['lines']>>()
       for (const line of lineRows || []) {
         const list = byOrder.get(line.order_id) || []
-        list.push({ item_name_snapshot: line.item_name_snapshot, quantity: Number(line.quantity), line_total: Number(line.line_total) })
+        list.push({ item_name_snapshot: line.item_name_snapshot, quantity: Number(line.quantity), unit_price: Number(line.unit_price), line_total: Number(line.line_total), inventory_product_id: line.inventory_product_id })
         byOrder.set(line.order_id, list)
       }
       return rows.map(row => ({ ...row, lines: byOrder.get(row.id) || [] }))
@@ -118,13 +119,10 @@ export const industryService = {
       return (data || []) as ClinicPatient[]
     },
     async createPatient(input: { organizationId: string; storeId: string; fullName: string; phone: string; email: string; dateOfBirth: string }): Promise<void> {
-      const { data: userData } = await supabase.auth.getUser()
-      if (!userData.user) throw new Error('Sign in is required.')
-      const { error } = await supabase.from('clinic_patients').insert({
-        organization_id: input.organizationId, store_id: input.storeId,
-        full_name: input.fullName.trim(), phone: input.phone.trim(),
-        email: input.email.trim(), date_of_birth: input.dateOfBirth || null,
-        created_by: userData.user.id,
+      const { error } = await supabase.rpc('create_clinic_patient', {
+        p_organization_id: input.organizationId, p_store_id: input.storeId,
+        p_full_name: input.fullName.trim(), p_phone: input.phone.trim(),
+        p_email: input.email.trim(), p_date_of_birth: input.dateOfBirth || null,
       })
       if (error) throw error
     },
