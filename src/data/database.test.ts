@@ -2036,6 +2036,12 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
         { batch_code: 'RICE-OLD', remaining_quantity: '0.000' },
         { batch_code: 'RICE-NEW', remaining_quantity: '1.500' },
       ])
+      const batchAudit = await queryAsUser(APEX_OWNER,
+        "SELECT b.batch_code,bm.quantity_delta FROM public.stock_batch_movements bm JOIN public.stock_batches b ON b.id=bm.stock_batch_id JOIN public.stock_movements sm ON sm.id=bm.stock_movement_id WHERE sm.organization_id='" + APEX_ORG + "' AND sm.store_id='" + APEX_STORE_DT + "' AND sm.source_type='sale' AND sm.source_id='" + (sold[0] as any).sale.sale_id + "' ORDER BY b.expires_on")
+      expect(batchAudit).toEqual([
+        { batch_code: 'RICE-OLD', quantity_delta: '-2.000' },
+        { batch_code: 'RICE-NEW', quantity_delta: '-0.500' },
+      ])
       const aggregate = await queryAsUser(APEX_OWNER,
         "SELECT si.quantity_on_hand AS inventory_quantity, sum(b.remaining_quantity) AS batch_quantity FROM public.store_inventory si JOIN public.stock_batches b USING (organization_id,store_id,product_id) WHERE si.organization_id='" + APEX_ORG + "' AND si.store_id='" + APEX_STORE_DT + "' AND si.product_id='" + productId + "' GROUP BY si.quantity_on_hand")
       expect(aggregate[0]).toEqual({ inventory_quantity: '1.500', batch_quantity: '1.500' })
