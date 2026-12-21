@@ -63,6 +63,29 @@ CREATE UNIQUE INDEX supplier_ledger_source_unique
 CREATE INDEX supplier_ledger_supplier_date_idx
   ON public.supplier_ledger_entries(organization_id,store_id,supplier_id,created_at DESC);
 
+CREATE OR REPLACE FUNCTION public.guard_supplier_archive()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $
+DECLARE v_balance numeric(14,2);
+BEGIN
+  IF OLD.is_active AND NOT NEW.is_active THEN
+    SELECT coalesce(sum(amount),0) INTO v_balance FROM public.supplier_ledger_entries
+    WHERE organization_id=OLD.organization_id AND supplier_id=OLD.id;
+    IF abs(v_balance)>0.009 THEN
+      RAISE EXCEPTION 'Supplier has outstanding balances and cannot be archived' USING ERRCODE='23514';
+    END IF;
+    IF EXISTS(SELECT 1 FROM public.purchase_orders
+      WHERE organization_id=OLD.organization_id AND supplier_id=OLD.id
+        AND status IN ('draft','approved','partially_received')) THEN
+      RAISE EXCEPTION 'Supplier has open purchase orders and cannot be archived' USING ERRCODE='23514';
+    END IF;
+  END IF;
+  RETURN NEW;
+END $;
+CREATE TRIGGER suppliers_archive_guard
+BEFORE UPDATE OF is_active ON public.suppliers
+FOR EACH ROW EXECUTE FUNCTION public.guard_supplier_archive();
+REVOKE ALL ON FUNCTION public.guard_supplier_archive() FROM PUBLIC,anon,authenticated;
+
 CREATE OR REPLACE VIEW public.supplier_balance_summary WITH (security_invoker=true) AS
 SELECT organization_id,store_id,supplier_id,
   coalesce(sum(amount),0)::numeric(14,2) AS outstanding_balance,
