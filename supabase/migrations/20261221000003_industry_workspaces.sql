@@ -172,7 +172,7 @@ CREATE TABLE IF NOT EXISTS public.clinic_appointments (
   store_id uuid NOT NULL,
   patient_id uuid NOT NULL,
   appointment_at timestamptz NOT NULL,
-  reason text NOT NULL DEFAULT '',
+  reason text NOT NULL DEFAULT 'General consultation' CHECK (reason IN ('General consultation','Follow-up','Vaccination','Lab review','Other')),
   status text NOT NULL DEFAULT 'scheduled' CHECK (status IN ('scheduled','checked_in','completed','cancelled')),
   created_by uuid NOT NULL REFERENCES auth.users(id),
   created_at timestamptz NOT NULL DEFAULT now(),
