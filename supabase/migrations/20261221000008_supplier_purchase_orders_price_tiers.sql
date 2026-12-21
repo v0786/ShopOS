@@ -144,8 +144,8 @@ CREATE POLICY supplier_ledger_branch_read ON public.supplier_ledger_entries FOR 
 CREATE POLICY price_tiers_branch_read ON public.product_price_tiers FOR SELECT TO authenticated
   USING (public.is_active_member(organization_id) AND public.has_store_access(organization_id,store_id));
 CREATE POLICY price_tiers_admin_write ON public.product_price_tiers FOR ALL TO authenticated
-  USING (public.has_org_role(organization_id,ARRAY['owner','admin']) AND public.has_store_access(organization_id,store_id))
-  WITH CHECK (public.has_org_role(organization_id,ARRAY['owner','admin']) AND public.has_store_access(organization_id,store_id));
+  USING (public.has_org_role(organization_id,ARRAY['owner','admin']) AND public.has_store_access(organization_id,store_id) AND public.has_workspace_entitlement(organization_id,'inventory'))
+  WITH CHECK (public.has_org_role(organization_id,ARRAY['owner','admin']) AND public.has_store_access(organization_id,store_id) AND public.has_workspace_entitlement(organization_id,'inventory'));
 
 -- Explicit table privileges are required in addition to RLS policies.
 GRANT SELECT ON public.purchase_orders,public.purchase_order_lines,public.supplier_ledger_entries TO authenticated;
@@ -186,7 +186,8 @@ DECLARE v_order_id uuid; v_line jsonb; v_product_id uuid; v_qty numeric; v_cost 
 BEGIN
   IF auth.uid() IS NULL OR NOT public.has_org_role(p_organization_id,ARRAY['owner','admin'])
     OR NOT public.has_store_access(p_organization_id,p_store_id)
-    OR NOT public.has_workspace_entitlement(p_organization_id,'inventory') THEN
+    OR NOT public.has_workspace_entitlement(p_organization_id,'inventory')
+    OR NOT public.has_workspace_entitlement(p_organization_id,'restaurant') THEN
     RAISE EXCEPTION 'Owner/admin, branch access and inventory entitlement required' USING ERRCODE='42501';
   END IF;
   SELECT * INTO v_supplier FROM public.suppliers WHERE organization_id=p_organization_id AND id=p_supplier_id AND is_active FOR SHARE;
@@ -327,8 +328,9 @@ CREATE OR REPLACE FUNCTION public.record_supplier_payment(
 DECLARE v_id uuid; v_balance numeric(14,2); v_hash text; v_existing public.supplier_ledger_entries%ROWTYPE;
 BEGIN
   IF auth.uid() IS NULL OR NOT public.has_org_role(p_organization_id,ARRAY['owner','admin'])
-    OR NOT public.has_store_access(p_organization_id,p_store_id) THEN
-    RAISE EXCEPTION 'Owner/admin and branch access required' USING ERRCODE='42501';
+    OR NOT public.has_store_access(p_organization_id,p_store_id)
+    OR NOT public.has_workspace_entitlement(p_organization_id,'inventory') THEN
+    RAISE EXCEPTION 'Owner/admin, branch access and inventory entitlement required' USING ERRCODE='42501';
   END IF;
   IF p_amount IS NULL OR p_amount<=0 OR p_idempotency_key IS NULL
     OR NOT EXISTS(SELECT 1 FROM public.suppliers WHERE organization_id=p_organization_id AND id=p_supplier_id) THEN
