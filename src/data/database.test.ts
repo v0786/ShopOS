@@ -2118,8 +2118,11 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
 
       const batch = await queryAsUser(APEX_OWNER,
         "SELECT id,remaining_quantity FROM public.stock_batches WHERE organization_id='" + APEX_ORG + "' AND store_id='" + APEX_STORE_DT + "' AND product_id='" + productId + "'")
-      await queryAsUser(APEX_OWNER,
-        "SELECT public.write_off_stock_batch('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + batch[0].id + "',1,'Expired stock wastage write-off')")
+      const writeOffSql = "SELECT public.write_off_stock_batch('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + batch[0].id + "',1,'Expired stock wastage write-off','77000000-0000-0000-0000-000000000023') AS result"
+      const firstWriteOff = await queryAsUser(APEX_OWNER, writeOffSql)
+      expect((firstWriteOff[0] as any).result.duplicate).toBe(false)
+      const retryWriteOff = await queryAsUser(APEX_OWNER, writeOffSql)
+      expect((retryWriteOff[0] as any).result.duplicate).toBe(true)
       const afterWriteOff = await queryAsUser(APEX_OWNER,
         "SELECT remaining_quantity FROM public.stock_batches WHERE id='" + batch[0].id + "'")
       expect(afterWriteOff[0].remaining_quantity).toBe('0.000')
