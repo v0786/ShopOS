@@ -2041,6 +2041,36 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
       expect(aggregate[0]).toEqual({ inventory_quantity: '1.500', batch_quantity: '1.500' })
     })
 
+    it('quarantines returned stock until an owner/admin inspects and releases it', async () => {
+      const productId = '77000000-0000-0000-0000-000000000003'
+      await queryAsUser(APEX_OWNER,
+        "INSERT INTO public.products (id,organization_id,name,unit,is_taxable,default_selling_price,default_purchase_price) VALUES ('" + productId + "','" + APEX_ORG + "','Returned Oil','litre',false,100,60)")
+      await queryAsUser(APEX_OWNER,
+        "INSERT INTO public.store_inventory (organization_id,store_id,product_id,quantity_on_hand,reorder_level,selling_price,purchase_price,is_available) VALUES ('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + productId + "',2,0,100,60,true)")
+      const saleResult = await queryAsUser(APEX_OWNER,
+        "SELECT public.create_sale_quantity('" + APEX_ORG + "','" + APEX_STORE_DT + "',NULL,'Walk-in','','','','','cash','77000000-0000-0000-0000-000000000031','return-quarantine-sale',$1::jsonb,NULL) AS sale",
+        [JSON.stringify([{ product_id: productId, quantity: 0.5 }])])
+      const saleId = (saleResult[0] as any).sale.sale_id
+      await queryAsUser(APEX_OWNER,
+        "SELECT public.create_sale_return_quantity('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + saleId + "','Customer return','77000000-0000-0000-0000-000000000032','return-quarantine-hash',$1::jsonb)",
+        [JSON.stringify([{ product_id: productId, quantity: 0.25 }])])
+
+      const returnedBatch = await queryAsUser(APEX_OWNER,
+        "SELECT id,is_sellable,source_type,remaining_quantity FROM public.stock_batches WHERE organization_id='" + APEX_ORG + "' AND store_id='" + APEX_STORE_DT + "' AND product_id='" + productId + "' AND source_type='return'")
+      expect(returnedBatch[0]).toMatchObject({ is_sellable: false, source_type: 'return', remaining_quantity: '0.250' })
+
+      await expect(queryAsUser(APEX_OWNER,
+        "SELECT public.create_sale_quantity('" + APEX_ORG + "','" + APEX_STORE_DT + "',NULL,'Walk-in','','','','','cash','77000000-0000-0000-0000-000000000033','quarantine-block-sale',$1::jsonb,NULL)",
+        [JSON.stringify([{ product_id: productId, quantity: 1.6 }])])
+      ).rejects.toThrow(/expired stock cannot be sold or transferred/)
+
+      await queryAsUser(APEX_OWNER,
+        "SELECT public.release_stock_batch('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + returnedBatch[0].id + "','RETURN-INSPECTED',NULL,NULL)")
+      const released = await queryAsUser(APEX_OWNER,
+        "SELECT is_sellable FROM public.stock_batches WHERE id='" + returnedBatch[0].id + "'")
+      expect(released[0].is_sellable).toBe(true)
+    })
+
     it('blocks sales from expired batches but permits an auditable wastage write-off', async () => {
       const productId = '77000000-0000-0000-0000-000000000002'
       await queryAsUser(APEX_OWNER,
