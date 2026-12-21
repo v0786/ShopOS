@@ -1,0 +1,150 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Activity, CalendarDays, CheckCircle2, ChefHat, CircleAlert, Clock3, Plus, RefreshCw, ShoppingBasket, Stethoscope, Utensils, Users, X } from 'lucide-react'
+import { industryService, type ClinicAppointment, type ClinicPatient, type GroceryStockRow, type RestaurantMenuItem, type RestaurantOrder, type RestaurantTable } from '../features/industry/industryService'
+import { inventoryService } from '../features/catalog/inventoryService'
+import { productService } from '../features/catalog/productService'
+import type { OrgRole } from '../types/database'
+import './industry-workspace.css'
+
+type Props = { organizationId: string; storeId: string; role: OrgRole }
+const money = (value: number) => '₹' + Number(value || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })
+const dateTime = (value: string) => new Date(value).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
+const today = new Date().toISOString().slice(0, 10)
+const canManage = (role: OrgRole) => role === 'owner' || role === 'admin'
+
+function useLoad<T>(load: () => Promise<T>, deps: unknown[]) {
+  const [data, setData] = useState<T | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const refresh = useCallback(async () => {
+    setLoading(true); setError('')
+    try { setData(await load()) } catch (e) { setError(e instanceof Error ? e.message : 'Could not load records.') }
+    finally { setLoading(false) }
+  // The caller controls refresh when its stable identifiers change.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps)
+  useEffect(() => { void refresh() }, [refresh])
+  return { data, loading, error, refresh }
+}
+
+function Notice({ error, message }: { error?: string; message?: string }) {
+  if (!error && !message) return null
+  return <p className={error ? 'industry-alert error' : 'industry-alert success'} role={error ? 'alert' : 'status'}>{error || message}</p>
+}
+
+function PageHeader({ icon: Icon, eyebrow, title, description, action }: { icon: typeof ShoppingBasket; eyebrow: string; title: string; description: string; action?: React.ReactNode }) {
+  return <header className="industry-header"><div className="industry-heading-icon"><Icon size={22} /></div><div className="industry-heading-copy"><span>{eyebrow}</span><h2>{title}</h2><p>{description}</p></div>{action}</header>
+}
+
+function GroceryWorkspace({ organizationId, storeId, role }: Props) {
+  const stock = useLoad<GroceryStockRow[]>(() => inventoryService.listForStore(organizationId, storeId), [organizationId, storeId])
+  const products = useLoad(() => productService.listForOrganization(organizationId), [organizationId])
+  const [mode, setMode] = useState<'stock' | 'products' | 'receive'>('stock')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [message, setMessage] = useState('')
+  const [productForm, setProductForm] = useState({ name: '', sku: '', unit: 'kg', sellingPrice: '0' })
+  const [receiptForm, setReceiptForm] = useState({ productId: '', quantity: '1', unitCost: '0', supplier: '', invoice: '' })
+  const admin = canManage(role)
+
+  const createProduct = async (event: React.FormEvent) => {
+    event.preventDefault(); setBusy(true); setError(''); setMessage('')
+    try {
+      await industryService.grocery.createProduct({
+        organizationId, name: productForm.name, sku: productForm.sku, barcode: '',
+        brand: '', model: '', variant: '', unit: productForm.unit, hsn: '',
+        isTaxable: false, gstRate: null, tracksImei: false, tracksSerial: false,
+        sellingPrice: Number(productForm.sellingPrice),
+      })
+      setProductForm({ name: '', sku: '', unit: 'kg', sellingPrice: '0' })
+      setMessage('Product added to your shared catalogue.')
+      await products.refresh()
+    } catch (e) { setError(e instanceof Error ? e.message : 'Could not create product.') }
+    finally { setBusy(false) }
+  }
+  const receive = async (event: React.FormEvent) => {
+    event.preventDefault(); setBusy(true); setError(''); setMessage('')
+    try {
+      const product = products.data?.find(item => item.id === receiptForm.productId)
+      if (!product) throw new Error('Choose a product first.')
+      await industryService.grocery.receiveStock({
+        organizationId, storeId, supplierName: receiptForm.supplier || 'Walk-in supplier',
+        invoiceNumber: receiptForm.invoice || 'MANUAL-' + Date.now(), invoiceDate: today,
+        intakeMethod: 'manual', idempotencyKey: crypto.randomUUID(),
+        lines: [{ product_id: product.id, quantity: Number(receiptForm.quantity), unit_cost: Number(receiptForm.unitCost) }],
+      })
+      setMessage('Stock receipt posted and inventory updated.')
+      await stock.refresh()
+    } catch (e) { setError(e instanceof Error ? e.message : 'Could not post stock receipt.') }
+    finally { setBusy(false) }
+  }
+
+  return <section className="industry-workspace">
+    <PageHeader icon={ShoppingBasket} eyebrow="GROCERY & KIRANA" title="Store operations" description="Manage products, loose quantities, purchases and branch stock." action={<button className="industry-button ghost" onClick={() => { void stock.refresh(); void products.refresh() }}><RefreshCw size={15}/> Refresh</button>} />
+    <div className="industry-tabs" role="tablist" aria-label="Grocery sections">
+      {(['stock','products','receive'] as const).map(key => <button key={key} role="tab" aria-selected={mode===key} className={mode===key?'active':''} onClick={() => {setMode(key);setError('');setMessage('')}}>{key==='stock'?'Stock overview':key==='products'?'Products':'Receive stock'}</button>)}
+    </div>
+    <Notice error={error || stock.error || products.error} message={message}/>
+    {mode==='stock' && <>
+      <div className="industry-stat-grid"><article><span>Products in stock</span><strong>{stock.data?.length ?? '—'}</strong><small>Current branch</small></article><article><span>Units on hand</span><strong>{(stock.data||[]).reduce((sum,row)=>sum+Number(row.quantity_on_hand),0).toLocaleString('en-IN',{maximumFractionDigits:3})}</strong><small>Mixed units; see product rows</small></article><article><span>Inventory value</span><strong>{money((stock.data||[]).reduce((sum,row)=>sum+Number(row.inventory_value||0),0))}</strong><small>At available average cost</small></article></div>
+      <div className="industry-card"><div className="industry-card-head"><div><h3>Branch inventory</h3><p>Quantities are stored with decimal precision where the unit allows it.</p></div><button className="industry-button" onClick={()=>setMode('receive')}><Plus size={15}/> Receive stock</button></div>
+        {stock.loading?<p className="industry-muted">Loading inventory…</p>:<div className="industry-table-wrap"><table className="industry-table"><thead><tr><th>Product</th><th>SKU</th><th>On hand</th><th>Average cost</th><th>Stock value</th></tr></thead><tbody>{(stock.data||[]).map(row=><tr key={row.product_id}><td><strong>{row.product.name}</strong><small>{row.product.brand} {row.product.model}</small></td><td>{row.product.sku||'—'}</td><td>{Number(row.quantity_on_hand).toLocaleString('en-IN',{maximumFractionDigits:3})} {row.product.unit||'pcs'}</td><td>{money(row.average_cost)}</td><td>{money(row.inventory_value)}</td></tr>)}{!stock.data?.length&&<tr><td colSpan={5} className="industry-empty">No stock recorded for this branch yet.</td></tr>}</tbody></table></div>}
+      </div>
+    </>}
+    {mode==='products' && <div className="industry-two-col"><div className="industry-card"><div className="industry-card-head"><div><h3>Product catalogue</h3><p>Products are shared across your organization's branches.</p></div></div>{products.loading?<p className="industry-muted">Loading products…</p>:<div className="industry-list">{(products.data||[]).map(product=><div className="industry-list-row" key={product.id}><div><strong>{product.name}</strong><small>{product.sku||'No SKU'} · {product.unit}</small></div><b>{money(product.default_selling_price)}</b></div>)}{!products.data?.length&&<p className="industry-empty">No products yet.</p>}</div>}</div>
+      {admin&&<form className="industry-card industry-form" onSubmit={createProduct}><h3>Add a product</h3><label>Product name<input required value={productForm.name} onChange={e=>setProductForm({...productForm,name:e.target.value})}/></label><label>SKU / code<input value={productForm.sku} onChange={e=>setProductForm({...productForm,sku:e.target.value})}/></label><label>Measurement unit<select value={productForm.unit} onChange={e=>setProductForm({...productForm,unit:e.target.value})}>{['piece','pack','kg','g','litre','ml','dozen'].map(unit=><option key={unit}>{unit}</option>)}</select></label><label>Selling price (₹)<input type="number" min="0" step="0.01" value={productForm.sellingPrice} onChange={e=>setProductForm({...productForm,sellingPrice:e.target.value})}/></label><button className="industry-button primary" disabled={busy}>{busy?'Saving…':'Add product'}</button></form>}</div>}
+    {mode==='receive' && <form className="industry-card industry-form industry-form-wide" onSubmit={receive}><h3>Receive purchase stock</h3><p>Posting a receipt updates branch inventory and the stock movement ledger atomically.</p><div className="industry-form-grid"><label>Product<select required value={receiptForm.productId} onChange={e=>setReceiptForm({...receiptForm,productId:e.target.value})}><option value="">Select product</option>{(products.data||[]).map(p=><option key={p.id} value={p.id}>{p.name} · {p.unit}</option>)}</select></label><label>Supplier<input value={receiptForm.supplier} onChange={e=>setReceiptForm({...receiptForm,supplier:e.target.value})} placeholder="Supplier name"/></label><label>Invoice number<input value={receiptForm.invoice} onChange={e=>setReceiptForm({...receiptForm,invoice:e.target.value})} placeholder="Supplier invoice"/></label><label>Quantity<input required type="number" min="0.001" step="0.001" value={receiptForm.quantity} onChange={e=>setReceiptForm({...receiptForm,quantity:e.target.value})}/></label><label>Unit purchase cost (₹)<input required type="number" min="0.01" step="0.01" value={receiptForm.unitCost} onChange={e=>setReceiptForm({...receiptForm,unitCost:e.target.value})}/></label></div><button className="industry-button primary" disabled={busy}>{busy?'Posting…':'Post stock receipt'}</button></form>}
+  </section>
+}
+
+function RestaurantWorkspace({ organizationId, storeId, role }: Props) {
+  const menu = useLoad<RestaurantMenuItem[]>(()=>industryService.restaurant.listMenu(organizationId),[organizationId])
+  const tables = useLoad<RestaurantTable[]>(()=>industryService.restaurant.listTables(organizationId,storeId),[organizationId,storeId])
+  const orders = useLoad<RestaurantOrder[]>(()=>industryService.restaurant.listOrders(organizationId,storeId),[organizationId,storeId])
+  const [mode,setMode]=useState<'orders'|'menu'|'tables'>('orders')
+  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState('')
+  const [menuForm,setMenuForm]=useState({name:'',category:'Main course',price:'',station:'Kitchen'})
+  const [tableForm,setTableForm]=useState({number:'',seats:'2'})
+  const [orderForm,setOrderForm]=useState({type:'takeaway',tableId:'',menuId:'',quantity:'1',customer:''})
+  const admin=canManage(role)
+  const activeMenu=(menu.data||[]).filter(item=>item.is_available)
+  const createMenu=async(e:React.FormEvent)=>{e.preventDefault();setBusy(true);setError('');setMessage('');try{await industryService.restaurant.saveMenuItem({organizationId,name:menuForm.name,category:menuForm.category,price:Number(menuForm.price),prepStation:menuForm.station});setMenuForm({name:'',category:'Main course',price:'',station:'Kitchen'});setMessage('Menu item added.');await menu.refresh()}catch(x){setError(x instanceof Error?x.message:'Could not save menu item.')}finally{setBusy(false)}}
+  const createTable=async(e:React.FormEvent)=>{e.preventDefault();setBusy(true);setError('');setMessage('');try{await industryService.restaurant.createTable({organizationId,storeId,tableNumber:tableForm.number,seats:Number(tableForm.seats)});setTableForm({number:'',seats:'2'});setMessage('Table added.');await tables.refresh()}catch(x){setError(x instanceof Error?x.message:'Could not add table.')}finally{setBusy(false)}}
+  const createOrder=async(e:React.FormEvent)=>{e.preventDefault();setBusy(true);setError('');setMessage('');try{if(!orderForm.menuId)throw new Error('Choose a menu item.');const result=await industryService.restaurant.createOrder({organizationId,storeId,tableId:orderForm.type==='dine_in'?orderForm.tableId:null,orderType:orderForm.type,customerName:orderForm.customer,notes:'',lines:[{menu_item_id:orderForm.menuId,quantity:Number(orderForm.quantity)}]});setMessage('Order #'+result.order_number+' created · '+money(result.total));setOrderForm({...orderForm,quantity:'1',customer:''});await Promise.all([orders.refresh(),tables.refresh()])}catch(x){setError(x instanceof Error?x.message:'Could not create order.')}finally{setBusy(false)}}
+  const advance=async(order:RestaurantOrder)=>{const next:Record<string,string>={placed:'preparing',preparing:'ready',ready:'served'};if(!next[order.status])return;setError('');try{await industryService.restaurant.updateOrderStatus(organizationId,storeId,order.id,next[order.status]);await Promise.all([orders.refresh(),tables.refresh()])}catch(x){setError(x instanceof Error?x.message:'Could not update order.')}}
+  return <section className="industry-workspace">
+    <PageHeader icon={Utensils} eyebrow="RESTAURANT & CAFE" title="Restaurant operations" description="Manage your menu, dining tables, orders and kitchen queue." action={<button className="industry-button ghost" onClick={()=>void Promise.all([menu.refresh(),tables.refresh(),orders.refresh()])}><RefreshCw size={15}/> Refresh</button>}/>
+    <div className="industry-tabs" role="tablist" aria-label="Restaurant sections">{(['orders','menu','tables'] as const).map(key=><button key={key} role="tab" aria-selected={mode===key} className={mode===key?'active':''} onClick={()=>{setMode(key);setError('');setMessage('')}}>{key==='orders'?'Orders & kitchen':key==='menu'?'Menu':'Tables'}</button>)}</div>
+    <Notice error={error||menu.error||tables.error||orders.error} message={message}/>
+    {mode==='orders'&&<div className="industry-two-col"><form className="industry-card industry-form" onSubmit={createOrder}><h3><Plus size={17}/> New order</h3><label>Order type<select value={orderForm.type} onChange={e=>setOrderForm({...orderForm,type:e.target.value,tableId:''})}><option value="takeaway">Takeaway</option><option value="dine_in">Dine in</option><option value="delivery">Delivery</option></select></label>{orderForm.type==='dine_in'&&<label>Available table<select required value={orderForm.tableId} onChange={e=>setOrderForm({...orderForm,tableId:e.target.value})}><option value="">Choose table</option>{(tables.data||[]).filter(t=>t.status==='available').map(t=><option key={t.id} value={t.id}>Table {t.table_number} · {t.seats} seats</option>)}</select></label>}<label>Menu item<select required value={orderForm.menuId} onChange={e=>setOrderForm({...orderForm,menuId:e.target.value})}><option value="">Choose item</option>{activeMenu.map(item=><option key={item.id} value={item.id}>{item.name} · {money(item.price)}</option>)}</select></label><label>Quantity<input type="number" min="0.01" step="0.01" value={orderForm.quantity} onChange={e=>setOrderForm({...orderForm,quantity:e.target.value})}/></label><label>Customer / token name<input value={orderForm.customer} onChange={e=>setOrderForm({...orderForm,customer:e.target.value})}/></label><button className="industry-button primary" disabled={busy||!activeMenu.length}>{busy?'Creating…':'Create order'}</button></form>
+      <div className="industry-card"><div className="industry-card-head"><div><h3><ChefHat size={18}/> Kitchen queue</h3><p>Orders move through the kitchen using server-validated states.</p></div></div><div className="industry-order-list">{(orders.data||[]).filter(o=>!['served','cancelled'].includes(o.status)).map(order=><article className="industry-order" key={order.id}><div><strong>Order #{order.order_number}</strong><span>{order.order_type.replace('_',' ')} · {order.customer_name||'Guest'}</span><small>{dateTime(order.created_at)}</small></div><div className="industry-order-end"><b>{money(order.total)}</b><span className={'industry-status '+order.status}>{order.status}</span>{({placed:'Start preparing',preparing:'Mark ready',ready:'Serve'} as Record<string,string>)[order.status]&&<button className="industry-button small" onClick={()=>void advance(order)}>{({placed:'Start preparing',preparing:'Mark ready',ready:'Serve'} as Record<string,string>)[order.status]}</button>}</div></article>)}{!orders.data?.length&&<p className="industry-empty">No orders yet. Create your first order to start the kitchen queue.</p>}</div></div></div>}
+    {mode==='menu'&&<div className="industry-two-col"><div className="industry-card"><h3>Menu items</h3><div className="industry-list">{(menu.data||[]).map(item=><div className="industry-list-row" key={item.id}><div><strong>{item.name}</strong><small>{item.category} · {item.prep_station}</small></div><b>{money(item.price)}</b>{admin&&<button className="industry-button small ghost" onClick={async()=>{try{await industryService.restaurant.setMenuAvailability(organizationId,item.id,!item.is_available);await menu.refresh()}catch(e){setError(e instanceof Error?e.message:'Could not update menu.')}}}>{item.is_available?'Disable':'Enable'}</button>}</div>)}{!menu.data?.length&&<p className="industry-empty">Add your first menu item.</p>}</div></div>{admin&&<form className="industry-card industry-form" onSubmit={createMenu}><h3>Add menu item</h3><label>Item name<input required value={menuForm.name} onChange={e=>setMenuForm({...menuForm,name:e.target.value})}/></label><label>Category<input value={menuForm.category} onChange={e=>setMenuForm({...menuForm,category:e.target.value})}/></label><label>Price (₹)<input type="number" min="0" step="0.01" required value={menuForm.price} onChange={e=>setMenuForm({...menuForm,price:e.target.value})}/></label><label>Prep station<input value={menuForm.station} onChange={e=>setMenuForm({...menuForm,station:e.target.value})}/></label><button className="industry-button primary" disabled={busy}>Add item</button></form>}</div>}
+    {mode==='tables'&&<div className="industry-card"><div className="industry-card-head"><div><h3>Dining tables</h3><p>Availability is updated automatically when dine-in orders are created and served.</p></div></div><div className="industry-table-grid">{(tables.data||[]).map(table=><article key={table.id} className={'industry-table-tile '+table.status}><strong>{table.table_number}</strong><span>{table.seats} seats</span><small>{table.status}</small></article>)}{!tables.data?.length&&<p className="industry-empty">No tables configured yet.</p>}</div>{admin&&<form className="industry-inline-form" onSubmit={createTable}><label>Table number<input required value={tableForm.number} onChange={e=>setTableForm({...tableForm,number:e.target.value})} placeholder="T1"/></label><label>Seats<input type="number" min="1" max="40" value={tableForm.seats} onChange={e=>setTableForm({...tableForm,seats:e.target.value})}/></label><button className="industry-button primary" disabled={busy}><Plus size={15}/> Add table</button></form>}</div>}
+  </section>
+}
+
+function ClinicWorkspace({ organizationId, storeId }: Props) {
+  const patients=useLoad<ClinicPatient[]>(()=>industryService.clinic.listPatients(organizationId,storeId),[organizationId,storeId])
+  const appointments=useLoad<ClinicAppointment[]>(()=>industryService.clinic.listAppointments(organizationId,storeId),[organizationId,storeId])
+  const [mode,setMode]=useState<'appointments'|'patients'>('appointments')
+  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState('')
+  const [patientForm,setPatientForm]=useState({name:'',phone:'',email:'',dob:''})
+  const [appointmentForm,setAppointmentForm]=useState({patientId:'',dateTime:'',reason:'General consultation'})
+  const createPatient=async(e:React.FormEvent)=>{e.preventDefault();setBusy(true);setError('');setMessage('');try{await industryService.clinic.createPatient({organizationId,storeId,fullName:patientForm.name,phone:patientForm.phone,email:patientForm.email,dateOfBirth:patientForm.dob});setPatientForm({name:'',phone:'',email:'',dob:''});setMessage('Patient registered.');await patients.refresh()}catch(x){setError(x instanceof Error?x.message:'Could not register patient.')}finally{setBusy(false)}}
+  const createAppointment=async(e:React.FormEvent)=>{e.preventDefault();setBusy(true);setError('');setMessage('');try{if(!appointmentForm.patientId)throw new Error('Select a patient.');await industryService.clinic.createAppointment({organizationId,storeId,patientId:appointmentForm.patientId,appointmentAt:new Date(appointmentForm.dateTime).toISOString(),reason:appointmentForm.reason});setMessage('Appointment scheduled.');setAppointmentForm({...appointmentForm,dateTime:''});await appointments.refresh()}catch(x){setError(x instanceof Error?x.message:'Could not schedule appointment.')}finally{setBusy(false)}}
+  const changeStatus=async(item:ClinicAppointment,status:string)=>{try{await industryService.clinic.updateAppointmentStatus(organizationId,storeId,item.id,status);await appointments.refresh()}catch(x){setError(x instanceof Error?x.message:'Could not update appointment.')}}
+  return <section className="industry-workspace">
+    <PageHeader icon={Stethoscope} eyebrow="DOCTOR & CLINIC" title="Clinic front desk" description="Register patients, schedule appointments and manage today's visit queue." action={<button className="industry-button ghost" onClick={()=>void Promise.all([patients.refresh(),appointments.refresh()])}><RefreshCw size={15}/> Refresh</button>}/>
+    <div className="industry-privacy-note"><CircleAlert size={16}/> This workspace stores patient contact and appointment details only. Do not enter diagnoses, prescriptions or medical notes.</div>
+    <div className="industry-tabs" role="tablist" aria-label="Clinic sections">{(['appointments','patients'] as const).map(key=><button key={key} role="tab" aria-selected={mode===key} className={mode===key?'active':''} onClick={()=>{setMode(key);setError('');setMessage('')}}>{key==='appointments'?'Appointments & queue':'Patients'}</button>)}</div>
+    <Notice error={error||patients.error||appointments.error} message={message}/>
+    {mode==='appointments'&&<div className="industry-two-col"><form className="industry-card industry-form" onSubmit={createAppointment}><h3><CalendarDays size={17}/> Schedule appointment</h3><label>Patient<select required value={appointmentForm.patientId} onChange={e=>setAppointmentForm({...appointmentForm,patientId:e.target.value})}><option value="">Select patient</option>{(patients.data||[]).map(p=><option key={p.id} value={p.id}>{p.full_name} · {p.phone}</option>)}</select></label><label>Date & time<input required type="datetime-local" min={new Date().toISOString().slice(0,16)} value={appointmentForm.dateTime} onChange={e=>setAppointmentForm({...appointmentForm,dateTime:e.target.value})}/></label><label>Visit type / reason<input value={appointmentForm.reason} onChange={e=>setAppointmentForm({...appointmentForm,reason:e.target.value})}/></label><button className="industry-button primary" disabled={busy||!patients.data?.length}>{busy?'Saving…':'Schedule appointment'}</button><button type="button" className="industry-button ghost" onClick={()=>setMode('patients')}>Register a new patient</button></form>
+      <div className="industry-card"><div className="industry-card-head"><div><h3><Clock3 size={18}/> Appointment queue</h3><p>Upcoming appointments for this branch.</p></div></div><div className="industry-order-list">{(appointments.data||[]).map(item=><article className="industry-order" key={item.id}><div><strong>{item.patient?.full_name||'Patient'}</strong><span>{item.patient?.phone||'No phone'} · {item.reason||'Consultation'}</span><small>{dateTime(item.appointment_at)}</small></div><div className="industry-order-end"><span className={'industry-status '+item.status}>{item.status.replace('_',' ')}</span>{item.status==='scheduled'&&<button className="industry-button small" onClick={()=>void changeStatus(item,'checked_in')}>Check in</button>}{item.status==='checked_in'&&<button className="industry-button small" onClick={()=>void changeStatus(item,'completed')}>Complete</button>}</div></article>)}{!appointments.data?.length&&<p className="industry-empty">No appointments scheduled yet.</p>}</div></div></div>}
+    {mode==='patients'&&<div className="industry-two-col"><form className="industry-card industry-form" onSubmit={createPatient}><h3><Users size={17}/> Register patient</h3><label>Full name<input required value={patientForm.name} onChange={e=>setPatientForm({...patientForm,name:e.target.value})}/></label><label>Phone<input required type="tel" value={patientForm.phone} onChange={e=>setPatientForm({...patientForm,phone:e.target.value})}/></label><label>Email<input type="email" value={patientForm.email} onChange={e=>setPatientForm({...patientForm,email:e.target.value})}/></label><label>Date of birth<input type="date" max={today} value={patientForm.dob} onChange={e=>setPatientForm({...patientForm,dob:e.target.value})}/></label><button className="industry-button primary" disabled={busy}>{busy?'Saving…':'Register patient'}</button></form>
+      <div className="industry-card"><h3>Patient directory</h3><div className="industry-list">{(patients.data||[]).map(patient=><div className="industry-list-row" key={patient.id}><div><strong>{patient.full_name}</strong><small>Patient #{patient.patient_number} · {patient.phone}</small></div><span>{patient.date_of_birth||'DOB not recorded'}</span></div>)}{!patients.data?.length&&<p className="industry-empty">No patients registered at this branch.</p>}</div></div></div>}
+  </section>
+}
+
+export function GroceryWorkspaceScreen(props: Props) { return <GroceryWorkspace {...props}/> }
+export function RestaurantWorkspaceScreen(props: Props) { return <RestaurantWorkspace {...props}/> }
+export function ClinicWorkspaceScreen(props: Props) { return <ClinicWorkspace {...props}/> }
