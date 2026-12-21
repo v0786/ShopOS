@@ -95,6 +95,29 @@ CREATE POLICY stock_batch_movements_branch_read ON public.stock_batch_movements
 REVOKE ALL ON public.stock_batch_movements FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON public.stock_batch_movements TO authenticated;
 
+CREATE TABLE public.stock_batch_writeoffs (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  organization_id uuid NOT NULL,
+  store_id uuid NOT NULL,
+  batch_id uuid NOT NULL REFERENCES public.stock_batches(id) ON DELETE RESTRICT,
+  stock_movement_id uuid NOT NULL REFERENCES public.stock_movements(id) ON DELETE RESTRICT,
+  idempotency_key uuid NOT NULL,
+  request_hash text NOT NULL,
+  quantity numeric(14,3) NOT NULL CHECK (quantity > 0),
+  reason text NOT NULL CHECK (length(trim(reason)) >= 3),
+  created_by uuid NOT NULL REFERENCES auth.users(id),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (organization_id,store_id,idempotency_key),
+  FOREIGN KEY (organization_id,store_id)
+    REFERENCES public.stores(organization_id,id) ON DELETE RESTRICT
+);
+ALTER TABLE public.stock_batch_writeoffs ENABLE ROW LEVEL SECURITY;
+CREATE POLICY stock_batch_writeoffs_manager_read ON public.stock_batch_writeoffs
+  FOR SELECT TO authenticated
+  USING (public.has_org_role(organization_id,ARRAY['owner','admin']) AND public.has_store_access(organization_id,store_id));
+REVOKE ALL ON public.stock_batch_writeoffs FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON public.stock_batch_writeoffs TO authenticated;
+
 
 ALTER TABLE public.stock_batches ENABLE ROW LEVEL SECURITY;
 CREATE POLICY stock_batches_branch_read ON public.stock_batches
@@ -545,7 +568,8 @@ CREATE OR REPLACE FUNCTION public.write_off_stock_batch(
   p_store_id uuid,
   p_batch_id uuid,
   p_quantity numeric,
-  p_reason text
+  p_reason text,
+  p_idempotency_key uuid
 )
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -556,6 +580,9 @@ DECLARE
   v_batch public.stock_batches%ROWTYPE;
   v_remaining numeric(14,3);
   v_decimal_places smallint;
+  v_request_hash text;
+  v_existing public.stock_batch_writeoffs%ROWTYPE;
+  v_movement_id uuid;
 BEGIN
   IF auth.uid() IS NULL THEN
     RAISE EXCEPTION 'Not authenticated' USING ERRCODE = '28000';
@@ -566,8 +593,25 @@ BEGIN
     RAISE EXCEPTION 'Owner/admin, branch access and inventory entitlement required' USING ERRCODE = '42501';
   END IF;
   IF p_quantity IS NULL OR p_quantity <= 0 OR round(p_quantity,3) <> p_quantity
-    OR p_reason IS NULL OR length(trim(p_reason)) < 3 THEN
-    RAISE EXCEPTION 'A positive three-decimal quantity and wastage reason are required' USING ERRCODE = '22023';
+    OR p_reason IS NULL OR length(trim(p_reason)) < 3 OR p_idempotency_key IS NULL THEN
+    RAISE EXCEPTION 'A positive quantity, wastage reason and idempotency key are required' USING ERRCODE = '22023';
+  END IF;
+  v_request_hash := md5(jsonb_build_object(
+    'batch_id',p_batch_id,'quantity',p_quantity,'reason',trim(p_reason)
+  )::text);
+  PERFORM pg_advisory_xact_lock(hashtextextended(
+    p_organization_id::text||':'||p_store_id::text||':'||p_idempotency_key::text,0
+  ));
+  SELECT * INTO v_existing FROM public.stock_batch_writeoffs
+  WHERE organization_id=p_organization_id AND store_id=p_store_id
+    AND idempotency_key=p_idempotency_key;
+  IF FOUND THEN
+    IF v_existing.request_hash <> v_request_hash THEN
+      RAISE EXCEPTION 'Wastage idempotency key reused with different details' USING ERRCODE = '23505';
+    END IF;
+    SELECT remaining_quantity INTO v_remaining FROM public.stock_batches WHERE id=v_existing.batch_id;
+    RETURN jsonb_build_object('batch_id',v_existing.batch_id,'written_off',v_existing.quantity,
+      'remaining_quantity',v_remaining,'duplicate',true);
   END IF;
   SELECT * INTO v_batch
   FROM public.stock_batches
@@ -594,12 +638,19 @@ BEGIN
   ) VALUES (
     p_organization_id,p_store_id,v_batch.product_id,-p_quantity,'adjustment','batch_wastage',
     p_batch_id,'Wastage: '||trim(p_reason),auth.uid()
+  ) RETURNING id INTO v_movement_id;
+  INSERT INTO public.stock_batch_writeoffs (
+    organization_id,store_id,batch_id,stock_movement_id,idempotency_key,request_hash,quantity,reason,created_by
+  ) VALUES (
+    p_organization_id,p_store_id,p_batch_id,v_movement_id,p_idempotency_key,v_request_hash,
+    p_quantity,trim(p_reason),auth.uid()
   );
-  RETURN jsonb_build_object('batch_id',p_batch_id,'written_off',p_quantity,'remaining_quantity',v_batch.remaining_quantity-p_quantity);
+  RETURN jsonb_build_object('batch_id',p_batch_id,'written_off',p_quantity,
+    'remaining_quantity',v_batch.remaining_quantity-p_quantity,'duplicate',false);
 END;
 $function$;
 
-REVOKE ALL ON FUNCTION public.write_off_stock_batch(uuid,uuid,uuid,numeric,text) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.write_off_stock_batch(uuid,uuid,uuid,numeric,text,uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.write_off_stock_batch(uuid,uuid,uuid,numeric,text) TO authenticated;
 
 NOTIFY pgrst, 'reload schema';
