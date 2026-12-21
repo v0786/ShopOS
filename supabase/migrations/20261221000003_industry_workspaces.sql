@@ -199,11 +199,11 @@ CREATE POLICY restaurant_tables_admin_write ON public.restaurant_tables FOR ALL 
 CREATE POLICY restaurant_orders_branch_read ON public.restaurant_orders FOR SELECT TO authenticated USING (public.has_store_access(organization_id,store_id));
 CREATE POLICY restaurant_order_lines_branch_read ON public.restaurant_order_lines FOR SELECT TO authenticated USING (public.has_store_access(organization_id,store_id));
 CREATE POLICY clinic_patients_branch_read ON public.clinic_patients FOR SELECT TO authenticated USING (public.has_store_access(organization_id,store_id));
-CREATE POLICY clinic_patients_branch_create ON public.clinic_patients FOR INSERT TO authenticated WITH CHECK (public.has_store_access(organization_id,store_id));
+CREATE POLICY clinic_patients_branch_create ON public.clinic_patients FOR INSERT TO authenticated WITH CHECK (public.has_store_access(organization_id,store_id) AND created_by=auth.uid());
 CREATE POLICY clinic_patients_branch_update ON public.clinic_patients FOR UPDATE TO authenticated USING (public.has_store_access(organization_id,store_id)) WITH CHECK (public.has_store_access(organization_id,store_id));
 CREATE POLICY clinic_appointments_branch_read ON public.clinic_appointments FOR SELECT TO authenticated USING (public.has_store_access(organization_id,store_id));
 CREATE POLICY clinic_appointments_branch_create ON public.clinic_appointments FOR INSERT TO authenticated WITH CHECK (
-  public.has_store_access(organization_id,store_id)
+  public.has_store_access(organization_id,store_id) AND created_by=auth.uid()
   AND EXISTS (SELECT 1 FROM public.clinic_patients p WHERE p.id=patient_id AND p.organization_id=organization_id AND p.store_id=store_id)
 );
 CREATE POLICY clinic_appointments_branch_update ON public.clinic_appointments FOR UPDATE TO authenticated USING (public.has_store_access(organization_id,store_id)) WITH CHECK (public.has_store_access(organization_id,store_id));
@@ -224,7 +224,7 @@ DECLARE v_order_id uuid; v_line record; v_item public.restaurant_menu_items%ROWT
 BEGIN
   IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Not authenticated' USING ERRCODE='28000'; END IF;
   IF NOT public.has_store_access(p_organization_id,p_store_id) THEN RAISE EXCEPTION 'Branch access required' USING ERRCODE='42501'; END IF;
-  IF p_order_type NOT IN ('dine_in','takeaway','delivery') OR p_lines IS NULL
+  IF p_order_type IS NULL OR p_order_type NOT IN ('dine_in','takeaway','delivery') OR p_lines IS NULL
     OR jsonb_typeof(p_lines)<>'array' OR jsonb_array_length(p_lines)=0 THEN
     RAISE EXCEPTION 'Order type and non-empty order lines are required' USING ERRCODE='22023';
   END IF;
