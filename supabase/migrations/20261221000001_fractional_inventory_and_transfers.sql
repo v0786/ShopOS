@@ -299,6 +299,11 @@ BEGIN
   v_hash:=md5(jsonb_build_object(
     'destination',p_destination_store_id,'reason',trim(p_reason),'lines',p_lines
   )::text);
+  -- Serialize opposite-direction transfers for the same branch pair to avoid lock-order deadlocks.
+  PERFORM pg_advisory_xact_lock(hashtextextended(
+    p_organization_id::text||':'||least(p_source_store_id::text,p_destination_store_id::text)
+      ||':'||greatest(p_source_store_id::text,p_destination_store_id::text),1
+  ));
   PERFORM pg_advisory_xact_lock(hashtextextended(
     p_organization_id::text||':'||p_source_store_id::text||':'||p_idempotency_key::text,0
   ));
