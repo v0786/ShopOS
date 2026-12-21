@@ -24,12 +24,12 @@ This file is the short actionable queue. [PRD.md](PRD.md) Section 17 is the phas
 - [x] Add Restaurant menu-to-inventory mapping, item-level KDS tickets and shared invoice/stock posting when an order is served.
 - [x] Add Clinic prescriptions with prescriber identity/registration and owner/admin-only access; keep diagnosis and consultation notes out of this initial release.
 - [x] Link Clinic patient registration to the shared branch-scoped CRM customer record.
-- [ ] Verify migrations 20261221000001–20261221000007, full PGlite suite, typecheck, lint and production build; current GitHub Actions jobs are failing before runner startup (runner_id 0, no steps/logs).
+- [ ] Verify migrations 20261221000001–20261221000008, full PGlite suite, typecheck, lint and production build; latest GitHub Actions attempt failed before runner startup (runner_id 0, no steps/logs), so code verification remains pending.
 - [x] Add Grocery barcode capture on product records and keyboard-wedge scanner lookup during billing; camera scanning and barcode label printing remain open.
 - [x] Add Restaurant multi-item order entry, invoice balance view, payment allocation and owner/admin settlement confirmation.
 - [x] Add Grocery batch/expiry tracking, FEFO sales allocation, expired-stock blocking, manager release of quarantined returned/manual-adjustment stock; branch transfers preserve lot metadata and expiry, and exact-batch wastage write-offs with batch-level audit records.
-- [ ] Add Grocery wholesale price tiers, supplier management UI, purchase orders and richer purchase reports.
-- [ ] Add Restaurant refunds, recipe/ingredient consumption, kitchen stations and table reservations.
+- [x] Add Grocery retail/wholesale quantity price tiers applied by the invoice RPC, supplier CRUD/payable ledger/payments, multi-line purchase orders with approval and partial receiving, and supplier purchase/payable summaries.
+- [x] Add Restaurant recipe BOM management, ingredient-level stock depletion on served orders, and recipe-based COGS snapshots through the shared sales engine.\n- [ ] Add Restaurant refunds, kitchen stations and table reservations.
 - [ ] Add Clinic practitioner scheduling, clinical notes/records with a reviewed access model, consent, billing and regulatory review.
 - [x] Start Phase 4 shared catalog: organization-scoped product reads, owner/admin create/update, soft archive, and search. Existing local demo inventory is preserved and clearly separated; see `docs/implementation-plan.md`.
 - [x] Add branch-scoped customer access and a trusted Clinic patient-to-CRM creation RPC.
