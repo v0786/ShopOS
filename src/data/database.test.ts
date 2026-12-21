@@ -1198,7 +1198,7 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
         `SELECT quantity_on_hand, purchase_price FROM public.store_inventory
          WHERE organization_id='${APEX_ORG}' AND store_id='${APEX_STORE_DT}' AND product_id='${APEX_TRACKED_PRODUCT}'`
       )
-      expect(inv[0]).toEqual({ quantity_on_hand: 2, purchase_price: '800.00' })
+      expect(inv[0]).toEqual({ quantity_on_hand: '2.000', purchase_price: '800.00' })
 
       const units = await queryAsUser(
         APEX_ADMIN,
@@ -1218,7 +1218,7 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
          WHERE organization_id='${APEX_ORG}' AND store_id='${APEX_STORE_DT}' AND product_id='${APEX_TRACKED_PRODUCT}'`
       )
       expect(movements).toEqual([
-        { quantity_delta: 2, movement_type: 'receipt', source_type: 'stock_receipt', source_id: firstRes.receipt_id },
+        { quantity_delta: '2.000', movement_type: 'receipt', source_type: 'stock_receipt', source_id: firstRes.receipt_id },
       ])
 
       // Idempotent replay
@@ -1236,7 +1236,7 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
         `SELECT quantity_on_hand FROM public.store_inventory
          WHERE organization_id='${APEX_ORG}' AND store_id='${APEX_STORE_DT}' AND product_id='${APEX_TRACKED_PRODUCT}'`
       )
-      expect(invAfterReplay[0].quantity_on_hand).toBe(2)
+      expect(invAfterReplay[0].quantity_on_hand).toBe('2.000')
 
       // Request hash mismatch rejection
       await expect(queryAsUser(
@@ -1296,7 +1296,7 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
           '${APEX_ORG}', '${APEX_STORE_DT}', '${APEX_SIMPLE_PRODUCT}', 5, 'Opening stock count'
         )`
       )
-      expect(added[0].quantity_on_hand).toBe(5)
+      expect(added[0].quantity_on_hand).toBe('5.000')
 
       const reduced = await queryAsUser(
         APEX_ADMIN,
@@ -1304,7 +1304,7 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
           '${APEX_ORG}', '${APEX_STORE_DT}', '${APEX_SIMPLE_PRODUCT}', -2, 'Damaged in transit'
         )`
       )
-      expect(reduced[0].quantity_on_hand).toBe(3)
+      expect(reduced[0].quantity_on_hand).toBe('3.000')
 
       const movements = await queryAsUser(
         APEX_OWNER,
@@ -1314,8 +1314,8 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
       )
       expect(movements).toHaveLength(2)
       expect(movements.map(m => ({ delta: m.quantity_delta, type: m.movement_type }))).toEqual([
-        { delta: 5, type: 'adjustment' },
-        { delta: -2, type: 'adjustment' },
+        { delta: '5.000', type: 'adjustment' },
+        { delta: '-2.000', type: 'adjustment' },
       ])
 
       // Negative resulting stock rejection
@@ -1459,7 +1459,7 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
         `SELECT quantity_on_hand FROM public.store_inventory
          WHERE organization_id='${APEX_ORG}' AND store_id='${APEX_STORE_DT}' AND product_id='${APEX_SIMPLE_PRODUCT}'`
       )
-      expect(cableStock[0].quantity_on_hand).toBe(3)
+      expect(cableStock[0].quantity_on_hand).toBe('3.000')
 
       // 4. Unit status 'sold' -> 'returned' via create_sale_return + over-return rejection
       const soldUnit = await queryAsUser(
@@ -1513,7 +1513,7 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
         `SELECT quantity_on_hand FROM public.store_inventory
          WHERE organization_id='${APEX_ORG}' AND store_id='${APEX_STORE_DT}' AND product_id='${APEX_TRACKED_PRODUCT}'`
       )
-      expect(phoneStock[0].quantity_on_hand).toBe(2)
+      expect(phoneStock[0].quantity_on_hand).toBe('2.000')
 
       // Over-return rejection
       await expect(queryAsUser(
@@ -1671,7 +1671,7 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
            AND product_id='${APEX_SIMPLE_PRODUCT}'`
       )
       expect(balance[0]).toEqual({
-        quantity_on_hand: 4,
+        quantity_on_hand: '4.000',
         average_cost: '300.0000',
         average_cost_source: 'receipt_weighted_average',
       })
