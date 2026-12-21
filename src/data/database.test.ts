@@ -2041,6 +2041,31 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
       expect(aggregate[0]).toEqual({ inventory_quantity: '1.500', batch_quantity: '1.500' })
     })
 
+    it('preserves lot expiry and sellability when stock moves between branches', async () => {
+      const productId = '77000000-0000-0000-0000-000000000004'
+      await queryAsUser(APEX_OWNER,
+        "INSERT INTO public.products (id,organization_id,name,unit,is_taxable,default_selling_price,default_purchase_price) VALUES ('" + productId + "','" + APEX_ORG + "','Transferred Ghee','kg',false,80,55)")
+      await queryAsUser(APEX_OWNER,
+        "SELECT public.post_stock_receipt_with_batches('" + APEX_ORG + "','" + APEX_STORE_DT + "','Dairy Supplier',NULL,'GHEE-INV','2026-12-21','manual','77000000-0000-0000-0000-000000000041','ghee-receipt-hash',$1::jsonb,'[]'::jsonb,$2::jsonb)",
+        [JSON.stringify([{ product_id: productId, quantity: 1, unit_cost: 55 }]),
+         JSON.stringify([{ product_id: productId, batch_code: 'GHEE-LOT-1', expires_on: '2027-03-31' }])])
+
+      await queryAsUser(APEX_OWNER,
+        "SELECT public.transfer_store_stock_quantity('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + APEX_STORE_WST + "','77000000-0000-0000-0000-000000000042','Branch replenishment',$1::jsonb)",
+        [JSON.stringify([{ product_id: productId, quantity: 0.5 }])])
+
+      const destinationBatch = await queryAsUser(APEX_OWNER,
+        "SELECT batch_code,expires_on,is_sellable,remaining_quantity FROM public.stock_batches WHERE organization_id='" + APEX_ORG + "' AND store_id='" + APEX_STORE_WST + "' AND product_id='" + productId + "'")
+      expect(destinationBatch[0]).toEqual({
+        batch_code: 'GHEE-LOT-1', expires_on: '2027-03-31',
+        is_sellable: true, remaining_quantity: '0.500',
+      })
+      const sale = await queryAsUser(APEX_OWNER,
+        "SELECT public.create_sale_quantity('" + APEX_ORG + "','" + APEX_STORE_WST + "',NULL,'Walk-in','','','','','cash','77000000-0000-0000-0000-000000000043','transferred-batch-sale',$1::jsonb,NULL) AS result",
+        [JSON.stringify([{ product_id: productId, quantity: 0.5 }])])
+      expect((sale[0] as any).result.duplicate).toBe(false)
+    })
+
     it('quarantines returned stock until an owner/admin inspects and releases it', async () => {
       const productId = '77000000-0000-0000-0000-000000000003'
       await queryAsUser(APEX_OWNER,
