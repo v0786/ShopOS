@@ -27,7 +27,7 @@ This file is the short actionable queue. [PRD.md](PRD.md) Section 17 is the phas
 - [ ] Verify migrations 20261221000001–20261221000007, full PGlite suite, typecheck, lint and production build; current GitHub Actions jobs are failing before runner startup (runner_id 0, no steps/logs).
 - [x] Add Grocery barcode capture on product records and keyboard-wedge scanner lookup during billing; camera scanning and barcode label printing remain open.
 - [x] Add Restaurant multi-item order entry, invoice balance view, payment allocation and owner/admin settlement confirmation.
-- [x] Add Grocery batch/expiry tracking, FEFO sales allocation, expired-stock blocking, manager release of quarantined return/transfer/adjustment stock, and wastage write-offs.
+- [x] Add Grocery batch/expiry tracking, FEFO sales allocation, expired-stock blocking, manager release of quarantined returned/manual-adjustment stock; branch transfers preserve lot metadata and expiry, and wastage write-offs.
 - [ ] Add Grocery wholesale price tiers, supplier management UI, purchase orders and richer purchase reports.
 - [ ] Add Restaurant refunds, recipe/ingredient consumption, kitchen stations and table reservations.
 - [ ] Add Clinic practitioner scheduling, clinical notes/records with a reviewed access model, consent, billing and regulatory review.
