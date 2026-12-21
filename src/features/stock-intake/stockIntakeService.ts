@@ -19,6 +19,7 @@ export type PostStockReceiptInput = {
   idempotencyKey: string
   lines: PostStockReceiptLineInput[]
   originalSourceRows?: Record<string, unknown>[]
+  batchDetails?: { product_id: string; batch_code?: string; supplier_lot?: string; manufactured_on?: string; expires_on?: string }[]
 }
 
 export type CreateSupplierInput = {
@@ -120,9 +121,10 @@ export const stockIntakeService = {
       invoiceDate: input.invoiceDate,
       intakeMethod: input.intakeMethod,
       lines: input.lines,
+      batchDetails: input.batchDetails ?? [],
     })
 
-    const { data, error } = await supabase.rpc('post_stock_receipt_quantity', {
+    const { data, error } = await supabase.rpc('post_stock_receipt_with_batches', {
       p_organization_id: input.organizationId,
       p_store_id: input.storeId,
       p_supplier_name: input.supplierName.trim(),
@@ -134,6 +136,7 @@ export const stockIntakeService = {
       p_request_hash: requestHash,
       p_lines: input.lines,
       p_original_source_rows: input.originalSourceRows ?? [],
+      p_batch_details: input.batchDetails ?? [],
     })
     if (error) throw error
     return data as { receipt_id: string; duplicate: boolean; line_count?: number }
