@@ -58,6 +58,7 @@ function GroceryWorkspace({ organizationId, storeId, role }: Props) {
   const [wastageForm, setWastageForm] = useState({ productId: '', quantity: '', reason: '' })
   const [paymentForm, setPaymentForm] = useState({ saleId: '', amount: '', method: 'cash' as SalePaymentMethod, reference: '' })
   const admin = canManage(role)
+  const sellableQuantity = (productId: string) => (batches.data || []).filter(batch => batch.product_id === productId && batch.is_sellable && (!batch.expires_on || batch.expires_on >= today)).reduce((sum, batch) => sum + Number(batch.remaining_quantity), 0)
 
   const createProduct = async (event: React.FormEvent) => {
     event.preventDefault(); setBusy(true); setError(''); setMessage('')
@@ -78,9 +79,9 @@ function GroceryWorkspace({ organizationId, storeId, role }: Props) {
     const barcode = rawValue.trim()
     if (!barcode) return
     const product = (products.data || []).find(item => item.barcode?.trim() === barcode)
-    const available = (stock.data || []).find(row => row.product_id === product?.id && Number(row.quantity_on_hand) > 0)
-    if (!product || !available) {
-      setError(product ? 'This barcode product has no available stock in this branch.' : 'No product matches barcode ' + barcode + '.')
+    const available = product ? sellableQuantity(product.id) : 0
+    if (!product || available <= 0) {
+      setError(product ? 'This barcode product has no unexpired, released stock in this branch.' : 'No product matches barcode ' + barcode + '.')
       return
     }
     setError('')
@@ -146,6 +147,8 @@ function GroceryWorkspace({ organizationId, storeId, role }: Props) {
       if (!selected) throw new Error('Choose an in-stock product.')
       const quantity = Number(billingForm.quantity)
       if (!Number.isFinite(quantity) || quantity <= 0) throw new Error('Enter a valid sale quantity.')
+      const availableForSale = sellableQuantity(selected.product_id)
+      if (quantity > availableForSale) throw new Error('Only ' + availableForSale.toLocaleString('en-IN',{maximumFractionDigits:3}) + ' unexpired, released units are available for sale.')
       const result = await salesService.createSaleQuantity({
         organizationId, storeId, customerName: billingForm.customer.trim() || 'Walk-in customer',
         customerPhone: billingForm.phone.trim(), customerAddress: '', customerStateCode: '',
@@ -156,7 +159,7 @@ function GroceryWorkspace({ organizationId, storeId, role }: Props) {
       setMessage('Invoice ' + result.invoice_number + ' created · ' + money(result.total))
       setBillingForm({ productId: '', barcode: '', quantity: '1', customer: '', phone: '', paymentMethod: 'cash' })
       setDeferPayment(false)
-      await Promise.all([stock.refresh(), sales.refresh()])
+      await Promise.all([stock.refresh(), sales.refresh(), batches.refresh()])
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not complete sale.') }
     finally { setBusy(false) }
   }
@@ -197,7 +200,7 @@ function GroceryWorkspace({ organizationId, storeId, role }: Props) {
     <div className="industry-tabs" role="tablist" aria-label="Grocery sections">
       {(['stock','products','receive','billing','batches',...(admin?['returns' as const]:[])] as const).map(key => <button key={key} role="tab" aria-selected={mode===key} className={mode===key?'active':''} onClick={() => {setMode(key);setError('');setMessage('')}}>{key==='stock'?'Stock overview':key==='products'?'Products':key==='receive'?'Receive stock':key==='billing'?'Billing':key==='batches'?'Batches & expiry':'Returns'}</button>)}
     </div>
-    <Notice error={error || stock.error || products.error || sales.error} message={message}/>
+    <Notice error={error || stock.error || products.error || sales.error || batches.error} message={message}/>
     {mode==='stock' && <>
       <div className="industry-stat-grid"><article><span>Products in stock</span><strong>{stock.data?.length ?? '—'}</strong><small>Current branch</small></article><article><span>Units on hand</span><strong>{(stock.data||[]).reduce((sum,row)=>sum+Number(row.quantity_on_hand),0).toLocaleString('en-IN',{maximumFractionDigits:3})}</strong><small>Mixed units; see product rows</small></article><article><span>Inventory value</span><strong>{money((stock.data||[]).reduce((sum,row)=>sum+Number(row.inventory_value||0),0))}</strong><small>At available average cost</small></article></div>
       <div className="industry-card"><div className="industry-card-head"><div><h3>Branch inventory</h3><p>Quantities are stored with decimal precision where the unit allows it.</p></div><button className="industry-button" onClick={()=>setMode('receive')}><Plus size={15}/> Receive stock</button></div>
@@ -237,13 +240,13 @@ function GroceryWorkspace({ organizationId, storeId, role }: Props) {
         <h3><ShoppingBasket size={17}/> New grocery bill</h3>
         <p>Uses the shared invoice, tax, payment and stock ledger with decimal quantity support.</p>
         <label>Scan barcode<input value={billingForm.barcode} onChange={e=>setBillingForm({...billingForm,barcode:e.target.value})} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();matchGroceryBarcode(billingForm.barcode)}}} placeholder="Use USB / Bluetooth barcode scanner"/></label>
-        <label>Product<select required value={billingForm.productId} onChange={e=>setBillingForm({...billingForm,productId:e.target.value})}><option value="">Choose in-stock product</option>{(stock.data||[]).filter(row=>Number(row.quantity_on_hand)>0).map(row=><option key={row.product_id} value={row.product_id}>{row.product.name} · {row.product.unit} · {Number(row.quantity_on_hand)} available</option>)}</select></label>
+        <label>Product<select required value={billingForm.productId} onChange={e=>setBillingForm({...billingForm,productId:e.target.value})}><option value="">Choose in-stock product</option>{(stock.data||[]).filter(row=>sellableQuantity(row.product_id)>0).map(row=><option key={row.product_id} value={row.product_id}>{row.product.name} · {row.product.unit} · {sellableQuantity(row.product_id).toLocaleString('en-IN',{maximumFractionDigits:3})} sellable</option>)}</select></label>
         <label>Quantity<input required type="number" min="0.001" step="0.001" value={billingForm.quantity} onChange={e=>setBillingForm({...billingForm,quantity:e.target.value})}/></label>
         <label>Customer name<input value={billingForm.customer} onChange={e=>setBillingForm({...billingForm,customer:e.target.value})} placeholder="Walk-in customer"/></label>
         <label>Phone number<input type="tel" value={billingForm.phone} onChange={e=>setBillingForm({...billingForm,phone:e.target.value})}/></label>
         <label>Payment method<select value={billingForm.paymentMethod} onChange={e=>setBillingForm({...billingForm,paymentMethod:e.target.value as SalePaymentMethod})}><option value="cash">Cash</option><option value="upi">UPI</option><option value="card">Card</option><option value="bank_transfer">Bank transfer</option></select></label>
         <label className="industry-check"><input type="checkbox" checked={deferPayment} onChange={e=>setDeferPayment(e.target.checked)}/> Save as unpaid / credit invoice (allocate payment later)</label>
-        <button className="industry-button primary" disabled={busy||!stock.data?.length}>{busy?'Creating invoice…':'Create invoice & deduct stock'}</button>
+        <button className="industry-button primary" disabled={busy||!(batches.data||[]).some(batch=>batch.is_sellable&&batch.remaining_quantity>0&&(!batch.expires_on||batch.expires_on>=today))}>{busy?'Creating invoice…':'Create invoice & deduct stock'}</button>
       </form>
       <div className="industry-card"><h3>Recent invoices & balances</h3><div className="industry-list">{(sales.data||[]).map(sale=>{const allocated=(sale.payments||[]).filter(p=>p.status!=='refunded').reduce((sum,p)=>sum+Number(p.amount),0);return <div className="industry-list-row" key={sale.id}><div><strong>{sale.invoice_number}</strong><small>{sale.customer_name_snapshot} · {dateTime(sale.created_at)} · {sale.payment_status.replace('_',' ')}</small></div><div><b>{money(sale.total)}</b><small>Payment entries: {money(allocated)}</small></div></div>})}{!sales.data?.length&&<p className="industry-empty">No sales recorded yet.</p>}</div>
         <form className="industry-form" onSubmit={allocatePayment}><h3>Allocate another payment</h3><label>Invoice<select required value={paymentForm.saleId} onChange={e=>setPaymentForm({...paymentForm,saleId:e.target.value})}><option value="">Choose invoice</option>{(sales.data||[]).filter(sale=>sale.payment_status!=='confirmed'&&sale.payment_status!=='refunded'&&sale.payment_status!=='partially_refunded').map(sale=><option key={sale.id} value={sale.id}>{sale.invoice_number} · {money(sale.total)}</option>)}</select></label><label>Amount (₹)<input required type="number" min="0.01" step="0.01" value={paymentForm.amount} onChange={e=>setPaymentForm({...paymentForm,amount:e.target.value})}/></label><label>Method<select value={paymentForm.method} onChange={e=>setPaymentForm({...paymentForm,method:e.target.value as SalePaymentMethod})}><option value="cash">Cash</option><option value="upi">UPI</option><option value="card">Card</option><option value="bank_transfer">Bank transfer</option></select></label><label>Reference<input value={paymentForm.reference} onChange={e=>setPaymentForm({...paymentForm,reference:e.target.value})}/></label><button className="industry-button primary" disabled={busy||!paymentForm.saleId}>Record payment allocation</button><p className="industry-privacy-note">Payment entries are unverified until an owner/admin confirms settlement.</p></form>
