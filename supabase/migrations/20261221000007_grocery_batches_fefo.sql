@@ -11,6 +11,7 @@ CREATE TABLE public.stock_batches (
   receipt_line_id uuid,
   batch_code text NOT NULL DEFAULT '',
   supplier_lot text NOT NULL DEFAULT '',
+  is_sellable boolean NOT NULL DEFAULT true,
   source_type text NOT NULL CHECK (source_type IN ('receipt','opening_balance','adjustment','return','transfer_in')),
   source_id uuid NOT NULL,
   received_quantity numeric(14,3) NOT NULL CHECK (received_quantity > 0),
@@ -124,6 +125,7 @@ BEGIN
         AND store_id = NEW.store_id
         AND product_id = NEW.product_id
         AND remaining_quantity > 0
+        AND is_sellable = true
         AND (v_include_expired OR expires_on IS NULL OR expires_on >= current_date)
       ORDER BY
         CASE WHEN expires_on IS NULL THEN 1 ELSE 0 END,
@@ -152,7 +154,7 @@ BEGIN
     INSERT INTO public.stock_batches (
       organization_id, store_id, product_id, batch_code, supplier_lot,
       source_type, source_id, received_quantity, remaining_quantity,
-      unit_cost, received_at, created_by
+      unit_cost, received_at, created_by, is_sellable
     )
     SELECT NEW.organization_id, NEW.store_id, NEW.product_id,
       CASE WHEN NEW.movement_type = 'return' THEN 'RETURN-' || left(NEW.source_id::text, 8)
@@ -160,7 +162,7 @@ BEGIN
            ELSE 'ADJUST-' || left(NEW.source_id::text, 8) END,
       '', CASE NEW.movement_type WHEN 'return' THEN 'return' WHEN 'transfer_in' THEN 'transfer_in' ELSE 'adjustment' END,
       NEW.source_id, NEW.quantity_delta, NEW.quantity_delta,
-      coalesce(si.average_cost, si.purchase_price, 0), NEW.created_at, NEW.actor_id
+      coalesce(si.average_cost, si.purchase_price, 0), NEW.created_at, NEW.actor_id, false
     FROM public.store_inventory si
     WHERE si.organization_id = NEW.organization_id
       AND si.store_id = NEW.store_id AND si.product_id = NEW.product_id;
@@ -250,5 +252,60 @@ $$;
 
 REVOKE ALL ON FUNCTION public.post_stock_receipt_with_batches(uuid,uuid,text,uuid,text,date,text,uuid,text,jsonb,jsonb,jsonb) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.post_stock_receipt_with_batches(uuid,uuid,text,uuid,text,date,text,uuid,text,jsonb,jsonb,jsonb) TO authenticated;
+
+
+-- Returned, transferred-in and manually adjusted stock is quarantined until a
+-- manager confirms its provenance/expiry. This prevents unknown-expiry food
+-- stock from becoming saleable merely because it entered the branch ledger.
+CREATE OR REPLACE FUNCTION public.release_stock_batch(
+  p_organization_id uuid,
+  p_store_id uuid,
+  p_batch_id uuid,
+  p_batch_code text DEFAULT NULL,
+  p_manufactured_on date DEFAULT NULL,
+  p_expires_on date DEFAULT NULL
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $
+DECLARE
+  v_batch public.stock_batches%ROWTYPE;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Not authenticated' USING ERRCODE = '28000';
+  END IF;
+  IF NOT public.has_org_role(p_organization_id, ARRAY['owner','admin'])
+    OR NOT public.has_store_access(p_organization_id, p_store_id) THEN
+    RAISE EXCEPTION 'Owner/admin and branch access required' USING ERRCODE = '42501';
+  END IF;
+  SELECT * INTO v_batch
+  FROM public.stock_batches
+  WHERE organization_id=p_organization_id AND store_id=p_store_id AND id=p_batch_id
+  FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Stock batch not found' USING ERRCODE = 'P0002'; END IF;
+  IF v_batch.remaining_quantity <= 0 THEN
+    RAISE EXCEPTION 'An empty batch cannot be released' USING ERRCODE = '23514';
+  END IF;
+  IF p_manufactured_on IS NOT NULL AND p_expires_on IS NOT NULL
+    AND p_expires_on < p_manufactured_on THEN
+    RAISE EXCEPTION 'Expiry date cannot be earlier than manufacturing date' USING ERRCODE = '22023';
+  END IF;
+  IF p_expires_on IS NOT NULL AND p_expires_on < current_date THEN
+    RAISE EXCEPTION 'Expired stock cannot be released for sale' USING ERRCODE = '23514';
+  END IF;
+  UPDATE public.stock_batches
+  SET is_sellable=true,
+      batch_code=coalesce(nullif(trim(p_batch_code),''),batch_code),
+      manufactured_on=p_manufactured_on,
+      expires_on=p_expires_on
+  WHERE id=p_batch_id;
+  RETURN jsonb_build_object('batch_id',p_batch_id,'released',true);
+END;
+$;
+
+REVOKE ALL ON FUNCTION public.release_stock_batch(uuid,uuid,uuid,text,date,date) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.release_stock_batch(uuid,uuid,uuid,text,date,date) TO authenticated;
 
 NOTIFY pgrst, 'reload schema';
