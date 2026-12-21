@@ -536,7 +536,7 @@ BEGIN
     END IF;
 
     IF v_tracked THEN
-      IF jsonb_typeof(v_line.unit_ids)<>'array' OR jsonb_array_length(v_line.unit_ids)<>v_line.quantity THEN
+      IF v_line.unit_ids IS NULL OR jsonb_typeof(v_line.unit_ids)<>'array' OR jsonb_array_length(v_line.unit_ids)<>v_line.quantity THEN
         RAISE EXCEPTION 'Select each returned serial/IMEI unit' USING ERRCODE='22023';
       END IF;
       SELECT array_agg(DISTINCT value::uuid) INTO v_unit_ids FROM jsonb_array_elements_text(v_line.unit_ids);
@@ -595,7 +595,7 @@ BEGIN
     RAISE EXCEPTION 'Store access and sales entitlement required' USING ERRCODE='42501';
   END IF;
   IF p_idempotency_key IS NULL OR nullif(trim(p_request_hash),'') IS NULL
-     OR p_payment_method NOT IN ('cash','upi','card','bank_transfer','finance','other')
+     OR p_payment_method IS NULL OR p_payment_method NOT IN ('cash','upi','card','bank_transfer','finance','other')
      OR p_amount IS NULL OR p_amount<=0 THEN
     RAISE EXCEPTION 'Payment allocation details are invalid' USING ERRCODE='22023';
   END IF;
