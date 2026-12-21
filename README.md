@@ -1,6 +1,6 @@
 # ShopOS
 
-Mobile-first shop management for Indian mobile retailers and repair teams. This repository contains the React/Vite frontend foundation, Supabase authentication and first-shop onboarding, multi-tenant database migrations, a workspace/module registry, and a mobile retailer dashboard. Inventory, billing, and stock-intake screens currently operate on organization-scoped browser storage; server tables and RLS for catalog/inventory/sales exist but are not yet wired to the UI. See [docs/AUDIT.md](docs/AUDIT.md) for verified behavior and gaps.
+UDBHAV ShopOS is a multi-tenant business operations platform built on React/Vite, Supabase and PostgreSQL. The existing mobile-shop workspace is preserved. New vertical foundations include Grocery/Kirana (products, fractional stock, receipts and invoices), Restaurant/Cafe (menu, tables, orders and kitchen workflow), and Clinic (patient registration and appointments). Shared backend services enforce organization and branch boundaries with RLS and trusted transaction RPCs. These are early operational slices, not yet complete production modules; see [docs/implementation-plan.md](docs/implementation-plan.md) for current gaps.
 
 ## Documentation
 

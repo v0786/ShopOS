@@ -213,7 +213,139 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
       'supabase/migrations/20261220000004_weighted_average_inventory_costing.sql'
     ), 'utf8')
     await db.exec(weightedAverageCostMigration)
+
+    const branchTransfersMigration = fs.readFileSync(path.resolve(
+      process.cwd(),
+      'supabase/migrations/20261221000001_branch_stock_transfers.sql'
+    ), 'utf8')
+    await db.exec(branchTransfersMigration)
+
+    const fractionalInventoryMigration = fs.readFileSync(path.resolve(
+      process.cwd(),
+      'supabase/migrations/20261221000002_fractional_inventory_and_transfers.sql'
+    ), 'utf8')
+    await db.exec(fractionalInventoryMigration)
+
+    const industryWorkspacesMigration = fs.readFileSync(path.resolve(
+      process.cwd(),
+      'supabase/migrations/20261221000003_industry_workspaces.sql'
+    ), 'utf8')
+    await db.exec(industryWorkspacesMigration)
+
+    const fractionalSalesMigration = fs.readFileSync(path.resolve(
+      process.cwd(),
+      'supabase/migrations/20261221000004_fractional_sales.sql'
+    ), 'utf8')
+    await db.exec(fractionalSalesMigration)
+
+    const fractionalReturnsPaymentsMigration = fs.readFileSync(path.resolve(
+      process.cwd(),
+      'supabase/migrations/20261221000005_fractional_returns_payments_prescriptions.sql'
+    ), 'utf8')
+    await db.exec(fractionalReturnsPaymentsMigration)
+
+    const verticalSharedEngineMigration = fs.readFileSync(path.resolve(
+      process.cwd(),
+      'supabase/migrations/20261221000006_vertical_shared_engine_wiring.sql'
+    ), 'utf8')
+    await db.exec(verticalSharedEngineMigration)
+
+    const groceryBatchesMigration = fs.readFileSync(path.resolve(
+      process.cwd(),
+      'supabase/migrations/20261221000007_grocery_batches_fefo.sql'
+    ), 'utf8')
+    await db.exec(groceryBatchesMigration)
+
+    const supplierPurchasingPricingMigration = fs.readFileSync(path.resolve(
+      process.cwd(),
+      'supabase/migrations/20261221000008_supplier_purchase_orders_price_tiers.sql'
+    ), 'utf8')
+    await db.exec(supplierPurchasingPricingMigration)
+
+    const restaurantReservationsMigration = fs.readFileSync(path.resolve(
+      process.cwd(),
+      'supabase/migrations/20261221000009_restaurant_reservations.sql'
+    ), 'utf8')
+    await db.exec(restaurantReservationsMigration)
+
+    const restaurantKitchenTicketsMigration = fs.readFileSync(path.resolve(
+      process.cwd(),
+      'supabase/migrations/20261221000010_restaurant_kitchen_stations_tickets.sql'
+    ), 'utf8')
+    await db.exec(restaurantKitchenTicketsMigration)
+
+    const sharedRefundLedgerMigration = fs.readFileSync(path.resolve(
+      process.cwd(),
+      'supabase/migrations/20261221000011_shared_sale_refund_ledger.sql'
+    ), 'utf8')
+    await db.exec(sharedRefundLedgerMigration)
   }, 30_000)
+
+  describe('Universal industry and fractional transaction foundations', () => {
+    it('installs fractional return, payment allocation, restaurant and clinic records', async () => {
+      const schema = await db.query(`
+        SELECT
+          to_regclass('public.restaurant_menu_items') IS NOT NULL AS restaurant_menu,
+          to_regclass('public.restaurant_orders') IS NOT NULL AS restaurant_orders,
+          to_regclass('public.clinic_patients') IS NOT NULL AS clinic_patients,
+          to_regclass('public.clinic_appointments') IS NOT NULL AS clinic_appointments,
+          to_regclass('public.clinic_prescriptions') IS NOT NULL AS clinic_prescriptions,
+          to_regclass('public.restaurant_order_lines') IS NOT NULL AS restaurant_lines,
+          to_regprocedure('public.create_sale_return_quantity(uuid,uuid,uuid,text,uuid,text,jsonb)') IS NOT NULL AS fractional_returns,
+          to_regprocedure('public.allocate_sale_payment(uuid,uuid,uuid,uuid,text,text,numeric,text)') IS NOT NULL AS payment_allocation,
+          to_regprocedure('public.create_sale_quantity(uuid,uuid,uuid,text,text,text,text,text,text,uuid,text,jsonb,jsonb)') IS NOT NULL AS fractional_sales,
+          to_regprocedure('public.create_clinic_patient(uuid,uuid,text,text,text,date)') IS NOT NULL AS clinic_crm_link
+      `)
+      expect(schema.rows[0]).toEqual({
+        restaurant_menu: true, restaurant_orders: true,
+        clinic_patients: true, clinic_appointments: true, clinic_prescriptions: true, restaurant_lines: true,
+        fractional_returns: true, payment_allocation: true, fractional_sales: true, clinic_crm_link: true,
+      })
+      const quantityType = await db.query(`
+        SELECT data_type FROM information_schema.columns
+        WHERE table_schema='public' AND table_name='sale_lines' AND column_name='quantity'
+      `)
+      expect(quantityType.rows[0]?.data_type).toBe('numeric')
+    })
+  })
+
+  describe('Restaurant independent kitchen station tickets', () => {
+    it('creates one ticket per prep station and advances the order only when every station is ready', async () => {
+      const grillItem='78000000-0000-0000-0000-000000000101'
+      const drinksItem='78000000-0000-0000-0000-000000000102'
+      await queryAsUser(APEX_OWNER,
+        "INSERT INTO public.restaurant_menu_items(id,organization_id,name,category,price,prep_station) VALUES ('"+grillItem+"','"+APEX_ORG+"','Paneer Tikka','Starter',180,'Grill'),('"+drinksItem+"','"+APEX_ORG+"','Lime Soda','Drinks',60,'Bar')"
+      )
+      const created=await queryAsUser(APEX_OWNER,
+        "SELECT public.create_restaurant_order('"+APEX_ORG+"','"+APEX_STORE_DT+"','78000000-0000-0000-0000-000000000103',NULL,'takeaway','Guest','',$1::jsonb) AS result",
+        [JSON.stringify([{menu_item_id:grillItem,quantity:1},{menu_item_id:drinksItem,quantity:2}])])
+      const orderId=(created[0] as any).result.order_id
+      const tickets=await queryAsUser(APEX_OWNER,
+        "SELECT id,station_name,status FROM public.restaurant_kitchen_tickets WHERE order_id='"+orderId+"' ORDER BY station_name")
+      expect(tickets).toEqual([
+        {id:expect.any(String),station_name:'Bar',status:'queued'},
+        {id:expect.any(String),station_name:'Grill',status:'queued'},
+      ])
+      await queryAsUser(APEX_OWNER,
+        "SELECT public.update_restaurant_kitchen_ticket_status('"+APEX_ORG+"','"+APEX_STORE_DT+"','"+tickets[0].id+"','preparing')")
+      await queryAsUser(APEX_OWNER,
+        "SELECT public.update_restaurant_kitchen_ticket_status('"+APEX_ORG+"','"+APEX_STORE_DT+"','"+tickets[0].id+"','ready')")
+      let order=await queryAsUser(APEX_OWNER,"SELECT status FROM public.restaurant_orders WHERE id='"+orderId+"'")
+      expect(order[0].status).toBe('preparing')
+      await queryAsUser(APEX_OWNER,
+        "SELECT public.update_restaurant_kitchen_ticket_status('"+APEX_ORG+"','"+APEX_STORE_DT+"','"+tickets[1].id+"','preparing')")
+      await queryAsUser(APEX_OWNER,
+        "SELECT public.update_restaurant_kitchen_ticket_status('"+APEX_ORG+"','"+APEX_STORE_DT+"','"+tickets[1].id+"','ready')")
+      order=await queryAsUser(APEX_OWNER,"SELECT status FROM public.restaurant_orders WHERE id='"+orderId+"'")
+      expect(order[0].status).toBe('ready')
+      const finalTickets=await queryAsUser(APEX_OWNER,
+        "SELECT status FROM public.restaurant_kitchen_tickets WHERE order_id='"+orderId+"' ORDER BY station_name")
+      expect(finalTickets.map(row=>row.status)).toEqual(['ready','ready'])
+      await expect(queryAsUser(APEX_OWNER,
+        "SELECT public.update_restaurant_kitchen_ticket_status('"+APEX_ORG+"','"+APEX_STORE_DT+"','"+tickets[0].id+"','preparing')"
+      )).rejects.toThrow(/Invalid kitchen ticket state transition/)
+    })
+  })
 
   describe('Self-service Onboarding (create_organization_with_store)', () => {
     it('allows an authenticated user to create an organization and first store atomically', async () => {
@@ -1192,7 +1324,7 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
         `SELECT quantity_on_hand, purchase_price FROM public.store_inventory
          WHERE organization_id='${APEX_ORG}' AND store_id='${APEX_STORE_DT}' AND product_id='${APEX_TRACKED_PRODUCT}'`
       )
-      expect(inv[0]).toEqual({ quantity_on_hand: 2, purchase_price: '800.00' })
+      expect(inv[0]).toEqual({ quantity_on_hand: '2.000', purchase_price: '800.00' })
 
       const units = await queryAsUser(
         APEX_ADMIN,
@@ -1212,7 +1344,7 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
          WHERE organization_id='${APEX_ORG}' AND store_id='${APEX_STORE_DT}' AND product_id='${APEX_TRACKED_PRODUCT}'`
       )
       expect(movements).toEqual([
-        { quantity_delta: 2, movement_type: 'receipt', source_type: 'stock_receipt', source_id: firstRes.receipt_id },
+        { quantity_delta: '2.000', movement_type: 'receipt', source_type: 'stock_receipt', source_id: firstRes.receipt_id },
       ])
 
       // Idempotent replay
@@ -1230,7 +1362,7 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
         `SELECT quantity_on_hand FROM public.store_inventory
          WHERE organization_id='${APEX_ORG}' AND store_id='${APEX_STORE_DT}' AND product_id='${APEX_TRACKED_PRODUCT}'`
       )
-      expect(invAfterReplay[0].quantity_on_hand).toBe(2)
+      expect(invAfterReplay[0].quantity_on_hand).toBe('2.000')
 
       // Request hash mismatch rejection
       await expect(queryAsUser(
@@ -1290,7 +1422,7 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
           '${APEX_ORG}', '${APEX_STORE_DT}', '${APEX_SIMPLE_PRODUCT}', 5, 'Opening stock count'
         )`
       )
-      expect(added[0].quantity_on_hand).toBe(5)
+      expect(added[0].quantity_on_hand).toBe('5.000')
 
       const reduced = await queryAsUser(
         APEX_ADMIN,
@@ -1298,7 +1430,7 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
           '${APEX_ORG}', '${APEX_STORE_DT}', '${APEX_SIMPLE_PRODUCT}', -2, 'Damaged in transit'
         )`
       )
-      expect(reduced[0].quantity_on_hand).toBe(3)
+      expect(reduced[0].quantity_on_hand).toBe('3.000')
 
       const movements = await queryAsUser(
         APEX_OWNER,
@@ -1308,8 +1440,8 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
       )
       expect(movements).toHaveLength(2)
       expect(movements.map(m => ({ delta: m.quantity_delta, type: m.movement_type }))).toEqual([
-        { delta: 5, type: 'adjustment' },
-        { delta: -2, type: 'adjustment' },
+        { delta: '5.000', type: 'adjustment' },
+        { delta: '-2.000', type: 'adjustment' },
       ])
 
       // Negative resulting stock rejection
@@ -1453,7 +1585,7 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
         `SELECT quantity_on_hand FROM public.store_inventory
          WHERE organization_id='${APEX_ORG}' AND store_id='${APEX_STORE_DT}' AND product_id='${APEX_SIMPLE_PRODUCT}'`
       )
-      expect(cableStock[0].quantity_on_hand).toBe(3)
+      expect(cableStock[0].quantity_on_hand).toBe('3.000')
 
       // 4. Unit status 'sold' -> 'returned' via create_sale_return + over-return rejection
       const soldUnit = await queryAsUser(
@@ -1507,7 +1639,7 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
         `SELECT quantity_on_hand FROM public.store_inventory
          WHERE organization_id='${APEX_ORG}' AND store_id='${APEX_STORE_DT}' AND product_id='${APEX_TRACKED_PRODUCT}'`
       )
-      expect(phoneStock[0].quantity_on_hand).toBe(2)
+      expect(phoneStock[0].quantity_on_hand).toBe('2.000')
 
       // Over-return rejection
       await expect(queryAsUser(
@@ -1665,7 +1797,7 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
            AND product_id='${APEX_SIMPLE_PRODUCT}'`
       )
       expect(balance[0]).toEqual({
-        quantity_on_hand: 4,
+        quantity_on_hand: '4.000',
         average_cost: '300.0000',
         average_cost_source: 'receipt_weighted_average',
       })
@@ -1800,4 +1932,464 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
       )).rejects.toThrow(/Only active organization owners or admins/)
     })
   })
+  describe('Fractional inventory and branch transfers', () => {
+    const GROCERY_PRODUCT = '30000000-0000-0000-0000-000000000031'
+
+    it('posts fractional kg receipts, preserves weighted-average cost, adjusts stock and transfers between branches', async () => {
+      await db.exec("INSERT INTO public.products (id, organization_id, name, unit, is_taxable, default_selling_price, default_purchase_price) VALUES ('" + GROCERY_PRODUCT + "', '" + APEX_ORG + "', 'Basmati Rice', 'kg', false, 60, 40)")
+
+      const unit = await queryAsUser(APEX_OWNER, "SELECT unit_code, quantity_decimal_places FROM public.products WHERE id='" + GROCERY_PRODUCT + "'")
+      expect(unit[0]).toEqual({ unit_code: 'kg', quantity_decimal_places: 3 })
+
+      const receipt = await queryAsUser(
+        APEX_OWNER,
+        "SELECT public.post_stock_receipt_quantity('" + APEX_ORG + "','" + APEX_STORE_DT + "','Grain Supplier',NULL,'RICE-INV-001','2026-12-21','manual','61000000-0000-0000-0000-000000000001','rice-receipt-hash-1',$1::jsonb) AS result",
+        [JSON.stringify([{ product_id: GROCERY_PRODUCT, quantity: 1.25, unit_cost: 40 }])]
+      )
+      expect((receipt[0] as any).result).toMatchObject({ duplicate: false, line_count: 1 })
+
+      const balanceAfterReceipt = await queryAsUser(APEX_OWNER,
+        "SELECT quantity_on_hand, average_cost, average_cost_source FROM public.store_inventory WHERE organization_id='" + APEX_ORG + "' AND store_id='" + APEX_STORE_DT + "' AND product_id='" + GROCERY_PRODUCT + "'")
+      expect(balanceAfterReceipt[0]).toEqual({
+        quantity_on_hand: '1.250',
+        average_cost: '40.0000',
+        average_cost_source: 'receipt_weighted_average',
+      })
+
+      await queryAsUser(APEX_OWNER,
+        "SELECT public.adjust_store_inventory_quantity('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + GROCERY_PRODUCT + "',-0.25,'Damaged packaging')")
+
+      const transfer = await queryAsUser(
+        APEX_OWNER,
+        "SELECT public.transfer_store_stock_quantity('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + APEX_STORE_WST + "','62000000-0000-0000-0000-000000000001','Branch replenishment',$1::jsonb) AS transfer_id",
+        [JSON.stringify([{ product_id: GROCERY_PRODUCT, quantity: 0.5 }])]
+      )
+      expect((transfer[0].transfer_id as any).transfer_id).toBeTruthy()
+
+      const balances = await queryAsUser(APEX_OWNER,
+        "SELECT store_id, quantity_on_hand FROM public.store_inventory WHERE organization_id='" + APEX_ORG + "' AND product_id='" + GROCERY_PRODUCT + "' ORDER BY store_id")
+      expect(balances).toEqual([
+        { store_id: APEX_STORE_DT, quantity_on_hand: '0.500' },
+        { store_id: APEX_STORE_WST, quantity_on_hand: '0.500' },
+      ])
+
+      const movements = await queryAsUser(APEX_OWNER,
+        "SELECT movement_type, quantity_delta FROM public.stock_movements WHERE organization_id='" + APEX_ORG + "' AND source_type='stock_transfer' ORDER BY movement_type")
+      expect(movements).toEqual([
+        { movement_type: 'transfer_in', quantity_delta: '0.500' },
+        { movement_type: 'transfer_out', quantity_delta: '-0.500' },
+      ])
+    })
+
+    it('rejects over-precision, negative stock and cross-tenant branch transfers', async () => {
+      await db.exec("INSERT INTO public.products (id, organization_id, name, unit, is_taxable, default_selling_price, default_purchase_price) VALUES ('" + GROCERY_PRODUCT + "', '" + APEX_ORG + "', 'Wheat Flour', 'kg', false, 45, 30)")
+
+      await expect(queryAsUser(APEX_OWNER,
+        "SELECT public.adjust_store_inventory_quantity('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + GROCERY_PRODUCT + "',0.0001,'Precision test')"
+      )).rejects.toThrow(/precision exceeds/)
+
+      await expect(queryAsUser(APEX_OWNER,
+        "SELECT public.adjust_store_inventory_quantity('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + GROCERY_PRODUCT + "',-1,'Negative stock test')"
+      )).rejects.toThrow(/make stock negative/)
+
+      await expect(queryAsUser(STAR_OWNER,
+        "SELECT public.transfer_store_stock_quantity('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + APEX_STORE_WST + "','62000000-0000-0000-0000-000000000002','Unauthorized',$1::jsonb)",
+        [JSON.stringify([{ product_id: GROCERY_PRODUCT, quantity: 0.5 }])]
+      ) ).rejects.toThrow(/Access to both different branches/)
+    })
+    it('posts a fractional grocery sale through the shared invoice and stock ledgers', async () => {
+      const productId = '74000000-0000-0000-0000-000000000001'
+      await queryAsUser(APEX_OWNER,
+        "INSERT INTO public.products (id,organization_id,name,unit,is_taxable,default_selling_price,default_purchase_price) VALUES ('" + productId + "','" + APEX_ORG + "','Loose Sugar','kg',false,60,40)")
+      await queryAsUser(APEX_OWNER,
+        "INSERT INTO public.store_inventory (organization_id,store_id,product_id,quantity_on_hand,reorder_level,selling_price,purchase_price,is_available) VALUES ('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + productId + "',3.5,0,60,40,true)")
+      const result = await queryAsUser(APEX_OWNER,
+        "SELECT public.create_sale_quantity('" + APEX_ORG + "','" + APEX_STORE_DT + "',NULL,'Walk-in customer','','','','','cash','75000000-0000-0000-0000-000000000001','fractional-sale-hash',$1::jsonb,NULL) AS sale",
+        [JSON.stringify([{ product_id: productId, quantity: 0.75 }])]
+      )
+      const sale = (result[0] as any).sale
+      expect(Number(sale.total)).toBe(45)
+      const stock = await queryAsUser(APEX_OWNER,
+        "SELECT quantity_on_hand FROM public.store_inventory WHERE organization_id='" + APEX_ORG + "' AND store_id='" + APEX_STORE_DT + "' AND product_id='" + productId + "'")
+      expect(stock[0].quantity_on_hand).toBe('2.750')
+      const lines = await queryAsUser(APEX_OWNER,
+        "SELECT quantity FROM public.sale_lines WHERE organization_id='" + APEX_ORG + "' AND store_id='" + APEX_STORE_DT + "' AND sale_id='" + sale.sale_id + "'")
+      expect(lines[0].quantity).toBe('0.750')
+    })
+
+    it('posts idempotent fractional returns and allocates deferred payments without over-collection', async () => {
+      const productId = '74000000-0000-0000-0000-000000000003'
+      await queryAsUser(APEX_OWNER,
+        "INSERT INTO public.products (id,organization_id,name,unit,is_taxable,default_selling_price,default_purchase_price) VALUES ('" + productId + "','" + APEX_ORG + "','Loose Dal','kg',false,60,40)")
+      await queryAsUser(APEX_OWNER,
+        "INSERT INTO public.store_inventory (organization_id,store_id,product_id,quantity_on_hand,reorder_level,selling_price,purchase_price,is_available) VALUES ('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + productId + "',3.5,0,60,40,true)")
+
+      const created = await queryAsUser(APEX_OWNER,
+        "SELECT public.create_sale_quantity('" + APEX_ORG + "','" + APEX_STORE_DT + "',NULL,'Walk-in customer','','','','','cash','75000000-0000-0000-0000-000000000003','deferred-fractional-sale',$1::jsonb,'[]'::jsonb) AS sale",
+        [JSON.stringify([{ product_id: productId, quantity: 0.75 }])])
+      const sale = (created[0] as any).sale
+      expect(Number(sale.total)).toBe(45)
+
+      const allocationSql = "SELECT public.allocate_sale_payment('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + sale.sale_id + "','75000000-0000-0000-0000-000000000004','payment-hash-20','cash',20,NULL) AS result"
+      const allocated = await queryAsUser(APEX_OWNER, allocationSql)
+      expect((allocated[0] as any).result).toMatchObject({ amount: 20, remaining_amount: 25, duplicate: false })
+      const replay = await queryAsUser(APEX_OWNER, allocationSql)
+      expect((replay[0] as any).result).toMatchObject({ amount: 20, remaining_amount: 25, duplicate: true })
+
+      const paymentId = (allocated[0] as any).result.payment_id as string
+      await queryAsUser(APEX_OWNER,
+        "SELECT public.confirm_sale_payment('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + paymentId + "','Cash counted and reconciled')")
+
+      const refundSql = "SELECT public.record_sale_refund('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + sale.sale_id + "','" + paymentId + "',10,'cash','CASH-REF-01','Customer requested refund','75000000-0000-0000-0000-000000000008','refund-hash-10') AS result"
+      const refunded = await queryAsUser(APEX_OWNER, refundSql)
+      expect((refunded[0] as any).result).toMatchObject({ amount: 10, payment_remaining: 10, duplicate: false })
+      const refundReplay = await queryAsUser(APEX_OWNER, refundSql)
+      expect((refundReplay[0] as any).result).toMatchObject({ amount: 10, payment_remaining: 10, duplicate: true })
+
+      await queryAsUser(APEX_OWNER,
+        "SELECT public.record_sale_refund('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + sale.sale_id + "','" + paymentId + "',10,'upi','UPI-REF-02','Remaining confirmed amount returned','75000000-0000-0000-0000-000000000009','refund-hash-remaining')")
+      await expect(queryAsUser(APEX_OWNER,
+        "SELECT public.record_sale_refund('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + sale.sale_id + "','" + paymentId + "',0.01,'cash','','Over-refund attempt','75000000-0000-0000-0000-000000000010','refund-hash-over')"
+      )).rejects.toThrow(/exceeds the confirmed payment remaining amount/)
+
+      const unpaidAllocation = await queryAsUser(APEX_OWNER,
+        "SELECT public.allocate_sale_payment('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + sale.sale_id + "','75000000-0000-0000-0000-000000000011','payment-hash-unverified','cash',5,NULL) AS result")
+      const unverifiedPaymentId = (unpaidAllocation[0] as any).result.payment_id as string
+      await expect(queryAsUser(APEX_OWNER,
+        "SELECT public.record_sale_refund('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + sale.sale_id + "','" + unverifiedPaymentId + "',1,'cash','','Unverified payment must not refund','75000000-0000-0000-0000-000000000012','refund-hash-unverified')"
+      )).rejects.toThrow(/Only confirmed\/settled payments can be refunded/)
+
+      const refundSummary = await queryAsUser(APEX_OWNER,
+        "SELECT count(*)::integer AS count,sum(amount)::numeric(14,2) AS total FROM public.sale_refunds WHERE organization_id='" + APEX_ORG + "' AND sale_id='" + sale.sale_id + "'")
+      expect(refundSummary[0]).toEqual({ count: 2, total: '20.00' })
+      const refundedPayment = await queryAsUser(APEX_OWNER,
+        "SELECT status FROM public.sale_payments WHERE id='" + paymentId + "'")
+      expect(refundedPayment[0].status).toBe('refunded')
+
+      const hiddenRefunds = await queryAsUser(STAR_OWNER,
+        "SELECT id FROM public.sale_refunds WHERE organization_id='" + APEX_ORG + "'")
+      expect(hiddenRefunds).toEqual([])
+      await expect(queryAsUser(STAR_OWNER,
+        "SELECT public.record_sale_refund('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + sale.sale_id + "','" + paymentId + "',1,'cash','','Cross-tenant attempt','75000000-0000-0000-0000-000000000013','refund-hash-cross-tenant')"
+      )).rejects.toThrow(/Only active organization owners or admins/)
+      await expect(queryAsUser(APEX_OWNER,
+        "INSERT INTO public.sale_refunds(organization_id,store_id,sale_id,payment_id,amount,refund_method,reason,idempotency_key,request_hash,recorded_by) VALUES ('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + sale.sale_id + "','" + paymentId + "',1,'cash','Direct write attempt','75000000-0000-0000-0000-000000000014','direct-write-hash','" + APEX_OWNER + "')"
+      )).rejects.toThrow(/permission denied/)
+      const refundedSale = await queryAsUser(APEX_OWNER,
+        "SELECT payment_status FROM public.sales WHERE id='" + sale.sale_id + "'")
+      expect(refundedSale[0].payment_status).toBe('partially_refunded')
+      await expect(queryAsUser(APEX_OWNER,
+        "SELECT public.allocate_sale_payment('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + sale.sale_id + "','75000000-0000-0000-0000-000000000005','payment-hash-over','cash',26,NULL)"
+      )).rejects.toThrow(/exceeds the remaining invoice balance/)
+
+      const returnSql = "SELECT public.create_sale_return_quantity('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + sale.sale_id + "','Customer returned loose quantity','75000000-0000-0000-0000-000000000006','return-hash-25',$1::jsonb) AS result"
+      const returned = await queryAsUser(APEX_OWNER, returnSql, [JSON.stringify([{ product_id: productId, quantity: 0.25 }])])
+      expect((returned[0] as any).result).toMatchObject({ returned_units: 0.25, duplicate: false })
+      const returnReplay = await queryAsUser(APEX_OWNER, returnSql, [JSON.stringify([{ product_id: productId, quantity: 0.25 }])])
+      expect((returnReplay[0] as any).result).toMatchObject({ returned_units: 0.25, duplicate: true })
+      await expect(queryAsUser(APEX_OWNER,
+        "SELECT public.create_sale_return_quantity('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + sale.sale_id + "','Excess return','75000000-0000-0000-0000-000000000007','return-hash-excess',$1::jsonb)",
+        [JSON.stringify([{ product_id: productId, quantity: 0.6 }])])
+      ).rejects.toThrow(/exceeds remaining sold quantity/)
+
+      const finalStock = await queryAsUser(APEX_OWNER,
+        "SELECT quantity_on_hand FROM public.store_inventory WHERE organization_id='" + APEX_ORG + "' AND store_id='" + APEX_STORE_DT + "' AND product_id='" + productId + "'")
+      expect(finalStock[0].quantity_on_hand).toBe('3.000')
+      const returnMovements = await queryAsUser(APEX_OWNER,
+        "SELECT count(*)::integer AS count FROM public.stock_movements WHERE organization_id='" + APEX_ORG + "' AND store_id='" + APEX_STORE_DT + "' AND source_type='sale_return' AND source_id='" + sale.sale_id + "'")
+      expect(returnMovements[0].count).toBe(1)
+    })
+
+    it('rejects sale quantities beyond the configured product precision', async () => {
+      const productId = '74000000-0000-0000-0000-000000000002'
+      await queryAsUser(APEX_OWNER,
+        "INSERT INTO public.products (id,organization_id,name,unit,is_taxable,default_selling_price,default_purchase_price) VALUES ('" + productId + "','" + APEX_ORG + "','Loose Rice','kg',false,70,50)")
+      await queryAsUser(APEX_OWNER,
+        "INSERT INTO public.store_inventory (organization_id,store_id,product_id,quantity_on_hand,reorder_level,selling_price,purchase_price,is_available) VALUES ('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + productId + "',2,0,70,50,true)")
+      await expect(queryAsUser(APEX_OWNER,
+        "SELECT public.create_sale_quantity('" + APEX_ORG + "','" + APEX_STORE_DT + "',NULL,'Walk-in customer','','','','','cash','75000000-0000-0000-0000-000000000002','precision-sale-hash',$1::jsonb,NULL)",
+        [JSON.stringify([{ product_id: productId, quantity: 0.0009 }])]
+      )).rejects.toThrow(/precision exceeds/)
+    })
+
+  })
+
+
+  describe('Grocery batch and FEFO inventory', () => {
+    it('tracks receipt batches and consumes the earliest-expiring eligible batch first', async () => {
+      const productId = '77000000-0000-0000-0000-000000000001'
+      await queryAsUser(APEX_OWNER,
+        "INSERT INTO public.products (id,organization_id,name,unit,is_taxable,default_selling_price,default_purchase_price) VALUES ('" + productId + "','" + APEX_ORG + "','Batch Rice','kg',false,50,20)")
+
+      const receive = (key: string, invoice: string, batch: string, expiry: string, qty: number) =>
+        queryAsUser(APEX_OWNER,
+          "SELECT public.post_stock_receipt_with_batches('" + APEX_ORG + "','" + APEX_STORE_DT + "','Rice Supplier',NULL,'" + invoice + "','2026-12-21','manual','" + key + "','" + invoice + "-hash',$1::jsonb,'[]'::jsonb,$2::jsonb) AS result",
+          [JSON.stringify([{ product_id: productId, quantity: qty, unit_cost: 20 }]),
+           JSON.stringify([{ product_id: productId, batch_code: batch, supplier_lot: 'LOT-' + batch, expires_on: expiry }])])
+
+      await receive('77000000-0000-0000-0000-000000000011','BATCH-INV-1','RICE-OLD','2027-01-15',2)
+      await receive('77000000-0000-0000-0000-000000000012','BATCH-INV-2','RICE-NEW','2027-02-15',2)
+
+      const sold = await queryAsUser(APEX_OWNER,
+        "SELECT public.create_sale_quantity('" + APEX_ORG + "','" + APEX_STORE_DT + "',NULL,'Walk-in','','','','','cash','77000000-0000-0000-0000-000000000013','batch-sale-hash',$1::jsonb,NULL) AS sale",
+        [JSON.stringify([{ product_id: productId, quantity: 2.5 }])])
+      expect(Number((sold[0] as any).sale.total)).toBe(125)
+
+      const batches = await queryAsUser(APEX_OWNER,
+        "SELECT batch_code,remaining_quantity FROM public.stock_batches WHERE organization_id='" + APEX_ORG + "' AND store_id='" + APEX_STORE_DT + "' AND product_id='" + productId + "' ORDER BY expires_on")
+      expect(batches).toEqual([
+        { batch_code: 'RICE-OLD', remaining_quantity: '0.000' },
+        { batch_code: 'RICE-NEW', remaining_quantity: '1.500' },
+      ])
+      const batchAudit = await queryAsUser(APEX_OWNER,
+        "SELECT b.batch_code,bm.quantity_delta FROM public.stock_batch_movements bm JOIN public.stock_batches b ON b.id=bm.stock_batch_id JOIN public.stock_movements sm ON sm.id=bm.stock_movement_id WHERE sm.organization_id='" + APEX_ORG + "' AND sm.store_id='" + APEX_STORE_DT + "' AND sm.source_type='sale' AND sm.source_id='" + (sold[0] as any).sale.sale_id + "' ORDER BY b.expires_on")
+      expect(batchAudit).toEqual([
+        { batch_code: 'RICE-OLD', quantity_delta: '-2.000' },
+        { batch_code: 'RICE-NEW', quantity_delta: '-0.500' },
+      ])
+      const aggregate = await queryAsUser(APEX_OWNER,
+        "SELECT si.quantity_on_hand AS inventory_quantity, sum(b.remaining_quantity) AS batch_quantity FROM public.store_inventory si JOIN public.stock_batches b USING (organization_id,store_id,product_id) WHERE si.organization_id='" + APEX_ORG + "' AND si.store_id='" + APEX_STORE_DT + "' AND si.product_id='" + productId + "' GROUP BY si.quantity_on_hand")
+      expect(aggregate[0]).toEqual({ inventory_quantity: '1.500', batch_quantity: '1.500' })
+    })
+
+    it('preserves lot expiry and sellability when stock moves between branches', async () => {
+      const productId = '77000000-0000-0000-0000-000000000004'
+      await queryAsUser(APEX_OWNER,
+        "INSERT INTO public.products (id,organization_id,name,unit,is_taxable,default_selling_price,default_purchase_price) VALUES ('" + productId + "','" + APEX_ORG + "','Transferred Ghee','kg',false,80,55)")
+      await queryAsUser(APEX_OWNER,
+        "SELECT public.post_stock_receipt_with_batches('" + APEX_ORG + "','" + APEX_STORE_DT + "','Dairy Supplier',NULL,'GHEE-INV','2026-12-21','manual','77000000-0000-0000-0000-000000000041','ghee-receipt-hash',$1::jsonb,'[]'::jsonb,$2::jsonb)",
+        [JSON.stringify([{ product_id: productId, quantity: 1, unit_cost: 55 }]),
+         JSON.stringify([{ product_id: productId, batch_code: 'GHEE-LOT-1', expires_on: '2027-03-31' }])])
+
+      await queryAsUser(APEX_OWNER,
+        "SELECT public.transfer_store_stock_quantity('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + APEX_STORE_WST + "','77000000-0000-0000-0000-000000000042','Branch replenishment',$1::jsonb)",
+        [JSON.stringify([{ product_id: productId, quantity: 0.5 }])])
+
+      const destinationBatch = await queryAsUser(APEX_OWNER,
+        "SELECT batch_code,expires_on,is_sellable,remaining_quantity FROM public.stock_batches WHERE organization_id='" + APEX_ORG + "' AND store_id='" + APEX_STORE_WST + "' AND product_id='" + productId + "'")
+      expect(destinationBatch[0]).toEqual({
+        batch_code: 'GHEE-LOT-1', expires_on: '2027-03-31',
+        is_sellable: true, remaining_quantity: '0.500',
+      })
+      const sale = await queryAsUser(APEX_OWNER,
+        "SELECT public.create_sale_quantity('" + APEX_ORG + "','" + APEX_STORE_WST + "',NULL,'Walk-in','','','','','cash','77000000-0000-0000-0000-000000000043','transferred-batch-sale',$1::jsonb,NULL) AS result",
+        [JSON.stringify([{ product_id: productId, quantity: 0.5 }])])
+      expect((sale[0] as any).result.duplicate).toBe(false)
+    })
+
+    it('quarantines returned stock until an owner/admin inspects and releases it', async () => {
+      const productId = '77000000-0000-0000-0000-000000000003'
+      await queryAsUser(APEX_OWNER,
+        "INSERT INTO public.products (id,organization_id,name,unit,is_taxable,default_selling_price,default_purchase_price) VALUES ('" + productId + "','" + APEX_ORG + "','Returned Oil','litre',false,100,60)")
+      await queryAsUser(APEX_OWNER,
+        "INSERT INTO public.store_inventory (organization_id,store_id,product_id,quantity_on_hand,reorder_level,selling_price,purchase_price,is_available) VALUES ('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + productId + "',2,0,100,60,true)")
+      const saleResult = await queryAsUser(APEX_OWNER,
+        "SELECT public.create_sale_quantity('" + APEX_ORG + "','" + APEX_STORE_DT + "',NULL,'Walk-in','','','','','cash','77000000-0000-0000-0000-000000000031','return-quarantine-sale',$1::jsonb,NULL) AS sale",
+        [JSON.stringify([{ product_id: productId, quantity: 0.5 }])])
+      const saleId = (saleResult[0] as any).sale.sale_id
+      await queryAsUser(APEX_OWNER,
+        "SELECT public.create_sale_return_quantity('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + saleId + "','Customer return','77000000-0000-0000-0000-000000000032','return-quarantine-hash',$1::jsonb)",
+        [JSON.stringify([{ product_id: productId, quantity: 0.25 }])])
+
+      const returnedBatch = await queryAsUser(APEX_OWNER,
+        "SELECT id,is_sellable,source_type,remaining_quantity FROM public.stock_batches WHERE organization_id='" + APEX_ORG + "' AND store_id='" + APEX_STORE_DT + "' AND product_id='" + productId + "' AND source_type='return'")
+      expect(returnedBatch[0]).toMatchObject({ is_sellable: false, source_type: 'return', remaining_quantity: '0.250' })
+
+      await expect(queryAsUser(APEX_OWNER,
+        "SELECT public.create_sale_quantity('" + APEX_ORG + "','" + APEX_STORE_DT + "',NULL,'Walk-in','','','','','cash','77000000-0000-0000-0000-000000000033','quarantine-block-sale',$1::jsonb,NULL)",
+        [JSON.stringify([{ product_id: productId, quantity: 1.6 }])])
+      ).rejects.toThrow(/expired stock cannot be sold or transferred/)
+
+      await queryAsUser(APEX_OWNER,
+        "SELECT public.release_stock_batch('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + returnedBatch[0].id + "','RETURN-INSPECTED',NULL,NULL)")
+      const released = await queryAsUser(APEX_OWNER,
+        "SELECT is_sellable FROM public.stock_batches WHERE id='" + returnedBatch[0].id + "'")
+      expect(released[0].is_sellable).toBe(true)
+    })
+
+    it('blocks sales from expired batches but permits an auditable wastage write-off', async () => {
+      const productId = '77000000-0000-0000-0000-000000000002'
+      await queryAsUser(APEX_OWNER,
+        "INSERT INTO public.products (id,organization_id,name,unit,is_taxable,default_selling_price,default_purchase_price) VALUES ('" + productId + "','" + APEX_ORG + "','Expired Flour','kg',false,40,15)")
+      await queryAsUser(APEX_OWNER,
+        "SELECT public.post_stock_receipt_with_batches('" + APEX_ORG + "','" + APEX_STORE_DT + "','Flour Supplier',NULL,'EXPIRED-INV','2026-12-21','manual','77000000-0000-0000-0000-000000000021','expired-receipt-hash',$1::jsonb,'[]'::jsonb,$2::jsonb)",
+        [JSON.stringify([{ product_id: productId, quantity: 1, unit_cost: 15 }]),
+         JSON.stringify([{ product_id: productId, batch_code: 'EXPIRED-LOT', expires_on: '2026-01-01' }])])
+
+      await expect(queryAsUser(APEX_OWNER,
+        "SELECT public.create_sale_quantity('" + APEX_ORG + "','" + APEX_STORE_DT + "',NULL,'Walk-in','','','','','cash','77000000-0000-0000-0000-000000000022','expired-sale-hash',$1::jsonb,NULL)",
+        [JSON.stringify([{ product_id: productId, quantity: 0.25 }])])
+      ).rejects.toThrow(/expired stock cannot be sold or transferred/)
+
+      const batch = await queryAsUser(APEX_OWNER,
+        "SELECT id,remaining_quantity FROM public.stock_batches WHERE organization_id='" + APEX_ORG + "' AND store_id='" + APEX_STORE_DT + "' AND product_id='" + productId + "'")
+      const writeOffSql = "SELECT public.write_off_stock_batch('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + batch[0].id + "',1,'Expired stock wastage write-off','77000000-0000-0000-0000-000000000023') AS result"
+      const firstWriteOff = await queryAsUser(APEX_OWNER, writeOffSql)
+      expect((firstWriteOff[0] as any).result.duplicate).toBe(false)
+      const retryWriteOff = await queryAsUser(APEX_OWNER, writeOffSql)
+      expect((retryWriteOff[0] as any).result.duplicate).toBe(true)
+      const afterWriteOff = await queryAsUser(APEX_OWNER,
+        "SELECT remaining_quantity FROM public.stock_batches WHERE id='" + batch[0].id + "'")
+      expect(afterWriteOff[0].remaining_quantity).toBe('0.000')
+    })
+  })
+
+  describe('Grocery, Restaurant and Clinic vertical foundations', () => {
+    it('activates the three industries and registers their approved workspace routes', async () => {
+      const industries = await db.query(
+        "SELECT industry_id,lifecycle FROM public.ubos_industries WHERE industry_id IN ('grocery','restaurant','clinic') ORDER BY industry_id"
+      )
+      expect(industries.rows).toEqual([
+        { industry_id: 'clinic', lifecycle: 'available' },
+        { industry_id: 'grocery', lifecycle: 'available' },
+        { industry_id: 'restaurant', lifecycle: 'available' },
+      ])
+      const modules = await db.query(
+        "SELECT module_id,navigation_key,lifecycle FROM public.ubos_modules WHERE module_id IN ('grocery.workspace','restaurant.workspace','clinic.workspace') ORDER BY module_id"
+      )
+      expect(modules.rows).toEqual([
+        { module_id: 'clinic.workspace', navigation_key: 'clinic', lifecycle: 'available' },
+        { module_id: 'grocery.workspace', navigation_key: 'grocery', lifecycle: 'available' },
+        { module_id: 'restaurant.workspace', navigation_key: 'restaurant', lifecycle: 'available' },
+      ])
+    })
+
+    it('creates a restaurant order atomically and advances its kitchen status', async () => {
+      const menuId = '71000000-0000-0000-0000-000000000001'
+      const tableId = '72000000-0000-0000-0000-000000000001'
+      await queryAsUser(APEX_OWNER,
+        "INSERT INTO public.restaurant_menu_items (id,organization_id,name,category,price) VALUES ('" + menuId + "','" + APEX_ORG + "','Masala Dosa','Breakfast',90)")
+      await queryAsUser(APEX_OWNER,
+        "INSERT INTO public.restaurant_tables (id,organization_id,store_id,table_number,seats) VALUES ('" + tableId + "','" + APEX_ORG + "','" + APEX_STORE_DT + "','T1',4)")
+      const created = await queryAsUser(APEX_OWNER,
+        "SELECT public.create_restaurant_order('" + APEX_ORG + "','" + APEX_STORE_DT + "','76000000-0000-0000-0000-000000000001','" + tableId + "','dine_in','Walk-in guest','No onion',$1::jsonb) AS result",
+        [JSON.stringify([{ menu_item_id: menuId, quantity: 2 }])]
+      )
+      const order = (created[0] as any).result
+      expect(Number(order.total)).toBe(180)
+      const replay = await queryAsUser(APEX_OWNER,
+        "SELECT public.create_restaurant_order('" + APEX_ORG + "','" + APEX_STORE_DT + "','76000000-0000-0000-0000-000000000001','" + tableId + "','dine_in','Walk-in guest','No onion',$1::jsonb) AS result",
+        [JSON.stringify([{ menu_item_id: menuId, quantity: 2 }])]
+      )
+      expect((replay[0] as any).result.duplicate).toBe(true)
+      expect((replay[0] as any).result.order_id).toBe(order.order_id)
+      const orderCount = await queryAsUser(APEX_OWNER,
+        "SELECT count(*)::integer AS count FROM public.restaurant_orders WHERE organization_id='" + APEX_ORG + "' AND store_id='" + APEX_STORE_DT + "'")
+      expect(orderCount[0].count).toBe(1)
+      const table = await queryAsUser(APEX_OWNER,
+        "SELECT status FROM public.restaurant_tables WHERE id='" + tableId + "'")
+      expect(table[0].status).toBe('occupied')
+      await queryAsUser(APEX_OWNER,
+        "SELECT public.update_restaurant_order_status('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + order.order_id + "','preparing')")
+      await queryAsUser(APEX_OWNER,
+        "SELECT public.update_restaurant_order_status('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + order.order_id + "','ready')")
+      await queryAsUser(APEX_OWNER,
+        "SELECT public.update_restaurant_order_status('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + order.order_id + "','served')")
+      const released = await queryAsUser(APEX_OWNER,
+        "SELECT status FROM public.restaurant_tables WHERE id='" + tableId + "'")
+      expect(released[0].status).toBe('available')
+    })
+
+    it('scopes clinic patient and appointment records to the assigned branch', async () => {
+      const patientId = '73000000-0000-0000-0000-000000000001'
+      await queryAsUser(APEX_OWNER,
+        "INSERT INTO public.clinic_patients (id,organization_id,store_id,full_name,phone,created_by) VALUES ('" + patientId + "','" + APEX_ORG + "','" + APEX_STORE_DT + "','Test Patient','9999999999','" + APEX_OWNER + "')")
+      await queryAsUser(APEX_OWNER,
+        "INSERT INTO public.clinic_appointments (organization_id,store_id,patient_id,appointment_at,reason,created_by) VALUES ('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + patientId + "',now()+interval '1 day','General consultation','" + APEX_OWNER + "')")
+      const visible = await queryAsUser(APEX_STAFF1,
+        "SELECT full_name FROM public.clinic_patients WHERE id='" + patientId + "'")
+      expect(visible).toEqual([{ full_name: 'Test Patient' }])
+      const crossTenant = await queryAsUser(STAR_OWNER,
+        "SELECT full_name FROM public.clinic_patients WHERE id='" + patientId + "'")
+      expect(crossTenant).toEqual([])
+    })
+
+  describe('Supplier purchasing, price tiers and restaurant recipes', () => {
+    it('creates, approves and partially receives purchase orders without duplicate stock or payable entries', async () => {
+      const supplierId='77000000-0000-0000-0000-000000000101'
+      const productId='77000000-0000-0000-0000-000000000102'
+      await queryAsUser(APEX_OWNER,
+        "INSERT INTO public.suppliers(id,organization_id,name,phone) VALUES ('"+supplierId+"','"+APEX_ORG+"','Fresh Foods','9999999999')")
+      await queryAsUser(APEX_OWNER,
+        "INSERT INTO public.products(id,organization_id,name,unit,is_taxable,default_selling_price,default_purchase_price) VALUES ('"+productId+"','"+APEX_ORG+"','PO Rice','kg',false,60,30)")
+      const order=await queryAsUser(APEX_OWNER,
+        "SELECT public.create_purchase_order('"+APEX_ORG+"','"+APEX_STORE_DT+"','"+supplierId+"','PO-TEST-001',NULL,'Weekly replenishment',$1::jsonb) AS id",
+        [JSON.stringify([{product_id:productId,quantity:10,unit_cost:30}])])
+      await queryAsUser(APEX_OWNER,
+        "SELECT public.approve_purchase_order('"+APEX_ORG+"','"+APEX_STORE_DT+"','"+order[0].id+"')")
+      const receiveSql="SELECT public.receive_purchase_order('"+APEX_ORG+"','"+APEX_STORE_DT+"','"+order[0].id+"','SUP-INV-001','2026-12-21','77000000-0000-0000-0000-000000000111',$1::jsonb,$2::jsonb) AS result"
+      const received=await queryAsUser(APEX_OWNER,receiveSql,[
+        JSON.stringify([{product_id:productId,quantity:4,unit_cost:30}]),
+        JSON.stringify([{product_id:productId,batch_code:'PO-RICE-LOT',expires_on:'2027-06-30'}]),
+      ])
+      expect((received[0] as any).result.status).toBe('partially_received')
+      const retry=await queryAsUser(APEX_OWNER,receiveSql,[
+        JSON.stringify([{product_id:productId,quantity:4,unit_cost:30}]),
+        JSON.stringify([{product_id:productId,batch_code:'PO-RICE-LOT',expires_on:'2027-06-30'}]),
+      ])
+      expect((retry[0] as any).result.duplicate).toBe(true)
+      const line=await queryAsUser(APEX_OWNER,
+        "SELECT quantity_ordered,quantity_received FROM public.purchase_order_lines WHERE purchase_order_id='"+order[0].id+"'")
+      expect(line[0]).toEqual({quantity_ordered:'10.000',quantity_received:'4.000'})
+      const payable=await queryAsUser(APEX_OWNER,
+        "SELECT sum(amount) AS balance FROM public.supplier_ledger_entries WHERE organization_id='"+APEX_ORG+"' AND store_id='"+APEX_STORE_DT+"' AND supplier_id='"+supplierId+"'")
+      expect(payable[0].balance).toBe('120.00')
+      await queryAsUser(APEX_OWNER,
+        "SELECT public.record_supplier_payment('"+APEX_ORG+"','"+APEX_STORE_DT+"','"+supplierId+"',50,'UPI-REF-1','77000000-0000-0000-0000-000000000112')")
+      const afterPayment=await queryAsUser(APEX_OWNER,
+        "SELECT sum(amount) AS balance FROM public.supplier_ledger_entries WHERE organization_id='"+APEX_ORG+"' AND store_id='"+APEX_STORE_DT+"' AND supplier_id='"+supplierId+"'")
+      expect(afterPayment[0].balance).toBe('70.00')
+      await queryAsUser(APEX_OWNER,
+        "SELECT public.cancel_purchase_order('"+APEX_ORG+"','"+APEX_STORE_DT+"','"+order[0].id+"','Supplier delivery discontinued')")
+      const cancelled=await queryAsUser(APEX_OWNER,
+        "SELECT status FROM public.purchase_orders WHERE id='"+order[0].id+"'")
+      expect(cancelled[0].status).toBe('cancelled')
+    })
+
+    it('applies the configured wholesale price tier at invoice posting', async () => {
+      const productId='77000000-0000-0000-0000-000000000121'
+      await queryAsUser(APEX_OWNER,
+        "INSERT INTO public.products(id,organization_id,name,unit,is_taxable,default_selling_price,default_purchase_price) VALUES ('"+productId+"','"+APEX_ORG+"','Wholesale Sugar','kg',false,50,20)")
+      await queryAsUser(APEX_OWNER,
+        "SELECT public.post_stock_receipt_with_batches('"+APEX_ORG+"','"+APEX_STORE_DT+"','Sugar Supplier',NULL,'SUGAR-INV','2026-12-21','manual','77000000-0000-0000-0000-000000000122','sugar-receipt-hash',$1::jsonb,'[]'::jsonb,'[]'::jsonb)",
+        [JSON.stringify([{product_id:productId,quantity:10,unit_cost:20}])])
+      await queryAsUser(APEX_OWNER,
+        "INSERT INTO public.product_price_tiers(organization_id,store_id,product_id,tier_code,minimum_quantity,unit_price) VALUES ('"+APEX_ORG+"','"+APEX_STORE_DT+"','"+productId+"','wholesale',5,30)")
+      const sale=await queryAsUser(APEX_OWNER,
+        "SELECT public.create_sale_quantity('"+APEX_ORG+"','"+APEX_STORE_DT+"',NULL,'Wholesale Buyer','','','','','cash','77000000-0000-0000-0000-000000000123','wholesale-sale-hash',$1::jsonb,NULL,'wholesale') AS result",
+        [JSON.stringify([{product_id:productId,quantity:5}])])
+      expect(Number((sale[0] as any).result.total)).toBe(150)
+      const line=await queryAsUser(APEX_OWNER,
+        "SELECT unit_price FROM public.sale_lines WHERE sale_id='"+(sale[0] as any).result.sale_id+"'")
+      expect(line[0].unit_price).toBe('30.00')
+    })
+
+    it('uses restaurant recipes to consume ingredients and snapshot recipe COGS', async () => {
+      const menuProductId='77000000-0000-0000-0000-000000000131'
+      const ingredientId='77000000-0000-0000-0000-000000000132'
+      const menuItemId='77000000-0000-0000-0000-000000000133'
+      await queryAsUser(APEX_OWNER,
+        "INSERT INTO public.products(id,organization_id,name,unit,is_taxable,default_selling_price,default_purchase_price) VALUES ('"+menuProductId+"','"+APEX_ORG+"','Veg Thali','piece',false,120,0),('"+ingredientId+"','"+APEX_ORG+"','Rice Ingredient','kg',false,0,10)")
+      await queryAsUser(APEX_OWNER,
+        "SELECT public.post_stock_receipt_with_batches('"+APEX_ORG+"','"+APEX_STORE_DT+"','Kitchen Supplier',NULL,'RICE-ING-INV','2026-12-21','manual','77000000-0000-0000-0000-000000000134','rice-ing-hash',$1::jsonb,'[]'::jsonb,'[]'::jsonb)",
+        [JSON.stringify([{product_id:ingredientId,quantity:10,unit_cost:10}])])
+      await queryAsUser(APEX_OWNER,
+        "INSERT INTO public.restaurant_menu_items(id,organization_id,name,category,price,inventory_product_id) VALUES ('"+menuItemId+"','"+APEX_ORG+"','Veg Thali','Meals',120,'"+menuProductId+"')")
+      await queryAsUser(APEX_OWNER,
+        "SELECT public.save_restaurant_recipe('"+APEX_ORG+"','"+APEX_STORE_DT+"','"+menuItemId+"','Cook rice per portion',$1::jsonb)",
+        [JSON.stringify([{product_id:ingredientId,quantity_per_serving:0.25}])])
+      const sale=await queryAsUser(APEX_OWNER,
+        "SELECT public.create_sale_quantity('"+APEX_ORG+"','"+APEX_STORE_DT+"',NULL,'Restaurant Guest','','','','','cash','77000000-0000-0000-0000-000000000135','recipe-sale-hash',$1::jsonb,NULL,'retail') AS result",
+        [JSON.stringify([{product_id:menuProductId,quantity:2}])])
+      expect(Number((sale[0] as any).result.total)).toBe(240)
+      const inventory=await queryAsUser(APEX_OWNER,
+        "SELECT quantity_on_hand FROM public.store_inventory WHERE organization_id='"+APEX_ORG+"' AND store_id='"+APEX_STORE_DT+"' AND product_id='"+ingredientId+"'")
+      expect(inventory[0].quantity_on_hand).toBe('9.500')
+      const saleLine=await queryAsUser(APEX_OWNER,
+        "SELECT unit_cost_snapshot,cogs_total FROM public.sale_lines WHERE sale_id='"+(sale[0] as any).result.sale_id+"'")
+      expect(saleLine[0]).toEqual({unit_cost_snapshot:'2.5000',cogs_total:'5.00'})
+    })
+  })
+  })
+
 })

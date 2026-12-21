@@ -36,6 +36,7 @@ export type CreateSaleInput = {
   idempotencyKey: string
   lines: CreateSaleLineInput[]
   payments?: CreateSalePaymentInput[] | null
+  customerTier?: 'retail' | 'wholesale'
 }
 
 export type CreateSaleReturnInput = {
@@ -45,6 +46,30 @@ export type CreateSaleReturnInput = {
   reason: string
   idempotencyKey: string
   lines: { product_id: string; quantity: number; unit_ids?: string[] }[]
+}
+
+
+export type SaleRefundRecord = {
+  id: string
+  sale_id: string
+  payment_id: string
+  amount: number
+  refund_method: 'cash' | 'upi' | 'card' | 'bank_transfer' | 'other'
+  external_reference: string
+  reason: string
+  recorded_at: string
+}
+
+export type RecordSaleRefundInput = {
+  organizationId: string
+  storeId: string
+  saleId: string
+  paymentId: string
+  amount: number
+  refundMethod: SaleRefundRecord['refund_method']
+  externalReference?: string
+  reason: string
+  idempotencyKey: string
 }
 
 export type VoidExpenseInput = {
@@ -102,6 +127,38 @@ export const salesService = {
     return data as unknown as OrganizationBusinessSettings
   },
 
+  async createSaleQuantity(input: CreateSaleInput): Promise<{ sale_id: string; invoice_number: string; total: number; tax_total: number; duplicate: boolean }> {
+    const requestHash = await computeRequestHash({
+      customerId: input.customerId ?? null,
+      customerName: input.customerName.trim(),
+      customerPhone: input.customerPhone.trim(),
+      customerStateCode: input.customerStateCode.trim(),
+      customerGstin: input.customerGstin.trim().toUpperCase(),
+      paymentMethod: input.paymentMethod,
+      lines: input.lines,
+      payments: input.payments ?? null,
+      customerTier: input.customerTier ?? 'retail',
+    })
+    const { data, error } = await supabase.rpc('create_sale_quantity', {
+      p_organization_id: input.organizationId,
+      p_store_id: input.storeId,
+      p_customer_id: input.customerId ?? null,
+      p_customer_name: input.customerName.trim(),
+      p_customer_phone: input.customerPhone.trim(),
+      p_customer_address: input.customerAddress.trim(),
+      p_customer_state_code: input.customerStateCode.trim(),
+      p_customer_gstin: input.customerGstin.trim().toUpperCase(),
+      p_payment_method: input.paymentMethod,
+      p_idempotency_key: input.idempotencyKey,
+      p_request_hash: requestHash,
+      p_lines: input.lines,
+      p_payments: input.payments ?? null,
+      p_customer_tier: input.customerTier ?? 'retail',
+    })
+    if (error) throw error
+    return data as { sale_id: string; invoice_number: string; total: number; tax_total: number; duplicate: boolean }
+  },
+
   async createSale(input: CreateSaleInput): Promise<{ sale_id: string; invoice_number: string; total: number; tax_total: number; duplicate: boolean }> {
     const requestHash = await computeRequestHash({
       customerId: input.customerId ?? null,
@@ -139,7 +196,7 @@ export const salesService = {
       reason: input.reason.trim(),
       lines: input.lines,
     })
-    const { data, error } = await supabase.rpc('create_sale_return_idempotent', {
+    const { data, error } = await supabase.rpc('create_sale_return_quantity', {
       p_organization_id: input.organizationId,
       p_store_id: input.storeId,
       p_sale_id: input.saleId,
@@ -150,6 +207,21 @@ export const salesService = {
     })
     if (error) throw error
     return data as { sale_id: string; returned_units: number; duplicate: boolean }
+  },
+
+  async allocateSalePayment(input: { organizationId: string; storeId: string; saleId: string; paymentMethod: SalePaymentMethod; amount: number; externalReference?: string; idempotencyKey: string }): Promise<{ payment_id: string; amount: number; remaining_amount: number; duplicate: boolean }> {
+    const requestHash = await computeRequestHash({
+      saleId: input.saleId, paymentMethod: input.paymentMethod,
+      amount: Number(input.amount.toFixed(2)), externalReference: (input.externalReference || '').trim(),
+    })
+    const { data, error } = await supabase.rpc('allocate_sale_payment', {
+      p_organization_id: input.organizationId, p_store_id: input.storeId,
+      p_sale_id: input.saleId, p_idempotency_key: input.idempotencyKey,
+      p_request_hash: requestHash, p_payment_method: input.paymentMethod,
+      p_amount: input.amount, p_external_reference: (input.externalReference || '').trim(),
+    })
+    if (error) throw error
+    return data as { payment_id: string; amount: number; remaining_amount: number; duplicate: boolean }
   },
 
   async confirmSalePayment(input: ConfirmSalePaymentInput): Promise<{
@@ -172,6 +244,59 @@ export const salesService = {
       sale_id: string
       confirmed_amount: number
       remaining_amount: number
+      sale_payment_status: SaleRecord['payment_status']
+      duplicate: boolean
+    }
+  },
+
+
+  async listSaleRefunds(organizationId: string, storeId: string): Promise<SaleRefundRecord[]> {
+    const { data, error } = await supabase
+      .from('sale_refunds')
+      .select('id,sale_id,payment_id,amount,refund_method,external_reference,reason,recorded_at')
+      .eq('organization_id', organizationId)
+      .eq('store_id', storeId)
+      .order('recorded_at', { ascending: false })
+      .limit(200)
+    if (error) throw error
+    return (data || []).map(row => ({ ...row, amount: Number(row.amount) })) as SaleRefundRecord[]
+  },
+
+  async recordSaleRefund(input: RecordSaleRefundInput): Promise<{
+    refund_id: string
+    amount: number
+    payment_remaining: number
+    sale_refunded_total: number
+    sale_payment_status: SaleRecord['payment_status']
+    duplicate: boolean
+  }> {
+    const payload = {
+      saleId: input.saleId,
+      paymentId: input.paymentId,
+      amount: Number(input.amount.toFixed(2)),
+      refundMethod: input.refundMethod,
+      externalReference: (input.externalReference || '').trim(),
+      reason: input.reason.trim(),
+    }
+    const requestHash = await computeRequestHash(payload)
+    const { data, error } = await supabase.rpc('record_sale_refund', {
+      p_organization_id: input.organizationId,
+      p_store_id: input.storeId,
+      p_sale_id: input.saleId,
+      p_payment_id: input.paymentId,
+      p_amount: input.amount,
+      p_refund_method: input.refundMethod,
+      p_external_reference: payload.externalReference,
+      p_reason: payload.reason,
+      p_idempotency_key: input.idempotencyKey,
+      p_request_hash: requestHash,
+    })
+    if (error) throw error
+    return data as {
+      refund_id: string
+      amount: number
+      payment_remaining: number
+      sale_refunded_total: number
       sale_payment_status: SaleRecord['payment_status']
       duplicate: boolean
     }

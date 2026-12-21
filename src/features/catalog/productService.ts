@@ -10,6 +10,8 @@ export type ProductRecord = {
   model: string
   variant: string
   unit: string
+  unit_code?: string
+  quantity_decimal_places?: number
   hsn: string
   is_taxable: boolean
   gst_rate: number | null
@@ -38,7 +40,7 @@ export type CreateProductInput = {
   sellingPrice: number
 }
 
-const productColumns = 'id, organization_id, sku, barcode, name, brand, model, variant, unit, hsn, is_taxable, gst_rate, tracks_imei, tracks_serial, default_selling_price, is_active, created_at, updated_at'
+const productColumns = 'id, organization_id, sku, barcode, name, brand, model, variant, unit, unit_code, quantity_decimal_places, hsn, gst_rate, tracks_imei, tracks_serial, default_selling_price, is_active, created_at, updated_at'
 
 export const productService = {
   async listForOrganization(organizationId: string): Promise<ProductRecord[]> {
