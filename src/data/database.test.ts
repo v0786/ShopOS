@@ -231,6 +231,12 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
       'supabase/migrations/20261221000003_industry_workspaces.sql'
     ), 'utf8')
     await db.exec(industryWorkspacesMigration)
+
+    const fractionalSalesMigration = fs.readFileSync(path.resolve(
+      process.cwd(),
+      'supabase/migrations/20261221000004_fractional_sales.sql'
+    ), 'utf8')
+    await db.exec(fractionalSalesMigration)
   }, 30_000)
 
   describe('Self-service Onboarding (create_organization_with_store)', () => {
@@ -1883,6 +1889,38 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
         [JSON.stringify([{ product_id: GROCERY_PRODUCT, quantity: 0.5 }])]
       ) ).rejects.toThrow(/Access to both different branches/)
     })
+    it('posts a fractional grocery sale through the shared invoice and stock ledgers', async () => {
+      const productId = '74000000-0000-0000-0000-000000000001'
+      await queryAsUser(APEX_OWNER,
+        "INSERT INTO public.products (id,organization_id,name,unit,is_taxable,default_selling_price,default_purchase_price) VALUES ('" + productId + "','" + APEX_ORG + "','Loose Sugar','kg',false,60,40)")
+      await queryAsUser(APEX_OWNER,
+        "INSERT INTO public.store_inventory (organization_id,store_id,product_id,quantity_on_hand,reorder_level,selling_price,purchase_price,is_available) VALUES ('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + productId + "',3.5,0,60,40,true)")
+      const result = await queryAsUser(APEX_OWNER,
+        "SELECT public.create_sale_quantity('" + APEX_ORG + "','" + APEX_STORE_DT + "',NULL,'Walk-in customer','','','','','cash','75000000-0000-0000-0000-000000000001','fractional-sale-hash',$1::jsonb,NULL) AS sale",
+        [JSON.stringify([{ product_id: productId, quantity: 0.75 }])]
+      )
+      const sale = (result[0] as any).sale
+      expect(Number(sale.total)).toBe(45)
+      const stock = await queryAsUser(APEX_OWNER,
+        "SELECT quantity_on_hand FROM public.store_inventory WHERE organization_id='" + APEX_ORG + "' AND store_id='" + APEX_STORE_DT + "' AND product_id='" + productId + "'")
+      expect(stock[0].quantity_on_hand).toBe('2.750')
+      const lines = await queryAsUser(APEX_OWNER,
+        "SELECT quantity FROM public.sale_lines WHERE organization_id='" + APEX_ORG + "' AND store_id='" + APEX_STORE_DT + "' AND sale_id='" + sale.sale_id + "'")
+      expect(lines[0].quantity).toBe('0.750')
+    })
+
+    it('rejects sale quantities beyond the configured product precision', async () => {
+      const productId = '74000000-0000-0000-0000-000000000002'
+      await queryAsUser(APEX_OWNER,
+        "INSERT INTO public.products (id,organization_id,name,unit,is_taxable,default_selling_price,default_purchase_price) VALUES ('" + productId + "','" + APEX_ORG + "','Loose Rice','kg',false,70,50)")
+      await queryAsUser(APEX_OWNER,
+        "INSERT INTO public.store_inventory (organization_id,store_id,product_id,quantity_on_hand,reorder_level,selling_price,purchase_price,is_available) VALUES ('" + APEX_ORG + "','" + APEX_STORE_DT + "','" + productId + "',2,0,70,50,true)")
+      await expect(queryAsUser(APEX_OWNER,
+        "SELECT public.create_sale_quantity('" + APEX_ORG + "','" + APEX_STORE_DT + "',NULL,'Walk-in customer','','','','','cash','75000000-0000-0000-0000-000000000002','precision-sale-hash',$1::jsonb,NULL)",
+        [JSON.stringify([{ product_id: productId, quantity: 0.0009 }])]
+      )).rejects.toThrow(/precision exceeds/)
+    })
+
   })
 
   describe('Grocery, Restaurant and Clinic vertical foundations', () => {
