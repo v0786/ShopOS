@@ -25,8 +25,10 @@ This file is the short actionable queue. [PRD.md](PRD.md) Section 17 is the phas
 - [x] Add Clinic prescriptions with prescriber identity/registration and owner/admin-only access; keep diagnosis and consultation notes out of this initial release.
 - [x] Link Clinic patient registration to the shared branch-scoped CRM customer record.
 - [ ] Verify migrations 20261221000001–20261221000006, full PGlite suite, typecheck, lint and production build; current GitHub Actions jobs are failing before runner startup (runner_id 0, no steps/logs).
-- [ ] Add Grocery barcode scanning/labels, batch/expiry, wholesale price tiers, wastage and supplier management.
-- [ ] Add Restaurant refunds/payment collection UI, recipe/ingredient consumption, kitchen stations and table reservations.
+- [x] Add Grocery barcode capture on product records and keyboard-wedge scanner lookup during billing; camera scanning and barcode label printing remain open.
+- [x] Add Restaurant multi-item order entry, invoice balance view, payment allocation and owner/admin settlement confirmation.
+- [ ] Add Grocery batch/expiry, wholesale price tiers, wastage and supplier management.
+- [ ] Add Restaurant refunds, recipe/ingredient consumption, kitchen stations and table reservations.
 - [ ] Add Clinic practitioner scheduling, clinical notes/records with a reviewed access model, consent, billing and regulatory review.
 - [x] Start Phase 4 shared catalog: organization-scoped product reads, owner/admin create/update, soft archive, and search. Existing local demo inventory is preserved and clearly separated; see `docs/implementation-plan.md`.
 - [x] Add branch-scoped customer access and a trusted Clinic patient-to-CRM creation RPC.
