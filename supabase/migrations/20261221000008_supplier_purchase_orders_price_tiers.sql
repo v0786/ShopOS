@@ -146,6 +146,10 @@ CREATE POLICY price_tiers_admin_write ON public.product_price_tiers FOR ALL TO a
   USING (public.has_org_role(organization_id,ARRAY['owner','admin']) AND public.has_store_access(organization_id,store_id))
   WITH CHECK (public.has_org_role(organization_id,ARRAY['owner','admin']) AND public.has_store_access(organization_id,store_id));
 
+-- Explicit table privileges are required in addition to RLS policies.
+GRANT SELECT ON public.purchase_orders,public.purchase_order_lines,public.supplier_ledger_entries TO authenticated;
+GRANT SELECT,INSERT,UPDATE ON public.product_price_tiers TO authenticated;
+
 -- A supplier bill is recorded per received receipt line; payments reduce the
 -- supplier balance. This ledger is append-only and auditable.
 CREATE OR REPLACE FUNCTION public.record_supplier_purchase_entry()
