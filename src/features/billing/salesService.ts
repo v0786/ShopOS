@@ -36,6 +36,7 @@ export type CreateSaleInput = {
   idempotencyKey: string
   lines: CreateSaleLineInput[]
   payments?: CreateSalePaymentInput[] | null
+  customerTier?: 'retail' | 'wholesale'
 }
 
 export type CreateSaleReturnInput = {
@@ -112,6 +113,7 @@ export const salesService = {
       paymentMethod: input.paymentMethod,
       lines: input.lines,
       payments: input.payments ?? null,
+      customerTier: input.customerTier ?? 'retail',
     })
     const { data, error } = await supabase.rpc('create_sale_quantity', {
       p_organization_id: input.organizationId,
@@ -127,6 +129,7 @@ export const salesService = {
       p_request_hash: requestHash,
       p_lines: input.lines,
       p_payments: input.payments ?? null,
+      p_customer_tier: input.customerTier ?? 'retail',
     })
     if (error) throw error
     return data as { sale_id: string; invoice_number: string; total: number; tax_total: number; duplicate: boolean }
