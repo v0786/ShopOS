@@ -1,378 +1,662 @@
-# Universal Business OS — Product Requirements Document
+# UDBHAV ShopOS — Product Requirements Document
 
 | Field | Value |
 |---|---|
-| Product | Universal Business OS (UBOS) |
-| Existing application | ShopOS |
-| Version | 1.0 |
-| Status | Proposed |
-| Platform | Responsive web application / installable PWA |
+| Product | UDBHAV ShopOS |
+| Brand | UDBHAV.AI |
+| Repository | `v0786/ShopOS` |
+| PRD version | 2.0 |
+| Status | Active product specification; implementation is incremental |
+| Last updated | 21 December 2026 |
+| Platform | Responsive web application and installable PWA |
 | Primary market | India |
 | Product model | Multi-tenant SaaS |
-**Last updated:** 9 December 2026
+
+> **Product promise:** One business platform for many industries, with shared operational engines and purpose-built industry workflows.
+
+---
 
 ## 1. Product vision
 
-Universal Business OS is a configurable, modular platform for managing business operations through one application. Rather than building separate applications for each industry, UBOS provides shared business infrastructure and industry-specific workflows selected for each business workspace.
+UDBHAV ShopOS is a configurable business operations platform for small and growing businesses. A business chooses its industry and activates the modules it needs. It then manages day-to-day operations through one application, one secure business workspace, and shared services for billing, inventory, customers, suppliers, purchases, payments, and reports.
 
-**One platform. Multiple industries. Independent workspaces. Shared business infrastructure.**
+ShopOS must not become a collection of unrelated applications. Industry workspaces must reuse common services wherever the business rules genuinely match, while retaining their own specific workflows and records where they do not.
 
-UBOS will transform the existing ShopOS repository incrementally. It must preserve working functionality and business data, avoid destructive database resets, and add capabilities through reviewed, backward-compatible changes.
+The product evolves from the existing ShopOS repository. Preserve working features, identifiers, business records, and the current React/Vite/Supabase architecture unless a documented technical review proves a change is necessary. Never rebuild from scratch or use destructive database resets.
 
-## 2. Product objectives
+## 2. Product goals
 
-1. Evolve ShopOS from a mobile-retail-focused product into a multi-industry business platform.
-2. Support the industries in Section 5 through configurable, independently maintained modules.
-3. Provide secure business and branch tenancy with backend-enforced permissions.
-4. Share billing, inventory, customer, supplier, payment, and reporting capabilities where workflows genuinely overlap.
-5. Give each business a relevant dashboard and navigation without exposing unrelated modules.
-6. Support India-first tax, payment, language, printing, and export requirements.
-7. Enable selected offline workflows with safe synchronization and explicit conflict handling.
-8. Provide a sustainable subscription model without locking businesses out of their legally or operationally required records.
-9. Allow new industries and modules to be added without restructuring the whole application.
+1. Deliver one multi-tenant platform for multiple business industries.
+2. Give each business a configurable workspace with relevant navigation, dashboards, modules, and permissions.
+3. Provide reliable shared engines for sales, billing, inventory, customers, suppliers, purchasing, payments, expenses, and reporting.
+4. Build complete industry workflows for Grocery/Kirana, Restaurant/Cafe, Clinic, Mobile Shop, Salon/Spa, and the other target industries.
+5. Enforce organization and branch isolation in PostgreSQL and trusted backend operations.
+6. Support Indian business needs such as INR, GST configuration, UPI/payment workflows, Hindi/Marathi/English, invoices, and thermal printing.
+7. Add offline workflows only when synchronization, duplicate prevention, and conflict handling are designed and tested.
+8. Provide subscription and usage controls without improperly blocking access to business records.
+9. Make new industry modules possible without redesigning the universal core.
 
 ## 3. Product principles
 
-- **Preserve and extend:** keep the existing React/Vite and Supabase foundation unless an audit demonstrates a concrete incompatibility.
-- **Configuration over duplicated apps:** use one application shell and module registry; configure each workspace instead of forking the product per industry.
-- **Shared where appropriate:** reuse engines only where data and workflow semantics match. Keep industry-specific records and rules in their own modules.
-- **Backend authority:** enforce tenant, branch, permission, tax, inventory, and payment rules in trusted database or server boundaries, not only in the UI.
-- **Auditable operations:** preserve posted financial, stock, appointment, and sensitive-record history through authorized corrections and reversals.
-- **Truthful capability states:** do not present mock, local-only, or incomplete screens as production functionality.
-- **Incremental delivery:** complete, test, document, and review each roadmap phase before beginning the next.
+- **Preserve existing work:** extend the current repository and database through reviewed, additive changes.
+- **One shared platform:** do not create duplicate billing, customer, payment, or inventory engines for every industry.
+- **Correct boundaries:** share services only when their business meaning is the same; keep industry-specific data typed and relational.
+- **Backend is authoritative:** UI visibility is not security. Enforce permissions, tenant boundaries, stock, payment, tax, and transaction rules on trusted server/database boundaries.
+- **No fake completion:** a screen, placeholder button, local demo, or mock response is not a completed feature.
+- **Audit important changes:** financial, inventory, permission, subscription, and sensitive-record actions must be traceable.
+- **Incremental delivery:** implement one logical task at a time, test it, document it, and review it before moving to the next.
+- **Safe release:** never apply hosted migrations, enable live payments, or deploy production changes without explicit approval.
 
-## 4. Users and permissions
+## 4. Target users and roles
 
-### 4.1 Personas
+### 4.1 User types
 
-- **Owner:** creates businesses and workspaces; configures industry, modules, branches, staff, settings, and subscriptions; views permitted business-wide reports.
-- **Administrator:** manages authorized business settings, users, inventory, and daily operations.
-- **Manager:** oversees assigned branches, staff, and operational approvals.
-- **Cashier:** creates bills, accepts permitted payments, and handles authorized returns.
-- **Staff / technician:** performs assigned tasks and accesses only permitted records.
-- **Industry professional:** doctor, salon professional, chef, trainer, or repair technician with role-appropriate module access.
-- **Platform administrator:** operates the SaaS platform through a separate privileged boundary, never implied by a business role.
+- **Business owner:** creates and configures a business, branches, staff, modules, billing settings, and subscription.
+- **Administrator:** manages permitted business settings and operations.
+- **Branch manager:** oversees assigned branch operations, staff, and approvals.
+- **Cashier:** creates bills and handles permitted payments and returns.
+- **Staff / technician:** performs assigned work and sees only the records needed for that work.
+- **Industry professional:** doctor, chef, salon professional, trainer, or repair technician with industry-specific permissions.
+- **Platform administrator:** manages the SaaS platform through a separate privileged access boundary.
 
-### 4.2 Authorization
+### 4.2 Permissions
 
-Predefined roles are Owner, Administrator, Manager, Cashier, Staff, and Technician. The platform must support business-defined custom roles and permissions grouped as view, create, update, delete, approve, export, and manage settings. Industry modules may define additional permissions.
+The platform must support predefined roles and business-defined custom roles. Permission actions include view, create, update, delete, approve, export, and manage settings. Permissions can be scoped to a business, branch, module, and record type where required.
 
-Permissions must be checked in the backend and database policies for every protected operation. Frontend navigation is a usability layer, not an authorization boundary. Permission changes and sensitive administrative actions must be auditable.
+All protected operations must verify the authenticated user, active business membership, role, branch assignment, and required permission on the backend. Deactivated users must lose protected access. Platform administrator privileges must never be implied by ordinary business membership.
 
-## 5. Target industries and workflows
+## 5. Supported industries
 
-| Industry | Primary workflows |
+| Industry | Main workflows |
 |---|---|
-| Grocery / Kirana | POS, barcode, loose items, units, expiry, batches, purchases |
-| Grain / Multigrain | Weight-based billing, KG/quintal units, wholesale and retail pricing, batches |
-| Mobile shop | IMEI and serial tracking, devices, accessories, warranties, repairs |
-| Salon / Spa | Appointments, services, staff, customer history, commissions, packages |
-| Doctor / Clinic | Patients, appointments, availability, queue, consultation billing, visits, prescriptions |
-| Restaurant / Cafe | Menu, tables, POS, kitchen tickets/display, order tracking, takeaway and delivery |
-| Clothing / Garment store | Size and colour variants, barcodes, inventory, returns and exchanges |
-| Pharmacy | Medicines, batches, expiry, purchases, prescription workflows and regulated sale controls |
-| Gym / Fitness centre | Memberships, renewals, attendance, trainers and payment tracking |
-| Electronics shop | Products, serials, warranty, accessories, service requests |
-| Repair / Service centre | Job cards, approvals, technicians, spare parts, status and delivery |
-| General retail | Products, POS, inventory, customers and reports |
+| Grocery / Kirana | POS, loose items, units, barcode, batches, expiry, purchases |
+| Grain / Multigrain | Weight billing, KG/quintal, batches, wholesale and retail pricing |
+| Restaurant / Cafe | Menu, tables, orders, kitchen display, tickets, reservations, billing |
+| Doctor / Clinic | Patients, practitioners, appointments, queue, visits, prescriptions, consultation billing |
+| Mobile Shop | Devices, accessories, IMEI/serial numbers, warranty, repairs, purchases, sales |
+| Salon / Spa | Services, appointments, staff, commissions, packages, customer history |
+| Clothing / Garment | Size/colour variants, barcodes, stock, sales, exchanges, returns |
+| Pharmacy | Medicines, batches, expiry, purchases, prescription-related workflows |
+| Gym / Fitness | Memberships, renewals, attendance, trainers, payment tracking |
+| Electronics | Products, serial numbers, warranties, accessories, service requests |
+| Repair / Service Centre | Job cards, approvals, technicians, spare parts, repair status, delivery |
+| General Retail | Product catalogue, POS, inventory, customers, suppliers, reports |
 
-The registry must permit future industries to be added without building a separate application.
+Industry modules must be independently testable and registered through the shared module/configuration system. Planned industry availability must be clearly distinguished from implemented functionality.
 
-## 6. Product architecture requirements
+## 6. Product architecture
 
-UBOS consists of five logical layers:
+UDBHAV ShopOS is a **modular monolith**: one application and one PostgreSQL database with explicit module boundaries. Microservices are not a default requirement.
 
-1. **Universal core:** authentication, business workspaces, business profiles, branches, users, roles, permissions, settings, notifications, and audit logging.
-2. **Shared business engines:** sales and billing, inventory, customers, suppliers, purchases, payments, expenses, financial reporting, and analytics.
-3. **Industry modules:** independently maintained workflows such as IMEI management, weight-based inventory, appointments, patient records, kitchen operations, memberships, and job cards.
-4. **Configuration engine:** industry selection, enabled modules, module dependencies, navigation, dashboard widgets, custom fields, units, billing settings, workflows, and reports.
-5. **Integration layer:** WhatsApp, UPI/payment providers, printers, GST services, exports, notifications, and accounting integrations.
+### 6.1 Universal core
 
-The existing organization represents a business tenant; existing stores represent branches. The implementation must evolve these concepts incrementally and preserve existing organization/store identifiers and data. Tenant-owned records must have a verifiable organization relationship and branch-owned records must additionally have a valid branch relationship where applicable. Database constraints must prevent cross-tenant references.
+- Authentication and user profiles
+- Business organizations/workspaces
+- Branches/stores and branch assignments
+- Memberships, roles, permissions, and invitations
+- Industry and module registry
+- Workspace configuration and module dependencies
+- Dashboard and navigation configuration
+- Business settings and audit records
+- Subscription and entitlement checks
 
-Industry modules must declare their navigation entries, dashboard widgets, capabilities, configuration needs, and dependencies. The configuration engine validates that required modules are enabled; for example, inventory-based billing requires both billing and inventory capabilities. Businesses must not see navigation for disabled or unauthorized modules.
+### 6.2 Shared business engines
 
-Use typed, relational domain models for important workflows. Do not force all industry data into one untyped universal record. Custom fields and configuration may be flexible, but must retain validation, access control, and auditability.
+- Product and service catalogue
+- Sales, billing, invoices, and credit sales
+- Inventory balances and immutable stock movements
+- Units, fractional quantities, stock receipts, adjustments, and transfers
+- Customers and customer ledgers
+- Suppliers and supplier ledgers
+- Purchase orders, receiving, and purchase returns
+- Payments, allocations, refunds, and reconciliation
+- Expenses, cash opening/closing, and financial summaries
+- Reporting and analytics
 
-## 7. Functional requirements
+### 6.3 Industry modules
+
+Industry modules add workflows such as IMEI tracking, grain weighing, batch/expiry control, restaurant KDS, clinic patient records, salon appointments, gym memberships, clothing variants, and repair job cards.
+
+### 6.4 Integration layer
+
+External integrations include payment providers, WhatsApp Business, SMS/OTP, GST-related services where appropriate, printers, scanners, and accounting exports. Each integration requires secure credentials, server-side verification, retry/idempotency handling, and an observable failure state.
+
+### 6.5 Tenant and branch data model
+
+The existing organization represents a business tenant and existing stores represent branches. Preserve existing organization/store IDs. Every tenant-owned record must have a verifiable organization relationship. Branch-owned records must also reference a branch belonging to the same organization. Database constraints and RLS must prevent cross-tenant and cross-branch access.
+
+Use relational, typed records for critical business workflows. Do not put all industry data into a single untyped JSON record.
+
+## 7. Core functional requirements
 
 ### FR-01 — Business and branch management
 
-Users can create multiple independent business workspaces; configure business name, industry, contact details, GST status, preferences, and operating hours; create multiple branches; manage branch settings; and switch only among authorized businesses and branches. Each workspace receives an independent module configuration and operational data boundary.
+A user can create and manage multiple independent business workspaces. Each workspace has its own industry, module configuration, business profile, tax preferences, branches, staff, and subscription. Users can switch only between workspaces and branches they are authorized to access.
 
-### FR-02 — User management
+### FR-02 — Onboarding
 
-Owners and authorized administrators can invite, deactivate, and assign users; select predefined or custom roles; scope users to permitted branches; and manage module-level permissions. Deactivated users must lose protected access immediately.
+Onboarding collects business name, owner details, industry, address/contact details, branch details, required modules, GST status/GSTIN where applicable, invoice preferences, currency, and accepted payment methods. Workspace, first branch, owner membership, and initial configuration must be created safely and consistently. New workspaces receive the configured three-calendar-month trial described in Section 17.
 
-### FR-03 — Sales and billing
+### FR-03 — Staff and access
 
-The shared billing engine provides fast POS flows, product/service search, cart and quantity handling, price and discount controls, configurable tax calculation, multiple and partial payments, returns/refunds, invoice generation, sales history, and supported thermal/PDF receipts. Supported payment methods include cash, UPI, card, bank transfer, and customer credit where the business enables them.
+Owners and authorized administrators can invite, deactivate, and assign staff; select predefined/custom roles; assign branch access; and manage module permissions. Permission changes and sensitive administration are auditable.
 
-All posted transactions must be stored in PostgreSQL. Financial writes must be transactional and idempotent where retries are possible. Payment status must be verified through a trusted payment source; frontend assertions alone cannot mark a payment complete.
+### FR-04 — Sales and billing
 
-### FR-04 — Inventory and purchases
+The shared billing engine supports product/service search, cart handling, fractional quantities where allowed, pricing, discounts, configured tax calculations, multiple/partial payments, customer credit where enabled, invoices, sales history, returns, refunds, and receipts.
 
-The shared inventory engine provides product catalogues, categories, variants, branch stock, stock movements, adjustments with reasons, purchases/receiving, suppliers, reorder alerts, stock valuation, and inventory reports. Stock changes must be represented by auditable movements rather than unrestricted quantity edits. Units, batch/expiry requirements, and serial/IMEI tracking are enabled by the relevant industry module.
+Financial writes must be transactional and idempotent where retries are possible. A payment must not be marked successful based only on a browser response. Preserve invoice snapshots for prices, tax, and relevant transaction details.
 
-### FR-05 — Customer management
+### FR-05 — Inventory and purchasing
 
-The platform supports customer profiles, contact details, purchase/service history, customer ledgers, outstanding balances, credit limits where enabled, notes, and communication history. Access to customer details follows business, branch, role, and sensitive-data rules.
+The shared inventory engine supports catalogues, categories, variants, branch stock, units, stock receipts, adjustments with reasons, transfers, purchase orders, receiving, supplier returns, reorder alerts, valuation, and stock reports. Stock changes must be represented through auditable movements, not arbitrary quantity edits.
 
-### FR-06 — Supplier management
+Industry modules enable additional rules such as FEFO batch allocation, expiry, fractional/weight units, or serial/IMEI tracking.
 
-The platform supports supplier profiles, contacts, purchases, supplier ledgers and balances, purchase returns, and supplier reports, with tenant and branch access controls.
+### FR-06 — Customer management
 
-### FR-07 — Financial management
+Support customer profiles, contact details, purchase/service history, customer ledger, outstanding balances, credit limits where enabled, notes, and communication history. Customer information access follows tenant, branch, role, and sensitive-data rules.
 
-The platform supports income, expenses, opening/closing cash, payment reconciliation, and financial reports. Financial calculations distinguish revenue, tax collected, refunds, cost of goods sold, and operating expenses. Any “profit” metric must identify its assumptions and must not be presented as a finalized accounting result without the required source data.
+### FR-07 — Supplier management
 
-### FR-08 — Analytics
+Support supplier profiles, contact details, purchase orders, receiving, purchase returns, supplier ledger, opening balances, payment records, outstanding balances, and supplier reports.
 
-Dashboards and reports may include daily sales, monthly revenue, expenses, estimated gross profit, outstanding payments, inventory valuation, best sellers, staff performance, and branch performance. Metrics must respect tenant/branch permissions and reconcile to source records.
+### FR-08 — Payments and refunds
 
-## 8. Industry module requirements
+Support cash, UPI, card, bank transfer, and enabled customer credit. Support partial payment allocation and refunds against confirmed original payments. Refund amounts must not exceed the refundable balance. Keep refund records append-only and idempotent. Stock restoration is a separate item-return operation and must not happen automatically merely because a payment is refunded.
+
+### FR-09 — Financial operations
+
+Support business expenses, cash opening/closing, payment reconciliation, outstanding balances, and financial reports. Reports must distinguish sales, tax, discounts, refunds, cost of goods sold, and expenses. Estimated gross profit must identify its assumptions and must not be presented as finalized accounting profit without complete source data.
+
+### FR-10 — Reporting and analytics
+
+Provide tenant- and branch-scoped dashboards and reports for sales, purchases, expenses, outstanding payments, inventory, stock movements, supplier balances, customer balances, refunds, and relevant industry KPIs. Figures must reconcile to source transactions and state the date range and scope.
+
+## 8. Industry requirements
 
 ### 8.1 Grocery / Kirana
 
-- Barcode scanning, product variants, loose-item billing, and KG/gram/litre/piece units.
-- Expiry and batch tracking, stock management, and supplier purchases.
-- Retail and wholesale pricing where configured.
+- Product catalogue, categories, barcode support, loose-item billing, and units such as KG, gram, litre, and piece.
+- Fractional stock receipts, sales, returns, and payment allocation.
+- Batch/expiry metadata, FEFO stock allocation, expired-stock blocking, quarantine, and wastage records.
+- Retail/wholesale price tiers where configured.
+- Supplier purchases, purchase orders, partial receiving, supplier payments, and supplier balances.
+- Barcode camera scanning, label printing, purchase analytics, supplier purchase returns, and supplier opening balances.
 
 ### 8.2 Grain / Multigrain
 
-- Weight-based billing in KG and quintals.
-- Grain varieties, batch inventory, supplier purchases, and stock movements.
-- Configurable wholesale and retail prices.
+- Grain varieties and product grades.
+- Weight-based billing and stock in KG, quintal, and configured units.
+- Fractional quantities, batch/lot traceability, purchases, receiving, and stock movements.
+- Retail/wholesale pricing and reports by grain/grade.
 
-### 8.3 Mobile shop
+### 8.3 Restaurant / Cafe
 
-Preserve and extend existing ShopOS mobile-retail workflows: model catalogues, IMEI/serial tracking, device and accessory inventory, warranty history, repairs, supplier purchases, and sales. IMEI and serial uniqueness rules must be defined at the appropriate business scope and enforced in the database.
+- Menu items, categories, prices, recipes/BOM, prep stations, tables, and reservations.
+- Dine-in, takeaway, and delivery order workflows.
+- Atomic order creation, item-level kitchen tickets, KDS queues, independent station progress, and order readiness based on all required tickets.
+- Billing, split payments/bills where configured, cancellation, refunds, and stock consumption.
+- Ingredient consumption and COGS snapshots through shared inventory movements.
+- Kitchen timing analytics, ticket reassignment, and operational reporting.
 
-### 8.4 Salon / Spa
+### 8.4 Doctor / Clinic
 
-Appointments, service catalogue, staff assignment, customer history, commissions, membership packages, reminders, and service billing.
+- Patient registration, branch-scoped records, practitioner profiles, schedules, and appointment calendars.
+- Check-in, queue, visit history, clinical notes, prescriptions, consultation billing, and consent records.
+- Strict least-privilege access and audit logs for patient/clinical information.
+- Retention, consent, and applicable legal/regulatory requirements must be reviewed before production use. Do not claim compliance without evidence and review.
 
-### 8.5 Doctor / Clinic
+### 8.5 Mobile Shop
 
-Patient registration, appointment scheduling, doctor availability, queue management, consultation billing, visit history, and prescriptions. Patient and clinical records require strict least-privilege access, audit logs, and secure data handling. Consent and applicable regulatory requirements must be designed before clinical records are enabled.
+- Product and model catalogue, device/accessory stock, IMEI/serial tracking, and uniqueness constraints.
+- Supplier purchases, receiving, sales billing, returns, customer records, and stock ledger.
+- Warranty registration/history, repair/service tickets, technician assignment, and repair billing.
+- Replace browser-local demo transaction storage with authoritative backend services. Existing local data must not be silently discarded; any import requires a separately reviewed migration.
 
-### 8.6 Restaurant / Cafe
+### 8.6 Salon / Spa
 
-Menu management, tables, POS, kitchen order tickets, kitchen display, order tracking, takeaway, delivery, and split bills.
+- Service catalogue, duration/pricing, appointments, staff calendars, and customer history.
+- Staff assignment, commissions, packages/memberships, reminders, service billing, payments, and reports.
 
-### 8.7 Clothing / Garment store
+### 8.7 Clothing / Garment
 
-Size/colour variants, barcode support, inventory, returns, and exchanges.
+- Size/colour variants, barcode labels/scanning, stock by variant, sales, returns, and exchanges.
+- Variant-aware purchasing, receiving, and inventory reports.
 
 ### 8.8 Pharmacy
 
-Medicine catalogue, batches, expiry, purchases, prescription-related workflows, and regulated sale restrictions. Applicable regulatory requirements must be confirmed before activating regulated workflows.
+- Medicine catalogue, batch/expiry tracking, supplier purchases, stock, billing, and prescription-related workflows.
+- Enforce applicable regulated-sale restrictions only after requirements are validated. Do not enable regulated workflows based on assumptions.
 
-### 8.9 Gym / Fitness centre
+### 8.9 Gym / Fitness
 
-Membership registration and packages, renewals, attendance, trainer assignment, payment tracking, and expiry notifications.
+- Member registration, plans, memberships, renewals, attendance, trainer assignment, payment tracking, and expiry notifications.
 
-### 8.10 Electronics shop
+### 8.10 Electronics
 
-Product catalogue, serial numbers, warranty, accessories, purchases, sales, and service requests.
+- Product catalogue, serial numbers, accessories, warranty records, purchases, sales, and service requests.
 
-### 8.11 Repair / Service centre
+### 8.11 Repair / Service Centre
 
-Job cards, repair lifecycle/status, customer approvals, technician assignment, spare parts, service history, and delivery tracking.
+- Job cards, customer issue/intake, estimates, customer approvals, technician assignment, parts consumption, status history, service billing, and delivery.
 
-### 8.12 General retail
+### 8.12 General Retail
 
-Configurable products, POS, stock, customers, and reports without irrelevant industry modules in navigation.
+- Configurable catalogue, POS, inventory, customers, suppliers, payments, and reports without irrelevant industry navigation.
 
-## 9. Industry configuration requirements
+## 9. Workspace configuration
 
-Each business configuration includes an industry identifier, enabled modules, validated module dependencies, navigation, dashboard widgets, custom fields, units, billing preferences, workflows, and report selections. The configuration belongs to the tenant and is persisted in PostgreSQL. The interface is generated from this validated configuration plus the signed-in user's permissions.
+Each workspace stores its industry, enabled modules, validated dependencies, navigation, dashboard widgets, custom fields, units, billing preferences, workflows, and report selections. The UI derives available screens from validated configuration and the signed-in user's permissions.
 
-Example navigation:
+Examples:
+- Grocery: Dashboard, Billing, Products, Inventory, Purchases, Customers, Suppliers, Reports.
+- Restaurant: Dashboard, Orders, Tables, Kitchen, Menu, Reservations, Billing, Reports.
+- Clinic: Dashboard, Appointments, Patients, Practitioners, Queue, Prescriptions, Billing, Reports.
+- Salon: Dashboard, Appointments, Services, Customers, Staff, Billing, Reports.
 
-- **Grocery:** Dashboard, Billing, Products, Inventory, Purchases, Customers, Suppliers, Reports.
-- **Salon:** Dashboard, Appointments, Services, Customers, Staff, Billing, Reports.
-- **Clinic:** Dashboard, Appointments, Patients, Doctors, Queue, Billing, Reports.
+Disabling a module must not delete its data. Changing an industry or configuration requires validation and a safe recovery strategy. Registry metadata does not itself grant permissions or prove a workflow is implemented.
 
-Changing industry or module settings must not delete existing data. Any data conversion or disabling behavior requires an explicit, reviewed migration and recovery strategy.
+## 10. India-first requirements
 
-## 10. Business onboarding
-
-Guided onboarding collects:
-
-1. Business name and owner details.
-2. Industry selection and recommended module configuration.
-3. Contact information and address.
-4. Required and optional modules, with dependencies explained.
-5. GST status, GSTIN if applicable, invoice preferences, currency, and payment methods.
-6. Owner account creation and authentication verification.
-7. Business workspace, first branch, owner membership, and industry configuration.
-
-Preserve the existing atomic organization/first-store creation RPC where practical; extend it using safe migrations. New business workspaces receive a three-calendar-month free trial. After payment is confirmed and the service is activated, ask the owner whether they want to add a business logo. Logo assets must be stored with tenant-scoped access rather than only in browser storage.
-
-## 11. Multi-tenant security
-
-- Enforce strict organization isolation and branch-level access in PostgreSQL RLS, constraints, trusted functions, and any server/API boundary.
-- Every business-owned row has a verifiable tenant relationship; branch-owned rows also have a valid branch relationship.
-- Derive access from the authenticated user, active membership, role, and branch assignment, not from client-provided IDs alone.
-- Prevent cross-tenant references with foreign keys/constraints.
-- Audit privileged actions, financial operations, role changes, and sensitive-record access.
-- Keep platform-administrator authorization separate from business membership.
-- Test allowed and denied access, including manipulated identifiers and deactivated memberships.
-- Never expose service-role or privileged credentials in browser code.
-
-## 12. India-first requirements
-
-### Currency and language
-
-- INR with Indian number formatting.
-- English, Hindi, and Marathi user interfaces.
+### Currency, language, and formatting
+- INR and Indian number formatting.
+- English, Hindi, and Marathi UI support.
+- Configurable date, time, and business timezone display.
 
 ### GST and invoices
+- GST and non-GST billing, CGST/SGST/IGST, inclusive/exclusive pricing, invoice preferences, and HSN/SAC fields where applicable.
+- Tax configuration and invoice snapshots must be explicit and auditable.
+- Never invent GST rates or present unreviewed tax logic as legal/tax advice.
 
-- GST and non-GST billing, CGST/SGST/IGST, tax-inclusive/exclusive pricing, invoice preferences, and HSN/SAC fields where applicable.
-- Tax rules must be configurable and validated against applicable current requirements. The application must not invent tax rates or legal/tax advice.
-- Preserve invoice tax snapshots and source data for auditability.
-
-### Payments and communication
-
+### Payments and communications
 - Cash, UPI, card, bank transfer, and enabled customer credit.
-- Integrate payment providers only through trusted verification and idempotent server-side handling.
-- WhatsApp invoice sharing, notifications, and payment reminders are integration capabilities, not claims of current implementation.
-- Candidate providers include Razorpay or Cashfree for payment collection, WhatsApp Business Cloud API for messaging, and an appropriate Indian SMS/OTP provider. These are options for evaluation; no provider is selected by this PRD.
-- Maps and location services are optional and should be added only if a confirmed workflow needs them.
+- Payment-provider integration must use trusted server-side verification, webhook signature checks, idempotency, and reconciliation.
+- WhatsApp invoice sharing, notifications, and payment reminders require approved WhatsApp Business API configuration and templates.
+- Provider selection is an open implementation decision; do not assume credentials or claim an integration is live.
 
 ### Printing and exports
+- Target 58mm and 80mm thermal receipts and standard PDF invoices.
+- CSV/Excel/PDF exports subject to tenant, branch, and role permissions.
+- Scanner and printer support must be tested against selected hardware.
 
-- Support target 58mm and 80mm thermal receipts and standard PDF invoices.
-- Provide Excel/CSV/PDF exports subject to permissions and tenant scope.
+## 11. Security and privacy
 
-## 13. Offline-first requirements
+- Enforce organization and branch isolation through PostgreSQL RLS, constraints, trusted RPCs, and server-side checks.
+- Derive authorization from authenticated identity and active membership; never trust client-supplied organization/branch IDs alone.
+- Prevent cross-tenant foreign-key references.
+- Keep service-role keys and provider secrets out of browser bundles.
+- Audit financial operations, privileged actions, role changes, subscription changes, and sensitive-record access.
+- Apply least privilege to customer, patient, employee, and business data.
+- Define retention, export, deletion, backup, and recovery policies.
+- Add rate limiting and abuse protection to exposed APIs/webhooks.
+- Test both allowed and denied access, including manipulated IDs, inactive memberships, and branch switching.
+- Keep platform-admin permissions separate from business roles.
 
-The PWA supports only explicitly approved offline workflows. For the POS workflows selected for offline support:
+Clinic and pharmacy features require a separate review of applicable Indian legal, privacy, consent, and sector requirements before production activation.
 
-- Store drafts and queued work in IndexedDB.
-- Assign stable unique transaction identifiers and process synchronization idempotently.
-- Show offline, pending, synced, failed, and conflict states clearly.
-- Detect conflicts; never silently overwrite conflicting financial or inventory records.
-- Preserve server authority for posted transactions, prices, permissions, tax decisions, and stock.
-- Define retry, duplicate prevention, recovery, and unsupported-operation behavior before enabling offline commit flows.
+## 12. Offline and synchronization
 
-## 14. UI and accessibility requirements
+Offline support is not assumed for every feature. Only approved workflows may work offline.
 
-- Responsive desktop/mobile application with installable PWA support.
-- Configurable, permission-aware navigation and industry-specific dashboards.
-- Global search, quick actions, accessible forms, clean tables, and fast POS interaction.
-- Light and dark themes.
-- Relevant loading, empty, success, validation, network, permission-denied, offline, and sync-conflict states.
-- Sensitive information appears only to authorized roles.
-- POS flows prioritize speed without hiding tax, payment, or transaction status.
+For approved POS/draft workflows:
+- Store drafts and queued operations in IndexedDB.
+- Assign stable transaction IDs and make synchronization idempotent.
+- Display offline, pending, synced, failed, and conflict states.
+- Retry safely and prevent duplicate invoices, payments, stock movements, or refunds.
+- Never silently overwrite conflicting financial or inventory data.
+- Server remains authoritative for permissions, posted prices, tax decisions, payments, and stock.
+- Document which actions are unavailable offline and how recovery works.
 
-## 15. Technical requirements
+## 13. User experience and accessibility
 
-Use a modular monolith: one application and one PostgreSQL database with explicit module boundaries. Do not introduce microservices unless measured product or operational needs justify them. Retain the existing compatible stack:
+- Responsive mobile, tablet, and desktop layouts; installable PWA where supported.
+- Fast POS interactions and clear transaction status.
+- Industry-appropriate dashboards, navigation, search, and quick actions.
+- Accessible forms, labels, keyboard behavior, and validation.
+- Light/dark themes.
+- Loading, empty, success, validation, permission-denied, network, offline, and sync-conflict states for important screens.
+- No dead buttons, misleading status indicators, or unexplained demo data.
 
-| Layer | Technology |
+## 14. Technical requirements
+
+Retain the existing stack unless a reviewed decision justifies a change.
+
+| Layer | Current project foundation |
 |---|---|
 | Frontend | React 19 |
 | Language | TypeScript |
-| Build system | Vite |
+| Build | Vite |
 | Styling | Tailwind CSS |
 | Backend platform | Supabase |
 | Database | PostgreSQL |
 | Authentication | Supabase Auth |
-| Database security | PostgreSQL RLS and constraints |
-| Testing | Vitest / PGlite |
+| Authorization | PostgreSQL RLS, constraints, trusted RPCs |
+| Tests | Vitest, Testing Library, PGlite |
 | Offline storage | IndexedDB for approved workflows |
 
-The current repository uses React, TypeScript, Vite, Tailwind CSS, Supabase, PostgreSQL, and Vitest/PGlite. It does not use Next.js, Prisma, or a separate application server. PostgreSQL is the source of truth for business data; browser storage must not be treated as permanent transaction storage. Continue using existing Supabase/PostgREST/RPC patterns unless the audit establishes a specific need for another trusted boundary.
+The current repository uses Supabase/PostgREST/RPC patterns. It does not require Next.js, Prisma, or a separate application server. PostgreSQL is the source of truth for business records; browser local storage is not an authoritative transaction ledger.
 
-Proposed additions are conditional, not required for Phase 1: React Router if current navigation needs a dedicated routing layer; TanStack Query for server-state caching/synchronization; React Hook Form and Zod for validated forms; Dexie.js for maintainable IndexedDB workflows; Vite PWA tooling for installability and service-worker management; Playwright for end-to-end coverage; Sentry for error monitoring; i18next for language management; and shadcn/ui/Radix only where they fit the current component system. Add each only when an approved feature needs it and after checking existing equivalents and compatibility. PDF generation, queues, scheduled jobs, and Edge Functions likewise require a concrete use case and a documented design. Do not install this list wholesale.
+Possible additions such as React Router, TanStack Query, React Hook Form, Zod, Dexie, PWA tooling, Playwright, Sentry, or i18next must be evaluated against existing equivalents and added only for an approved feature. Do not install a proposed technology list wholesale.
 
-Organize new work toward clear boundaries between the app shell, core platform, shared engines, industry modules, integrations, shared UI, and services. A possible target layout is:
+Suggested logical boundaries (not a mandatory mass refactor):
 
 ```text
 src/
-  app/          # router, providers, layouts
-  core/         # auth, tenants, branches, permissions, configuration
-  modules/      # billing, inventory, customers, suppliers, finance, reports
-  industries/   # grocery, grain, mobile-shop, salon, clinic, restaurant, etc.
-  integrations/ # payments, messaging, printing, accounting
-  shared/       # components, hooks, utilities, types
-  services/     # Supabase, offline storage, synchronization
+  app/           # application shell, routes, providers
+  core/          # auth, tenants, branches, roles, configuration
+  modules/       # billing, inventory, customers, suppliers, finance
+  industries/    # grocery, restaurant, clinic, mobile, salon, etc.
+  integrations/  # payments, messaging, printing, accounting
+  shared/        # reusable UI, types, hooks, utilities
+  services/      # Supabase, offline storage, synchronization
+supabase/
+  migrations/
+  functions/
+docs/
 ```
 
-This is a boundary guide for incremental development, not a requirement to move existing files in a large refactor. Keep modules typed, lazy-loadable where useful, and independently testable. Use Supabase Storage only for authorized files with appropriate tenant-scoped access. Use Edge Functions, database functions/RPC, or queues only where a trusted server-side boundary or asynchronous processing is needed; never trust a client-side payment status.
+Keep modules typed, testable, and independently maintainable. Do not move existing files simply to match this suggested layout.
 
-## 16. SaaS plans and trials
+## 15. SaaS subscription requirements
 
-New accounts receive a three-calendar-month free trial. The advertised Startup plan is ₹499 per month equivalent, charged annually upfront at ₹5,988 plus GST calculated using the plan's configured tax treatment. Monthly checkout is not offered. Existing plan versions, subscription rows, and invoice history are retained; other tiers remain available to platform administrators for existing plans and configuration.
+- New business workspaces receive a three-calendar-month trial as implemented in the current onboarding foundation.
+- The current first-time signup launch offer is the Startup plan: ₹499/month equivalent, billed annually at ₹5,988 plus applicable configured GST.
+- Existing plan versions, subscription records, invoices, entitlements, and payment history must be preserved.
+- Backend entitlements and usage limits must be authoritative.
+- Support verified payment, activation, renewal, cancellation, refund, and lifecycle states.
+- Do not mark payment successful from a client assertion.
+- Keep customer access to legally and operationally required records and exports when a subscription expires.
+- Current implementation notes describe additional plan infrastructure, Razorpay verification, and admin controls; hosted migration and Razorpay Test Mode verification remain release gates.
+- The customer-facing plan rollout is intentionally narrow until the product exceeds 10,000 users; do not expand public billing options without owner approval.
+- Subscription payment routing/settlement decisions must be resolved before live checkout.
 
-**Launch scope decision (15 December 2026):** expose the simple trial and Startup subscription flow to first-time business signups. Defer rolling out additional customer-facing billing rules and plan options until ShopOS exceeds 10,000 users. At that point, revisit the broader billing rollout. Existing billing records and already-built billing infrastructure must be preserved while these features are deferred.
+## 16. Current implementation baseline (21 December 2026)
 
-The prior request also requires service activation after the owner confirms payment. Subscription payment routing and settlement remain unresolved between Cashfree checkout and direct UPI; do not implement or claim verified payment until the route, merchant settlement destination, and confirmation controls are specified. Subscription enforcement must preserve access to legally required exports and customer-owned records.
+This section records repository-reported implementation status. “Implemented locally” means code/migrations/tests exist in the repository; it does **not** prove hosted Supabase deployment, external provider setup, or production readiness.
 
-## 17. Implementation roadmap
+### 16.1 Foundation and universal core
 
-Each phase is delivered, tested, documented, reviewed, and approved before the next begins.
+**Implemented locally:**
+- React/Vite/TypeScript application and Supabase/PostgreSQL foundation.
+- Organization/business and store/branch concepts, memberships, assignments, and tenant foundations.
+- Industry/module registry, typed module metadata, dependency validation, tenant workspace configuration, and registry-driven navigation.
+- Role/entitlement-aware route handling and configured dashboard widget selection.
+- Business onboarding, first branch, owner membership, trial, business/contact/address/invoice settings, GST status, and payment preferences.
+- Owner/admin-controlled configuration and validated trusted operations.
+- Private tenant-scoped logo storage workflow after paid activation.
 
-1. **Repository audit and architecture:** inspect the current application, database, RLS, local storage, reusable modules, and technical debt; deliver the audit, architecture, and implementation plan.
-2. **Universal core:** industry/module registries, module contracts/dependencies, tenant configuration, dynamic navigation, and dashboard configuration.
-3. **Business onboarding:** industry selection, profile/contact details, modules, tax/billing preferences, workspace, branch, and owner assignment.
-4. **Shared engines:** database-backed billing, inventory, customers, suppliers, purchases, payments, expenses, and reporting.
-5. **Grocery and grain:** units, weight billing, barcodes, batch/expiry, wholesale pricing, purchases.
-6. **Mobile shop and salon:** preserve/extend IMEI, serial, warranty, repair, appointments, service billing, and commissions.
-7. **Clinic, restaurant, and remaining industries:** patient/clinic workflows, kitchen/table operations, clothing variants, pharmacy, gym, electronics, and repair centre modules.
-8. **Advanced platform:** approved offline synchronization, WhatsApp and other integrations, analytics, GST enhancements, subscription automation, and performance work.
+**Still requiring release verification or extension:**
+- Apply and verify all reviewed migrations in the intended hosted Supabase project.
+- Verify real authentication provider settings and production storage policies.
+- Complete staff invitations, custom roles, branch-scoped permissions, password recovery, and broader audit coverage where not yet implemented.
+- Verify session handling, rate limits, backup/recovery, and monitoring.
 
-Phase sequencing may be refined only through documented owner approval; do not attempt all phases in one implementation session.
+### 16.2 Shared engines
 
-## 18. Acceptance criteria
+**Implemented locally in the current repository:**
+- Shared product/catalogue and branch stock reads.
+- Fractional quantities through units, receipts, adjustments, transfers, invoice posting, and returns.
+- Idempotent fractional stock return movement.
+- Partial/deferred invoice payment allocation with owner/admin settlement confirmation.
+- Append-only partial/full refund ledger against confirmed original payments, cumulative payment caps, and idempotent owner/admin operations.
+- Supplier CRUD, supplier payable ledger/payments, multi-line purchase orders, approval, partial receiving, retail/wholesale price tiers, and recipe BOM foundations.
+- Recipe-aware restaurant stock depletion and COGS snapshots.
+- Shared CRM customer records for applicable workflows.
 
-UBOS is successful when:
+**Remaining shared-engine work:**
+- Supplier purchase returns and opening balances.
+- Complete supplier receiving flows, including multi-line receiving in one batch.
+- Customer ledger and credit aging completion.
+- Business expenses and cash opening/closing.
+- Payment reconciliation across supported methods/providers.
+- Consistent refund/return reporting and financial summaries.
+- Reorder, valuation, purchase, and profitability analytics with documented calculation rules.
+- Broader end-to-end testing across branches and concurrent users.
 
-1. Users can create multiple independent business workspaces and branches.
-2. Each business selects an industry and receives its configured modules and relevant navigation.
-3. Modules can be enabled/disabled with dependency validation and without data loss.
-4. Shared engines persist transactions and operational records in PostgreSQL.
-5. Inventory is branch-aware and all stock movements are auditable.
-6. Customers, suppliers, staff, branches, and transactions are tenant-isolated.
-7. Backend permissions prevent unauthorized actions and cross-tenant access.
-8. Existing mobile-shop functionality continues to work through its industry module.
-9. Financial operations are transactional, idempotent where needed, and auditable.
-10. Approved offline operations synchronize without silent conflicts or duplicate transactions.
-11. GST configuration is validated for supported invoice scenarios without invented rates.
-12. New industries can be added through module/configuration work without rebuilding the universal core.
+### 16.3 Grocery / Kirana
 
-## 19. Development governance and release rules
+**Implemented locally:**
+- Product catalogue and branch stock.
+- Fractional stock receipts, billing, returns, and payment allocation.
+- Batch/expiry metadata, FEFO allocation, expired-stock blocking, quarantine, wastage, and movement history.
+- Retail/wholesale price tiers.
+- Supplier records, payables, purchase orders, approvals, and partial receiving.
 
-- Never rebuild the application from scratch or delete working functionality.
-- Never reset the production database; preserve existing data.
-- Use reviewed, incremental, backward-compatible migrations.
-- Do not present mock/local-only workflows as complete production features.
-- Do not invent GST rates, transaction/business data, subscription prices, or unresolved business rules.
-- Test new modules, tenant isolation, permissions, and existing flows; fix regressions before continuing.
-- Document architecture decisions, migrations, tests, risks, and open decisions.
-- At each phase end, report implementation, files, database changes, tests/results, remaining work, risks, and decisions requiring approval; then stop until the owner approves the next phase.
+**Remaining:**
+- Supplier purchase returns and opening balances.
+- Camera barcode scanning and barcode label printing.
+- Multi-line purchase receiving in one batch.
+- Richer purchase, stock, and supplier analytics.
+- Full end-to-end QA of critical workflows.
 
-## 20. Open decisions
+### 16.4 Restaurant / Cafe
 
-Resolve these before implementing dependent workflows:
+**Implemented locally:**
+- Menu records linked to shared inventory products.
+- Branch tables and reservations with server-side capacity/overlap protection.
+- Atomic order creation.
+- Item-level KDS tickets generated by prep-station snapshot.
+- Independent station ticket progression and aggregate order readiness.
+- Serving/cancelling order lifecycle handling.
+- Serving posts shared invoice and recipe ingredient stock deduction.
 
-- User-facing brand: ShopOS, Universal Business OS, or both.
-- Pricing, limits, add-ons, and how the prior ₹499 annual-billing proposal maps to the four tiers.
-- Subscription payment route, settlement destination, manual confirmation authority, and renewal rules.
-- Payment, messaging, OTP, hosting, PDF, PWA, and monitoring providers; evaluate Razorpay, Cashfree, and direct UPI against the approved subscription and transaction requirements before selection.
-- Which optional client libraries provide enough value to add, based on the current repository and approved feature work.
-- Industry/module launch order where dependencies or regulatory requirements require reprioritization.
-- Clinic/pharmacy regulatory scope, consent requirements, data retention, and role model.
-- GST invoice/tax behaviors, costing and profit definitions, returns/refund allocation, customer credit rules, and branch-specific tax/invoice policy.
-- Supported printer/scanner hardware and integration method.
-- Offline transaction types, conflict-resolution policies, and synchronization guarantees.
-- Data retention, deletion/export, backups, recovery objectives, and audit-log retention.
+**Remaining:**
+- Kitchen timing analytics and ticket reassignment.
+- Complete cancellation, refund, split bill/payment, and edge-case workflows as required.
+- End-to-end concurrency and operational QA.
+- Confirm delivery/takeaway workflow completeness against release scope.
 
-## 21. Current repository baseline
+### 16.5 Clinic
 
-The repository currently contains a Vite/React frontend, Supabase Auth client services, organization/store services, a PostgreSQL foundation migration with RLS, seed fixtures, PGlite tests, a seven-day organization-trial migration, and mobile-retail UI flows. The database foundation includes profiles, organizations, memberships, stores, store assignments, platform administrators, and organization subscriptions.
+**Implemented locally:**
+- Branch-scoped patient registration.
+- Shared CRM customer creation for patient identity.
+- Appointments and check-in.
+- Prescriptions with restricted owner/admin reads and writes.
 
-The current onboarding choices and principal dashboard workflows remain mobile-retail-specific. Inventory, sales, stock receipts, finance partners, and shop/staff settings are persisted in browser local storage, not as shared PostgreSQL business records. The current local storage keys are not scoped by organization or branch. There is no industry registry, module configuration engine, database-backed billing/inventory/customer engine, audit log for domain operations, or production offline synchronization. The live Supabase migration state must be verified separately; repository migrations are not evidence that the hosted database has applied them.
+**Remaining:**
+- Practitioner management and availability calendars.
+- Clinical notes and visit history.
+- Consultation billing.
+- Consent records and patient-facing privacy workflows.
+- Security, retention, and legal/regulatory review before production use.
+
+### 16.6 Mobile Shop and Salon
+
+**Current baseline:** important mobile-retail workflows still include browser-local demo data and are not yet an authoritative server-backed stock/sales ledger. Salon is not a complete operational module.
+
+**Remaining Mobile Shop:**
+- Backend-backed product and device inventory.
+- IMEI/serial tracking and database uniqueness.
+- Purchases, receiving, sales billing, returns, and stock ledger.
+- Warranty history and repair/service tickets.
+- Customer/supplier links, payments, and reports.
+- Safe migration/import plan for any existing local demo records.
+
+**Remaining Salon / Spa:**
+- Service catalogue and pricing.
+- Appointments and calendars.
+- Staff scheduling and assignment.
+- Customer history, packages, memberships, and commissions.
+- Service billing, payments, and reports.
+
+### 16.7 Other industries
+
+Grain, Clothing, Pharmacy, Gym, Electronics, Repair/Service Centre, and General Retail require implementation and integration against the shared engines. Their screens must not be treated as complete until the relevant backend workflows, permissions, migrations, and tests exist.
+
+### 16.8 Advanced platform and production readiness
+
+Remaining platform-wide work includes:
+- Staff invitation and full custom permission management.
+- Notifications and communication preferences.
+- Approved offline queue and synchronization.
+- WhatsApp Business integration and template handling.
+- GST/invoice validation and configuration completion.
+- Printer/scanner integrations and device QA.
+- Accounting exports.
+- Subscription Test Mode and lifecycle verification.
+- Hosted migrations, security review, backup/recovery, monitoring, performance, end-to-end testing, and production smoke tests.
+
+No statement in this PRD confirms that hosted migrations have been applied, live payment providers are configured, or production deployment is complete.
+
+## 17. Implementation roadmap and work order
+
+Development follows this order. Each item is completed, tested, documented, and reviewed before moving on. The implementation plan and task checklist must be updated with evidence.
+
+### Phase 0 — Repository and release verification
+1. Inspect latest main and confirm the working tree/repository state.
+2. Install dependencies and run tests, typecheck, lint, and production build.
+3. Fix existing failures and record exact outputs.
+4. Review migration order, schema assumptions, RLS, and current hosted-vs-local verification limits.
+5. Confirm no working functionality or data is removed.
+
+### Phase 1 — Finish shared business engine
+1. Customer ledger and outstanding/credit balance workflows.
+2. Supplier opening balances and purchase returns.
+3. Complete purchase order receiving and stock posting.
+4. Expenses and cash opening/closing.
+5. Payment reconciliation and refund/return reporting.
+6. Financial, inventory, supplier, and customer reports.
+7. Add transaction, permission, tenant, branch, idempotency, and concurrency tests.
+
+### Phase 2 — Finish Grocery / Kirana
+1. Camera barcode scanning.
+2. Barcode label printing.
+3. Supplier purchase returns and opening balances.
+4. Multi-line purchase receiving.
+5. Purchase and inventory analytics.
+6. Full workflow QA.
+
+### Phase 3 — Finish Restaurant / Cafe
+1. Kitchen timing analytics.
+2. Ticket reassignment with audit history.
+3. Complete billing, payment, cancellation, refund, and order edge cases.
+4. Verify takeaway/delivery scope.
+5. KDS, stock, and concurrent-order QA.
+
+### Phase 4 — Finish Clinic
+1. Practitioner records and branch assignments.
+2. Availability and appointment calendars.
+3. Clinical notes and visit history.
+4. Consultation billing.
+5. Consent and patient privacy workflows.
+6. Security and legal/regulatory review before release.
+
+### Phase 5 — Build Mobile Shop backend
+1. Server-backed catalogue and device inventory.
+2. IMEI/serial tracking and uniqueness.
+3. Purchases, receiving, sales, returns, and stock ledger.
+4. Warranty records and repair jobs.
+5. Customer/supplier/payment/report integration.
+6. Safe handling of existing local demo data and end-to-end QA.
+
+### Phase 6 — Build Salon / Spa
+1. Service catalogue and pricing.
+2. Appointments and calendars.
+3. Staff schedules and assignments.
+4. Customer history, packages, memberships, and commissions.
+5. Billing, payments, reminders, and reports.
+6. End-to-end QA.
+
+### Phase 7 — Build remaining industry workspaces
+1. Grain / Multigrain.
+2. Clothing / Garment.
+3. Pharmacy, subject to regulatory review.
+4. Gym / Fitness.
+5. Electronics.
+6. Repair / Service Centre.
+7. General Retail.
+8. Connect every workflow to shared engines and test industry-specific rules.
+
+### Phase 8 — Complete universal platform
+1. Staff invitations and deactivation.
+2. Custom roles and permission editor.
+3. Branch-scoped access and approval workflows.
+4. Password recovery and session handling.
+5. Audit logs and notifications.
+6. Dashboard/report configuration.
+7. Approved offline workflows and synchronization.
+
+### Phase 9 — Integrations
+1. WhatsApp Business Cloud API.
+2. Payment providers and webhook verification.
+3. GST and invoice integrations/configuration.
+4. Thermal printers and barcode scanners.
+5. Accounting exports.
+6. Provider sandbox tests and failure/retry handling.
+
+### Phase 10 — Subscription and production release
+1. Verify trial and Startup entitlements.
+2. Test payment, activation, renewal, cancellation, and refund in Test Mode.
+3. Review and apply hosted migrations only after explicit approval.
+4. Complete tenant/branch security and privacy testing.
+5. Verify backups, restore process, monitoring, and operational alerts.
+6. Run complete unit, integration, database, and end-to-end tests.
+7. Complete performance/accessibility checks and production smoke tests.
+8. Deploy only after explicit production approval.
+
+## 18. Definition of done
+
+A feature is complete only when all applicable points are satisfied:
+
+- Existing implementation and dependencies were inspected first.
+- The frontend workflow is usable on supported screen sizes.
+- Backend/API and database operations are real, validated, and connected.
+- Tenant, branch, role, and permission checks are enforced server-side.
+- Financial and stock operations are transactional and idempotent where needed.
+- Audit history and error states exist for important operations.
+- Loading, empty, success, validation, and failure states are handled.
+- Unit/integration/database tests cover success, failure, unauthorized access, and important edge cases.
+- Typecheck, lint, and production build pass, or any known pre-existing warning is documented.
+- Documentation and implementation checklist are updated.
+- No unrelated working feature regresses.
+
+A UI-only screen, hardcoded sample, browser-local demo, or unverified external integration must be labelled as incomplete/demo.
+
+## 19. Development and Git governance
+
+- Work from the latest approved repository state.
+- Use a dedicated feature or documentation branch for each change.
+- Keep commits focused and descriptive.
+- Do not push unreviewed work directly to `main`.
+- Open a pull request with summary, files changed, migration impact, tests, and risks.
+- Do not merge a pull request without explicit owner approval.
+- Never run destructive production migrations or reset production data.
+- Do not use live payment credentials or production provider actions during development.
+- At each task/phase end, report what was already present, what changed, exact files/migrations, actual test results, remaining work, and the next proposed task.
+- Stop at approval gates where production, financial, privacy, or irreversible actions are involved.
+
+## 20. Open product and release decisions
+
+The following decisions must be confirmed before dependent implementation:
+- Exact launch industry order and the first production-ready industry set.
+- GST invoice edge cases, tax configuration ownership, and branch-specific tax rules.
+- Customer credit policy, refund approval rules, supplier settlement rules, and cash reconciliation.
+- Selected payment provider(s), settlement destination, and subscription checkout route.
+- WhatsApp provider setup, message templates, and consent/opt-out policy.
+- Printer/scanner hardware and supported connection methods.
+- Offline transaction scope and conflict-resolution rules.
+- Clinic and pharmacy legal/regulatory scope, consent, retention, and access requirements.
+- Data retention/deletion/export policy, backup frequency, recovery objectives, and audit retention.
+- Hosting, monitoring, and production support arrangements.
+
+Do not invent decisions or encode assumptions in database schema. Record approved decisions in the relevant documentation before implementation.
+
+## 21. Success criteria
+
+UDBHAV ShopOS is ready for its intended production scope when:
+1. A business can onboard, configure its industry, create branches, and manage staff securely.
+2. Enabled modules appear correctly and disabled modules cannot be accessed directly.
+3. Shared engines support real, persistent business workflows.
+4. Industry workspaces perform their complete target workflows without disconnected demo data.
+5. No tenant or branch can access another tenant's or unauthorized branch's records.
+6. Financial, payment, inventory, and refund records reconcile to source transactions.
+7. Offline workflows, if enabled, prevent duplicate posting and silent conflicts.
+8. Integrations are verified in sandbox and then explicitly approved for production.
+9. Database migrations, backups, monitoring, security, and recovery procedures are verified.
+10. Critical tests and production smoke tests pass, and release limitations are documented.
+
+---
+
+**Document authority:** This PRD defines product requirements and target behavior. `docs/implementation-plan.md`, `docs/tasks.md`, and `docs/AUDIT.md` track repository progress and evidence. If implementation status differs from this target, report the gap; do not silently rewrite the requirement as completed.
