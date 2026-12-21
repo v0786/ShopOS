@@ -367,7 +367,7 @@ REVOKE ALL ON FUNCTION public.post_stock_receipt_with_batches(uuid,uuid,text,uui
 GRANT EXECUTE ON FUNCTION public.post_stock_receipt_with_batches(uuid,uuid,text,uuid,text,date,text,uuid,text,jsonb,jsonb,jsonb) TO authenticated;
 
 
--- Returned, transferred-in and manually adjusted stock is quarantined until a
+-- Returned and manually adjusted stock is quarantined until a
 -- manager confirms its provenance/expiry. This prevents unknown-expiry food
 -- stock from becoming saleable merely because it entered the branch ledger.
 CREATE OR REPLACE FUNCTION public.release_stock_batch(
@@ -402,7 +402,7 @@ BEGIN
   IF v_batch.remaining_quantity <= 0 THEN
     RAISE EXCEPTION 'An empty batch cannot be released' USING ERRCODE = '23514';
   END IF;
-  IF v_batch.source_type NOT IN ('return','transfer_in','adjustment') OR v_batch.is_sellable THEN
+  IF v_batch.source_type NOT IN ('return','adjustment') OR v_batch.is_sellable THEN
     RAISE EXCEPTION 'Only quarantined return, transfer or adjustment batches can be released' USING ERRCODE = '23514';
   END IF;
   IF p_manufactured_on IS NOT NULL AND p_expires_on IS NOT NULL
