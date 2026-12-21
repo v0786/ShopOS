@@ -19,6 +19,11 @@ export type GroceryStockBatch = {
   expires_on: string | null
   received_at: string
 }
+export type GrocerySupplier = { id: string; name: string; phone: string; email: string; address: string; gstin: string; is_active: boolean }
+export type GroceryPurchaseOrderLine = { id: string; product_id: string; product_name_snapshot: string; quantity_ordered: number; quantity_received: number; unit_cost: number }
+export type GroceryPurchaseOrder = { id: string; supplier_id: string; order_number: string; status: 'draft'|'approved'|'partially_received'|'received'|'cancelled'; expected_on: string|null; notes: string; created_at: string; lines: GroceryPurchaseOrderLine[] }
+export type GroceryPriceTier = { id: string; product_id: string; tier_code: 'retail'|'wholesale'; minimum_quantity: number; unit_price: number }
+
 export type RestaurantMenuItem = {
   id: string; organization_id: string; name: string; category: string; price: number; inventory_product_id: string | null;
   prep_station: string; is_available: boolean; created_at: string
@@ -57,6 +62,79 @@ export const industryService = {
     listProducts: productService.listForOrganization,
     createProduct: (input: CreateProductInput) => productService.create(input),
     receiveStock: stockIntakeService.postReceipt,
+    async listSuppliers(organizationId: string): Promise<GrocerySupplier[]> {
+      const { data, error } = await supabase.from('suppliers')
+        .select('id,name,phone,email,address,gstin,is_active')
+        .eq('organization_id',organizationId).eq('is_active',true).order('name')
+      if(error) throw error
+      return (data||[]) as GrocerySupplier[]
+    },
+    async createSupplier(input: { organizationId: string; name: string; phone?: string; email?: string; address?: string; gstin?: string }): Promise<void> {
+      const { error } = await supabase.from('suppliers').insert({
+        organization_id:input.organizationId,name:input.name.trim(),phone:input.phone?.trim()||'',
+        email:input.email?.trim()||'',address:input.address?.trim()||'',gstin:input.gstin?.trim().toUpperCase()||'',
+      })
+      if(error) throw error
+    },
+    async listPurchaseOrders(organizationId: string, storeId: string): Promise<GroceryPurchaseOrder[]> {
+      const { data, error } = await supabase.from('purchase_orders')
+        .select('id,supplier_id,order_number,status,expected_on,notes,created_at')
+        .eq('organization_id',organizationId).eq('store_id',storeId)
+        .order('created_at',{ascending:false}).limit(100)
+      if(error) throw error
+      const orders=(data||[]) as Omit<GroceryPurchaseOrder,'lines'>[]
+      if(!orders.length) return []
+      const {data: lines,error: lineError}=await supabase.from('purchase_order_lines')
+        .select('id,purchase_order_id,product_id,product_name_snapshot,quantity_ordered,quantity_received,unit_cost')
+        .eq('organization_id',organizationId).eq('store_id',storeId)
+        .in('purchase_order_id',orders.map(order=>order.id))
+      if(lineError) throw lineError
+      const byOrder=new Map<string,GroceryPurchaseOrderLine[]>()
+      for(const line of lines||[]){
+        const rows=byOrder.get(line.purchase_order_id)||[]
+        rows.push({...line,quantity_ordered:Number(line.quantity_ordered),quantity_received:Number(line.quantity_received),unit_cost:Number(line.unit_cost)})
+        byOrder.set(line.purchase_order_id,rows)
+      }
+      return orders.map(order=>({...order,lines:byOrder.get(order.id)||[]})) as GroceryPurchaseOrder[]
+    },
+    async createPurchaseOrder(input: { organizationId:string; storeId:string; supplierId:string; orderNumber:string; expectedOn?:string; notes?:string; lines:{product_id:string;quantity:number;unit_cost:number}[] }): Promise<string> {
+      const {data,error}=await supabase.rpc('create_purchase_order',{
+        p_organization_id:input.organizationId,p_store_id:input.storeId,p_supplier_id:input.supplierId,
+        p_order_number:input.orderNumber.trim(),p_expected_on:input.expectedOn||null,p_notes:input.notes||'',p_lines:input.lines,
+      })
+      if(error) throw error
+      return data as string
+    },
+    async approvePurchaseOrder(organizationId:string,storeId:string,orderId:string):Promise<void>{
+      const {error}=await supabase.rpc('approve_purchase_order',{p_organization_id:organizationId,p_store_id:storeId,p_order_id:orderId})
+      if(error) throw error
+    },
+    async receivePurchaseOrder(input:{organizationId:string;storeId:string;orderId:string;invoiceNumber:string;invoiceDate:string;idempotencyKey:string;lines:{product_id:string;quantity:number;unit_cost?:number;batch_code?:string;supplier_lot?:string;manufactured_on?:string;expires_on?:string}[]}):Promise<{receipt_id:string;duplicate:boolean;status:string}>{
+      const {data,error}=await supabase.rpc('receive_purchase_order',{
+        p_organization_id:input.organizationId,p_store_id:input.storeId,p_order_id:input.orderId,
+        p_invoice_number:input.invoiceNumber.trim(),p_invoice_date:input.invoiceDate,
+        p_idempotency_key:input.idempotencyKey,
+        p_lines:input.lines.map(line=>({product_id:line.product_id,quantity:line.quantity,unit_cost:line.unit_cost})),
+        p_batch_details:input.lines.map(line=>({product_id:line.product_id,batch_code:line.batch_code||'',supplier_lot:line.supplier_lot||'',manufactured_on:line.manufactured_on||null,expires_on:line.expires_on||null})),
+      })
+      if(error) throw error
+      return data as {receipt_id:string;duplicate:boolean;status:string}
+    },
+    async listPriceTiers(organizationId:string,storeId:string):Promise<GroceryPriceTier[]>{
+      const {data,error}=await supabase.from('product_price_tiers')
+        .select('id,product_id,tier_code,minimum_quantity,unit_price')
+        .eq('organization_id',organizationId).eq('store_id',storeId)
+        .order('product_id').order('tier_code').order('minimum_quantity')
+      if(error) throw error
+      return (data||[]).map(row=>({...row,minimum_quantity:Number(row.minimum_quantity),unit_price:Number(row.unit_price)})) as GroceryPriceTier[]
+    },
+    async savePriceTier(input:{organizationId:string;storeId:string;productId:string;tierCode:'retail'|'wholesale';minimumQuantity:number;unitPrice:number}):Promise<void>{
+      const {error}=await supabase.from('product_price_tiers').upsert({
+        organization_id:input.organizationId,store_id:input.storeId,product_id:input.productId,
+        tier_code:input.tierCode,minimum_quantity:input.minimumQuantity,unit_price:input.unitPrice,
+      },{onConflict:'organization_id,store_id,product_id,tier_code,minimum_quantity'})
+      if(error) throw error
+    },
     async listBatches(organizationId: string, storeId: string): Promise<GroceryStockBatch[]> {
       const { data, error } = await supabase.from('stock_batches')
         .select('id,product_id,receipt_id,batch_code,supplier_lot,is_sellable,source_type,received_quantity,remaining_quantity,unit_cost,manufactured_on,expires_on,received_at')
