@@ -37,6 +37,37 @@ CREATE INDEX stock_batches_expiry_idx
   ON public.stock_batches (organization_id, store_id, expires_on)
   WHERE remaining_quantity > 0 AND expires_on IS NOT NULL;
 
+-- Transfer allocations preserve the exact source lot and expiry at the destination.
+CREATE TABLE public.stock_batch_transfer_allocations (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  organization_id uuid NOT NULL,
+  transfer_id uuid NOT NULL,
+  source_store_id uuid NOT NULL,
+  destination_store_id uuid NOT NULL,
+  product_id uuid NOT NULL,
+  source_batch_id uuid NOT NULL REFERENCES public.stock_batches(id) ON DELETE RESTRICT,
+  destination_batch_id uuid REFERENCES public.stock_batches(id) ON DELETE RESTRICT,
+  batch_code text NOT NULL DEFAULT '',
+  supplier_lot text NOT NULL DEFAULT '',
+  is_sellable boolean NOT NULL,
+  quantity numeric(14,3) NOT NULL CHECK (quantity > 0),
+  unit_cost numeric(14,4) NOT NULL CHECK (unit_cost >= 0),
+  manufactured_on date,
+  expires_on date,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  FOREIGN KEY (organization_id, source_store_id, transfer_id)
+    REFERENCES public.stock_transfers(organization_id, source_store_id, id) ON DELETE RESTRICT,
+  FOREIGN KEY (organization_id, destination_store_id)
+    REFERENCES public.stores(organization_id, id) ON DELETE RESTRICT,
+  FOREIGN KEY (organization_id, product_id)
+    REFERENCES public.products(organization_id, id) ON DELETE RESTRICT
+);
+CREATE INDEX stock_batch_transfer_allocations_pending_idx
+  ON public.stock_batch_transfer_allocations(organization_id, transfer_id, destination_store_id, product_id)
+  WHERE destination_batch_id IS NULL;
+REVOKE ALL ON public.stock_batch_transfer_allocations FROM PUBLIC, anon, authenticated;
+
+
 ALTER TABLE public.stock_batches ENABLE ROW LEVEL SECURITY;
 CREATE POLICY stock_batches_branch_read ON public.stock_batches
   FOR SELECT TO authenticated
@@ -135,6 +166,8 @@ DECLARE
   v_needed numeric(14,3);
   v_take numeric(14,3);
   v_batch record;
+  v_destination_store_id uuid;
+  v_destination_batch_id uuid;
   v_include_expired boolean := false;
 BEGIN
   IF NEW.movement_type = 'receipt' AND NEW.source_type = 'stock_receipt' THEN
@@ -148,7 +181,7 @@ BEGIN
     v_include_expired := NEW.movement_type = 'adjustment';
 
     FOR v_batch IN
-      SELECT id, remaining_quantity
+      SELECT id, remaining_quantity, batch_code, supplier_lot, is_sellable, unit_cost, manufactured_on, expires_on
       FROM public.stock_batches
       WHERE organization_id = NEW.organization_id
         AND store_id = NEW.store_id
@@ -165,6 +198,23 @@ BEGIN
     LOOP
       EXIT WHEN v_needed <= 0;
       v_take := least(v_needed, v_batch.remaining_quantity);
+      IF NEW.movement_type = 'transfer_out' THEN
+        SELECT destination_store_id INTO v_destination_store_id
+        FROM public.stock_transfers
+        WHERE organization_id=NEW.organization_id
+          AND source_store_id=NEW.store_id AND id=NEW.source_id;
+        IF v_destination_store_id IS NULL THEN
+          RAISE EXCEPTION 'Transfer record not found for batch allocation' USING ERRCODE = '23503';
+        END IF;
+        INSERT INTO public.stock_batch_transfer_allocations (
+          organization_id,transfer_id,source_store_id,destination_store_id,product_id,
+          source_batch_id,batch_code,supplier_lot,is_sellable,quantity,unit_cost,manufactured_on,expires_on
+        ) VALUES (
+          NEW.organization_id,NEW.source_id,NEW.store_id,v_destination_store_id,NEW.product_id,
+          v_batch.id,v_batch.batch_code,v_batch.supplier_lot,v_batch.is_sellable,v_take,
+          v_batch.unit_cost,v_batch.manufactured_on,v_batch.expires_on
+        );
+      END IF;
       UPDATE public.stock_batches
       SET remaining_quantity = remaining_quantity - v_take
       WHERE id = v_batch.id;
@@ -179,7 +229,36 @@ BEGIN
       RAISE EXCEPTION 'Insufficient unexpired batch stock; expired stock cannot be sold or transferred'
         USING ERRCODE = '23514';
     END IF;
-  ELSIF NEW.quantity_delta > 0 AND NEW.movement_type IN ('return','adjustment','transfer_in') THEN
+  ELSIF NEW.quantity_delta > 0 AND NEW.movement_type = 'transfer_in' THEN
+    FOR v_batch IN
+      SELECT * FROM public.stock_batch_transfer_allocations
+      WHERE organization_id=NEW.organization_id AND transfer_id=NEW.source_id
+        AND destination_store_id=NEW.store_id AND product_id=NEW.product_id
+        AND destination_batch_id IS NULL
+      ORDER BY id
+      FOR UPDATE
+    LOOP
+      INSERT INTO public.stock_batches (
+        organization_id,store_id,product_id,batch_code,supplier_lot,is_sellable,
+        source_type,source_id,received_quantity,remaining_quantity,unit_cost,
+        manufactured_on,expires_on,received_at,created_by
+      ) VALUES (
+        NEW.organization_id,NEW.store_id,NEW.product_id,v_batch.batch_code,v_batch.supplier_lot,v_batch.is_sellable,
+        'transfer_in',NEW.source_id,v_batch.quantity,v_batch.quantity,v_batch.unit_cost,
+        v_batch.manufactured_on,v_batch.expires_on,NEW.created_at,NEW.actor_id
+      ) RETURNING id INTO v_destination_batch_id;
+      UPDATE public.stock_batch_transfer_allocations
+      SET destination_batch_id=v_destination_batch_id
+      WHERE id=v_batch.id;
+    END LOOP;
+    IF NOT EXISTS (
+      SELECT 1 FROM public.stock_batch_transfer_allocations
+      WHERE organization_id=NEW.organization_id AND transfer_id=NEW.source_id
+        AND destination_store_id=NEW.store_id AND product_id=NEW.product_id
+    ) THEN
+      RAISE EXCEPTION 'Source batch provenance is missing for this transfer' USING ERRCODE = '23514';
+    END IF;
+  ELSIF NEW.quantity_delta > 0 AND NEW.movement_type IN ('return','adjustment') THEN
     INSERT INTO public.stock_batches (
       organization_id, store_id, product_id, batch_code, supplier_lot,
       source_type, source_id, received_quantity, remaining_quantity,
