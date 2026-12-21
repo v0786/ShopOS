@@ -245,6 +245,32 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
     await db.exec(fractionalReturnsPaymentsMigration)
   }, 30_000)
 
+  describe('Universal industry and fractional transaction foundations', () => {
+    it('installs fractional return, payment allocation, restaurant and clinic records', async () => {
+      const schema = await db.query(`
+        SELECT
+          to_regclass('public.restaurant_menu_items') IS NOT NULL AS restaurant_menu,
+          to_regclass('public.restaurant_orders') IS NOT NULL AS restaurant_orders,
+          to_regclass('public.clinic_patients') IS NOT NULL AS clinic_patients,
+          to_regclass('public.clinic_appointments') IS NOT NULL AS clinic_appointments,
+          to_regclass('public.clinic_prescriptions') IS NOT NULL AS clinic_prescriptions,
+          to_regprocedure('public.create_sale_return_quantity(uuid,uuid,uuid,text,uuid,text,jsonb)') IS NOT NULL AS fractional_returns,
+          to_regprocedure('public.allocate_sale_payment(uuid,uuid,uuid,uuid,text,text,numeric,text)') IS NOT NULL AS payment_allocation,
+          to_regprocedure('public.create_sale_quantity(uuid,uuid,uuid,text,text,text,text,text,text,uuid,text,jsonb,jsonb)') IS NOT NULL AS fractional_sales
+      `)
+      expect(schema.rows[0]).toEqual({
+        restaurant_menu: true, restaurant_orders: true,
+        clinic_patients: true, clinic_appointments: true, clinic_prescriptions: true,
+        fractional_returns: true, payment_allocation: true, fractional_sales: true,
+      })
+      const quantityType = await db.query(`
+        SELECT data_type FROM information_schema.columns
+        WHERE table_schema='public' AND table_name='sale_lines' AND column_name='quantity'
+      `)
+      expect(quantityType.rows[0]?.data_type).toBe('numeric')
+    })
+  })
+
   describe('Self-service Onboarding (create_organization_with_store)', () => {
     it('allows an authenticated user to create an organization and first store atomically', async () => {
       // Create user in auth.users first
