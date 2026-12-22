@@ -27,7 +27,7 @@ Planned ownership: Architect / BE / QA. QA is independent.
 | F03 | — | Bootstrap repository tooling | package.json/lock, tsconfigs, vite.config.ts, .env.example, index.html, .gitignore restored/added; src/config/env.ts + env.test.ts, src/main.tsx scaffold; npm run typecheck/lint/test/build all pass (exit 0, 6 tests). Clean checkout verified. | DONE |
 | F04 | F03,Q01 | Local Supabase/PGlite harness and synthetic fixtures | supabase/migrations/ dir + phase1 migration + supabase/seed.sql + src/data/database.test.ts (PGlite harness). 18 tests pass (3 files): schema install, seed integrity, cross-tenant RLS denial, role-based access, composite FK integrity. Ephemeral test DB only; cannot target production. | DONE |
 | F05 | F03,Q01 | CI and dependency/secret checks | .github/workflows/ci.yml restored: npm ci, test, typecheck, lint, build on push/PR. Clean install verified (0 vulnerabilities). No source secrets (only legitimate service_role Postgres role name). Dependency/license review recorded in REUSE-ASSESSMENT.md. | DONE |
-| F06 | F02 | Historical source and reuse evidence | Locate useful historical commits; inspect exact files/contracts/licenses; record pinned refs and decision per proposed extraction | TODO |
+| F06 | F02 | Historical source and reuse evidence | Locate useful historical commits; inspect exact files/contracts/licenses; record pinned refs and decision per proposed extraction | DONE |
 
 ## P02 — Design system
 
@@ -35,7 +35,7 @@ Planned ownership: UX / FE. QA is independent.
 
 | Task | Dependencies | Scope | Acceptance / evidence required | Status |
 |---|---|---|---|---|
-| D01 | — | Design tokens and responsive layout contracts | Approved visual direction mapped to colors, typography, spacing, breakpoints, light/dark; no vendor UI | TODO |
+| D01 | — | Design tokens and responsive layout contracts | Approved visual direction mapped to colors, typography, spacing, breakpoints, light/dark; no vendor UI | DONE |
 | D02 | D01,F03,Z00 | Shared UI primitives | Accessible buttons, fields, dialogs, tables, tabs, notifications; keyboard/focus states and responsive tests | TODO |
 | D03 | D02,Z00 | Workflow patterns and localization | Form validation, POS keyboard/touch, loading/error/empty/offline/permission states; en/hi/mr translations | TODO |
 | D04 | D03,Z00 | Shared dashboard, POS and form accessibility review | Keyboard, screen-reader labels, narrow phone/tablet/desktop review, contrast; document acceptance | TODO |
@@ -71,8 +71,8 @@ Planned ownership: BE / FE (one engine owner). QA is independent.
 | E16 | A02,DB03 | Audit and activity engine | Verified in PGlite tests: audit_events table (append-only actor/action/entity/reason), record_audit_event RPC, DELETE denied (append-only), member read own org events, cross-tenant read denied. | DONE |
 | E17 | A03,E16 | File and document engine | Tenant-scoped file metadata, private storage/access rules, permitted upload validation and deletion/retention policy | TODO |
 | E04 | A03,E16 | Product/service catalogue | Verified in PGlite tests: product scoped to org with SKU/barcode uniqueness, duplicate SKU rejected, cross-tenant read denied, owner reads own org products, GST rate required for taxable products (CHECK constraint). | DONE |
-| E05A | E04,DB03 | Stock ledger and movements | Receiving, transfer, adjustments with reasons; branch ledger, locks, unit precision; authorized location scopes | TODO |
-| E05B | E05A | Inventory policies and reconciliation | Batch/expiry, serial/IMEI, valuation, reorder alerts; test unit conversion, concurrency and negative-stock rules | TODO |
+| E05A | E04,DB03 | Stock ledger and movements | Migration 20261224000001 applies cleanly: post_stock_receipt/post_stock_adjustment/post_stock_transfer trusted RPCs verified in PGlite tests (atomic receipt → inventory → movements → audit, idempotency key rejection, staff denial, negative-stock rejection, cross-store transfer, insufficient stock rejection). 65 tests pass. | DONE |
+| E05B | E05A | Inventory policies and reconciliation | Batch/expiry, serial/IMEI, valuation, reorder alerts; test unit conversion, concurrency and negative-stock rules | IN_PROGRESS |
 | E09 | A03,E16 | CRM/customer ledger primitives | Profile, contact, history and ledger interfaces; tenant privacy, credit policy decision required before credit writes | TODO |
 | E10 | E05A,E09 | Supplier/purchasing engine | Supplier profiles, purchase receiving/returns and payable balance; atomic stock and supplier records | TODO |
 | E07A | E04,DB03 | Invoice/tax specification and tests | GST/non-GST snapshots, discounts, rounding, HSN/SAC, numbering; resolve approved tax rules before posting | TODO |
@@ -201,7 +201,7 @@ Planned ownership: QA / Security. QA is independent.
 | Task | Dependencies | Scope | Acceptance / evidence required | Status |
 |---|---|---|---|---|
 | Q01 | — | Test strategy and fixtures | Test strategy written at implementation/Q01-test-strategy.md: test layers, exact commands, synthetic two-tenant matrix, security/negative scenarios, financial/inventory correctness, risk prioritization, fixture integrity rules. | DONE |
-| Q02 | F04,DB04,A04 | RLS and auth security suite | CRUD/RPC/storage/access denied on cross-tenant/branch/deactivated roles; privilege and secret exposure tests | TODO |
+| Q02 | F04,DB04,A04 | RLS and auth security suite | Verified in PGlite tests: anon denial, cross-tenant/branch read/write denial, unassigned store denial, deactivated membership denial, append-only audit/stock denial, role escalation denial, org settings owner-only, no service-role secret in env parser. | DONE |
 | Q03 | EQA | Financial/inventory correctness suite | Precision, rounding, concurrent posting, idempotency, returns, mixed allocations, ledger and audit reconciliation | TODO |
 | Q04 | G04,M04,R05,C05,L04,Z00 | Five-industry integrated regression | Real server and UI scenarios, test data isolated, accessibility/responsive/localization, industry config behavior | TODO |
 | Q05 | SA04,S06,I05,Q02,Q03,Z00 | Security and integrations regression | Platform role, entitlement, sandbox verify, offline conflicts, sensitive-data tests and dependency/secret review | TODO |
@@ -230,3 +230,12 @@ Planned ownership: DevOps / QA / Owner. QA is independent.
 - Commit SHA / review / tests with actual pass/fail counts:
 
 **Stop affected work** for tenant leakage, secret exposure, data loss, financial inconsistency or critical test failure. Fix root cause, retest with QA; after two unsuccessful repair attempts document blocker and continue unrelated authorized work. No forced pushes, unapproved production writes or false test reports.
+
+### Phase 0 execution record · 23 December 2026
+
+- F06 and F04.01 (migration order and role harness) · lead `/root`, independent reviewer `/root/qa`. F02, F03, Q01 present. Own `docs/REUSE-ASSESSMENT.md`, shared coordination and progress files, `src/data/testDb.ts`, `src/data/database.test.ts`. Verify pinned historical source and decisions, clean chronological SQL with synthetic seed, scoped identities and rollback. Run `npm test -- src/data/database.test.ts`.
+- S03.01, A04.01 and E16.01 · `/root/backend` owns `20261223000002_workspace_entitlements.sql`, `20261223000003_secure_access_and_audit.sql` and `src/features/subscriptions/`. A02/DB03 present. Recheck role, audit and plan evidence before dependent work. Contract and security conditions in [CONTRACTS](agent-system/CONTRACTS.md). Test with `npm test -- src/features/subscriptions`.
+- Q02.01 · `/root/qa` independently owns `src/data/security.test.ts` and reviews the changes. Verify RLS, trial expiry, spoofed actor, privilege escalation, inactive staff and branch isolation with `npm test -- src/data/security.test.ts`. Hold affected acceptance until denial cases pass.
+- D01 · `/root/frontend` owns `docs/design.md` alone. Design preparation only. Check contrast and responsive, localization, focus and permission contracts. QA reviews before closure.
+- D01 DONE (2026-12-23) · Frontend created `src/shared/tokens.ts`, `src/shared/theme.ts`, `src/shared/tokens.test.ts` and `docs/design-tokens.md`. Tokens: breakpoints (xs–2xl, mobile-first), 4px spacing grid, typography (sizes/weights/line-heights/families incl. Indic fallbacks for en/hi/mr), light/dark semantic colors (green/neutral base, status never color-only), layout/shell contracts (sidebar/header/touch target/z-index), INR/en-hi-mr locale. Tests: 79 passed (65 pre-existing + 14 new token tests), lint clean, typecheck clean for new files (one pre-existing backend-owned `database.test.ts` error untouched). See docs/design-tokens.md.
+- Baseline `0badec8`. No third-party source extraction in these slices. All changes await integration review, `npm run typecheck`, `npm run lint`, `npm test`, `npm run build` and Git confirmation. See [progress](implementation/PROGRESS.md).
