@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Product | UDBHAV.AI — ShopOS |
-| Status | Candidate research backlog; initial assessment completed; additional shortlist pending review; no external repository is approved or integrated yet |
+| Status | Candidate research backlog; initial assessment completed; 30-repository shortlist availability checked; source/license review pending; no external repository is approved or integrated yet |
 | Branch updated | `main` |
 | Purpose | Evaluate selected public repositories as implementation references, reusable components, or optional integrations |
 
@@ -279,53 +279,75 @@ Direct reusable code coverage is approximately **0%** across all 18 shared engin
 
 No external code is imported into ShopOS. Reuse is limited to (a) design/architecture patterns (corteza org/RBAC/CRM, superset dashboards, hackathon-starter auth flows, vroom routing algorithm) and (b) optional separate services (superset/metabase BI, vroom routing) only under a future approved requirement and owner approval. ShopOS keeps Supabase Auth, its own organisations/memberships/stores schema, additive migrations, its Tailwind design system, and additive, backward-compatible changes only. Any future adoption must pass the catalogue review checklist (section 5) and requires owner approval when it touches a security boundary, schema, or adds a major dependency.
 
-## 14. Additional ShopOS shortlist — 2026-12-23
+## 14. Verified ShopOS shortlist — 2026-12-23
 
-Source: product-owner screenshot discussion and the subsequent 30-repository shortlist. This is a candidate intake, not an integration or approval. Comparison against the existing catalogue (case-insensitive owner/repository) found **17 already-listed candidates and 13 new entries**. The 17 existing entries retain their prior assessments and are not added again. The 13 new URLs were checked through GitHub repository metadata on 2026-12-23: **3 resolved; 10 returned 404** (an inaccessible, renamed, deleted or incorrect URL is possible; the check does not prove nonexistence). No newly listed repository has been cloned, source-audited, or approved for reuse.
+Source: product-owner screenshot discussion and subsequent 30-repository shortlist. GitHub repository metadata was rechecked for **all 30 unique exact owner/repository URLs** on 2026-12-23. Two old URLs returned permanent redirects; the canonical repository names were resolved by matching GitHub repository IDs and rechecking their metadata. Availability is not code quality, maintenance, license compatibility, or integration approval. GitHub's reported license identifiers are metadata only and require actual license-file review.
 
-### New candidates (deduplicated)
+| Result | Count |
+|---|---:|
+| URLs checked | 30 |
+| Resolved public, not archived | 15 |
+| Resolved public, archived | 1 |
+| Unresolved (GitHub API 404) | 14 |
+| Recommended reference shortlist | 6 |
+| Available but deferred, rejected for direct reuse, or archived | 10 |
+| Newly approved for code reuse / integrated | 0 |
 
-| Candidate repository | Canonical workstream / engine | Proposed investigation | Intake status |
+The 14 unavailable URLs are quarantined below and must not be cloned or counted as implementation coverage. This section is authoritative for current availability and active shortlist eligibility for these 30 entries; prior catalogue entries, rejection decisions and clone evidence in sections 3–13 remain historical records. The broader catalogue outside these 30 was not rechecked.
+
+### 14.1 Verified shortlist — relevant references for ShopOS
+
+Only these six candidates from the 30 are recommended for current scoped reference review. Existing catalogue verdicts are retained; no source code was newly reviewed by this availability pass. None is approved for direct copying or installation.
+
+| Verified repository | Canonical workstream / engine | GitHub license metadata | Availability | Reuse decision |
+|---|---|---|---|---|
+| [invoiceninja/invoiceninja](https://github.com/invoiceninja/invoiceninja) | P05 · E07/E08 | Not identified (`NOASSERTION`) | Public; not archived | Reference review: invoice/quote/payment logic; upstream is source-available and license terms must be verified before any reuse. |
+| [basir/amazona](https://github.com/basir/amazona) | P05 · E04/E06 | Not reported | Public; not archived | Reference review: catalog/cart/order concepts only; MERN tutorial, no reported license. |
+| [cortezaproject/corteza](https://github.com/cortezaproject/corteza) (formerly `cortezaproject/corteza-server`) | P05 · E09 | Apache-2.0 | Public; not archived | Retain prior CRM/tenant workflow reference verdict; standalone Go + TypeScript platform, no second tenant or auth system. |
+| [apache/superset](https://github.com/apache/superset) | P05 · E14 | Apache-2.0 | Public; not archived | Retain prior analytics reference / optional separate service verdict; do not import wholesale. |
+| [flatlogic/sing-app-react](https://github.com/flatlogic/sing-app-react) | P06 | MIT | Public; not archived | Dashboard architecture reference only; preserve Udbhav design; no external screens or assets. |
+| [sahat/hackathon-starter](https://github.com/sahat/hackathon-starter) | P04 · E01 | MIT | Public; not archived | Retain prior auth-pattern reference verdict; do not replace Supabase Auth. |
+
+### 14.2 Available but not shortlisted for current core work
+
+| Verified repository | Canonical workstream / engine | GitHub license metadata | Availability | Reuse decision |
+|---|---|---|---|---|
+| [adrianhajdin/project_chat_application](https://github.com/adrianhajdin/project_chat_application) | P05 · E13 | Not reported | Public; not archived | Optional chat-pattern reference only; tutorial and no reported license; not core. |
+| [metabase/metabase](https://github.com/metabase/metabase) | P05 · E14 | Not identified (`NOASSERTION`) | Public; not archived | Prior verdict: reject direct code reuse; alternative BI reference only; no duplicate analytics stack. |
+| [keen/keen-js](https://github.com/keen/keen-js) | P05 · E14 | MIT | Public; not archived | Deferred: optional event analytics SDK; avoid second analytics stack. |
+| [google/google-authenticator](https://github.com/google/google-authenticator) | P04 · E01 | Apache-2.0 | Archived | Archived; exclude from active reuse queue; preserve Supabase Auth. |
+| [botpress/botpress](https://github.com/botpress/botpress) | P14 · E18 | MIT | Public; not archived | Deferred: optional AI/automation service only, not transactional core. |
+| [NicolasHug/Surprise](https://github.com/NicolasHug/Surprise) | P14 · E18 | BSD-3-Clause | Public; not archived | Prior rejection from core scope; optional recommendation research only if later approved. |
+| [vivekn/sentiment](https://github.com/vivekn/sentiment) | P14 · E18 | BSD-2-Clause | Public; not archived | Prior rejection from core scope; optional feedback research only if later approved. |
+| [plivo/plivo-examples-node](https://github.com/plivo/plivo-examples-node) | P05 · E13 | Not reported | Public; not archived | Deferred: optional SMS adapter examples; verify license before copying. |
+| [VROOM-Project/vroom](https://github.com/VROOM-Project/vroom) | P14 · E18 | BSD-2-Clause | Public; not archived | Retain prior reference / future separate service verdict, only if delivery routing approved. |
+| [meta/docusaurus](https://github.com/meta/docusaurus) (formerly `facebook/docusaurus`) | P01 | MIT | Public; not archived | Deferred standalone documentation site; not a runtime dependency. |
+
+### 14.3 Unavailable or unresolved — excluded from clone queue
+
+These exact URLs returned HTTP 404 on this pass. This does not establish whether a repository was deleted, renamed, private, or entered incorrectly. Require a corrected publicly accessible URL and a separate verification before reinstatement; do not silently substitute unrelated repositories.
+
+| Original candidate URL | Canonical workstream / engine | Proposed capability | Result |
 |---|---|---|---|
-| https://github.com/invoiceninja/invoiceninja | P05 · E07/E08 | Invoices, quotations and payment workflows | Resolved; upstream describes it as source-available Laravel; license metadata `NOASSERTION`. No code reuse until exact terms are reviewed. |
-| https://github.com/machadop1407/Expense-Tracker-Fullstack | P05 · E11 | Expense recording/reporting | Unresolved (GitHub API returned 404); correct URL required before cloning. |
-| https://github.com/basir/amazona | P05 · E04/E06 | Product catalog, cart and orders | Resolved; upstream describes a MERN e-commerce tutorial. Reference only pending compatibility/license review. |
-| https://github.com/6pm-tech/multi-vendor-ecommerce | P05 · E10 | Supplier/vendor workflows; marketplace features out of scope unless approved | Unresolved (GitHub API returned 404); correct URL required before cloning. |
-| https://github.com/shakyShane/grocery-app | P07 | Grocery catalog and ordering | Unresolved (GitHub API returned 404); correct URL required before cloning. |
-| https://github.com/shakyShane/foodordering-mernstack | P09 | Food order and fulfillment workflows | Unresolved (GitHub API returned 404); correct URL required before cloning. |
-| https://github.com/ipenywis/restaurant-webapp | P09 | Menus and ordering workflows | Unresolved (GitHub API returned 404); correct URL required before cloning. |
-| https://github.com/machadop1407/recipe-site | P09 | Recipe/ingredient model reference | Unresolved (GitHub API returned 404); correct URL required before cloning. |
-| https://github.com/shubhammehra4/Hospital-Management-System | P10 | Patient and clinical operations reference | Unresolved (GitHub API returned 404); correct URL required before cloning. |
-| https://github.com/CodAffection/Hospital-Management-System | P10 | Appointment and clinic workflow reference | Unresolved (GitHub API returned 404); correct URL required before cloning. |
-| https://github.com/shuvooa787/pharmacy-management-system | P10 · E05 | Medicine inventory reference; pharmacy scope subject to PRD | Unresolved (GitHub API returned 404); correct URL required before cloning. |
-| https://github.com/simple-online-healthcare/telemedicine-platform | P10 | Consultation workflow reference; telemedicine not approved by this entry | Unresolved (GitHub API returned 404); correct URL required before cloning. |
-| https://github.com/adrianhajdin/project_chat_application | P05 · E13 | Messaging workflow reference | Resolved; upstream describes a React/Node/Socket.io chat tutorial. Reference only pending compatibility/license review. |
+| https://github.com/machadop1407/Expense-Tracker-Fullstack | P05 · E11 | Expense recording/reporting | HTTP 404; excluded |
+| https://github.com/6pm-tech/multi-vendor-ecommerce | P05 · E10 | Supplier/vendor workflows; marketplace features out of scope unless approved | HTTP 404; excluded |
+| https://github.com/shakyShane/grocery-app | P07 | Grocery catalog and ordering | HTTP 404; excluded |
+| https://github.com/shakyShane/foodordering-mernstack | P09 | Food order and fulfillment workflows | HTTP 404; excluded |
+| https://github.com/ipenywis/restaurant-webapp | P09 | Menus and ordering workflows | HTTP 404; excluded |
+| https://github.com/machadop1407/recipe-site | P09 | Recipe/ingredient model reference | HTTP 404; excluded |
+| https://github.com/shubhammehra4/Hospital-Management-System | P10 | Patient and clinical operations reference | HTTP 404; excluded |
+| https://github.com/CodAffection/Hospital-Management-System | P10 | Appointment and clinic workflow reference | HTTP 404; excluded |
+| https://github.com/shuvooa787/pharmacy-management-system | P10 · E05 | Medicine inventory reference; pharmacy scope subject to PRD | HTTP 404; excluded |
+| https://github.com/simple-online-healthcare/telemedicine-platform | P10 | Consultation workflow reference; telemedicine not approved by this entry | HTTP 404; excluded |
+| https://github.com/loystar/POS-System | P05 · E06/E08 | POS checkout, sales, refunds | HTTP 404; excluded |
+| https://github.com/saadpasta/inventory-management-system | P05 · E04/E05 | Inventory and stock workflows | HTTP 404; excluded |
+| https://github.com/warehouse-management-system/wms | P05 · E05/E10 | Warehouse receiving and stock locations | HTTP 404; excluded |
+| https://github.com/GoogleChromeLabs/pwa-starter-kit | P14 | PWA/offline reference | HTTP 404; excluded |
 
-### Previously catalogued shortlist entries (no duplicate intake)
+### 14.4 Agent instructions
 
-- `loystar/POS-System` — P05 · E06/E08: POS checkout, sales, refunds. See sections 3–4 and 10–11; existing verdict retained.
-- `saadpasta/inventory-management-system` — P05 · E04/E05: Inventory and stock workflows. See sections 3–4 and 10–11; existing verdict retained.
-- `cortezaproject/corteza-server` — P05 · E09: CRM and workflows. See sections 3–4 and 10–11; existing verdict retained.
-- `warehouse-management-system/wms` — P05 · E05/E10: Warehouse receiving and stock locations. See sections 3–4 and 10–11; existing verdict retained.
-- `apache/superset` — P05 · E14: Analytics dashboards. See sections 3–4 and 10–11; existing verdict retained.
-- `metabase/metabase` — P05 · E14: Business intelligence. See sections 3–4 and 10–11; existing verdict retained.
-- `flatlogic/sing-app-react` — P06: Dashboard patterns only; no upstream UI. See sections 3–4 and 10–11; existing verdict retained.
-- `keen/keen-js` — P05 · E14: Event analytics. See sections 3–4 and 10–11; existing verdict retained.
-- `sahat/hackathon-starter` — P04 · E01: Authentication patterns only. See sections 3–4 and 10–11; existing verdict retained.
-- `google/google-authenticator` — P04 · E01: 2FA reference only. See sections 3–4 and 10–11; existing verdict retained.
-- `botpress/botpress` — P14 · E18: Optional automation/chatbot. See sections 3–4 and 10–11; existing verdict retained.
-- `NicolasHug/Surprise` — P14 · E18: Optional recommendation algorithms. See sections 3–4 and 10–11; existing verdict retained.
-- `vivekn/sentiment` — P14 · E18: Optional feedback analysis. See sections 3–4 and 10–11; existing verdict retained.
-- `plivo/plivo-examples-node` — P05 · E13: SMS provider adapter examples. See sections 3–4 and 10–11; existing verdict retained.
-- `GoogleChromeLabs/pwa-starter-kit` — P14: PWA/offline reference. See sections 3–4 and 10–11; existing verdict retained.
-- `VROOM-Project/vroom` — P14 · E18: Optional delivery routing. See sections 3–4 and 10–11; existing verdict retained.
-- `facebook/docusaurus` — P01: Optional standalone documentation site. See sections 3–4 and 10–11; existing verdict retained.
-
-### Next evaluation actions
-
-- Inspect only resolved candidates in an isolated reference workspace. Verify their actual code, exact license/obligations, dependencies and security before deciding Adopt, Adapt, Reference only, Separate service or Reject. Source-available is not automatically open source. Do not copy code with unclear licensing.
-- Do not clone unresolved URLs or treat them as coverage. Obtain corrected URLs from the owner or locate and assess replacements separately. Do not silently substitute repositories.
-- Prioritize shared invoicing and catalog workflows (P05) before optional chat. Use only relevant business logic; retain a single ShopOS backend, database, auth system, configurable dashboard and design system. Do not introduce a second POS, inventory, billing, tenant or payment engine.
-- Grocery (P07), restaurant (P09) and clinic (P10) entries are investigation leads only. Verify fractional sales, stock/returns/payment allocation; tables, KOT/KDS, recipe stock and wastage; patient appointments/prescriptions against the PRD. No accepted coverage for these features is implied. No dedicated mobile/electronics (P08) or salon/spa (P11) candidate was newly identified in this shortlist.
-- Optional marketplace, pharmacy, telemedicine, AI and communication features must not expand approved PRD scope. Existing Superset/Metabase and other decisions remain in effect; do not install duplicate analytics platforms.
-- Record evidence and any approved reuse in `docs/REUSE-ASSESSMENT.md` only after actual review; preserve prior decisions. Follow sections 2, 5 and 6 and canonical workstream IDs in `docs/implementation-plan.md`. This intake does not change accepted implementation progress, application code or task completion.
+- Use the verified canonical URLs in 14.1 for further scoped reference inspection. Do not repeatedly clone previously assessed repositories unless a specific review requires it. Keep all external code out of ShopOS until license and security review, provenance and an explicit reuse decision are recorded.
+- Two canonical URL corrections: `cortezaproject/corteza-server` → `cortezaproject/corteza` (repository ID 187904985), and `facebook/docusaurus` → `meta/docusaurus` (repository ID 94911145). These are the same repositories, not additional candidates.
+- Do not adopt a second auth, tenant model, database, POS, billing engine, analytics platform or external UI system. Retain the documented React/TypeScript/Vite/Tailwind/Supabase stack, tenant RLS, shared backend, unified dashboard and design system. Historical rejection decisions remain in effect.
+- Prioritize missing domain-specific candidates for Grocery/Kirana (P07), Restaurant/Cafe (P09) and Clinic (P10): none of their dedicated URLs in this batch resolved. Mobile/Electronics (P08) and Salon/Spa (P11) also have no dedicated verified candidate in this batch. This is a research gap, not permission to add out-of-scope features.
+- Preserve existing PRD scope; optional pharmacy, telemedicine, marketplace, chat, AI and routing require relevant approved requirements. Record any subsequent actual source assessment in `docs/REUSE-ASSESSMENT.md`; do not claim implementation coverage from availability.
