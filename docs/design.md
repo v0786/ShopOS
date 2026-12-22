@@ -1,45 +1,73 @@
-# ShopOS product and interaction design
+# UDBHAV ShopOS — UI/UX and Design System Direction
 
-**Status:** Direction derived from the PRD, not a final screen specification. No business workflow has been approved through user research or implemented. The current setup screen is a temporary, truthful project-state screen.
+**Status:** New design baseline  
+**Experience:** Mobile-first, responsive, accessible business software
 
-## Product experience
+## 1. Product experience
 
-ShopOS should feel dependable, quick to scan, and usable while staff serve customers. Prioritize fewer steps, clear prices/status, forgiving search, and safe transaction review. Retailers and repair teams may use phones at the counter; layouts adapt to narrow screens first and expand to a useful desktop workspace.
+UDBHAV should feel like a dependable daily business tool: clear, fast, calm, and operational. The interface must reduce the time needed to complete common work such as billing, receiving stock, finding a customer, booking an appointment, or checking branch performance.
 
-## Information structure
+Do not copy the UI of open-source repositories or template dashboards. Their code may be evaluated for isolated technical patterns, but the UDBHAV experience is designed and implemented independently.
 
-The expected application shell will provide:
+## 2. Design principles
 
-- Clear organization and active-store selectors.
-- Store-aware navigation to dashboard, billing, products/inventory, purchases, customers, expenses, repairs, transfers, and reports as capabilities become available.
-- A prominent billing action for authorized staff.
-- Desktop sidebar navigation and compact mobile navigation.
-- Search entry points for products, IMEI/serial, customer, invoice, and repair ticket.
+- Task-first: prioritize the next action over decorative dashboards.
+- Clear hierarchy: show the most important information first.
+- Consistency: shared components behave the same across industries.
+- Density with readability: business tables can be information-rich without becoming cramped.
+- Mobile-first: critical actions must work comfortably on small touch screens.
+- Accessible: keyboard navigation, visible focus, semantic controls, adequate contrast, and labelled inputs.
+- Honest states: loading, empty, error, offline, permission denied, and success states are explicit.
+- Fast: avoid unnecessary animation, heavy assets, and excessive nested navigation.
 
-Do not show navigation for unfinished modules as if the user can complete those jobs. Introduce routes alongside functional workflows.
+## 3. Application shell
 
-## Visual direction
+The shell should provide:
+- Business and branch switcher with clear active context
+- Industry-aware primary navigation
+- Global search where supported
+- Notifications and account controls
+- Page title, concise context, and primary action
+- Responsive desktop navigation and mobile navigation pattern
+- Clear breadcrumbs for deeper workflows
 
-Use a calm, high-contrast retail interface with a restrained green/neutral base, legible typography, clear numeric hierarchy, and compact tables/cards where density helps. Keep status colors consistent and never communicate status by color alone. Use Tailwind for common layout/spacing/typography and feature CSS only where it adds reusable meaning. Keep animation minimal and avoid decoration that competes with pricing, customer details, or device identity.
+Navigation is generated from enabled modules and permissions, but direct routes and backend operations must also be authorized.
 
-The setup screen currently uses a responsive neutral/green treatment and an explicit “setup in progress” status. It does not define the final dashboard visual system.
+## 4. Shared component language
 
-## Interaction and accessibility
+Define tokens and reusable components for:
+- Typography and numeric data
+- Spacing, radii, elevation, borders, and focus rings
+- Brand and semantic colors
+- Buttons and icon buttons
+- Inputs, selects, search, date/time, and money fields
+- Tables, list rows, filters, pagination, and bulk actions
+- Cards, stat summaries, badges, and status indicators
+- Dialogs, drawers, confirmation, and destructive-action warnings
+- Toasts, inline alerts, skeletons, empty states, and error states
+- POS cart, payment summary, invoice preview, and operational status
 
-- Forms support keyboard operation, labels, visible focus, readable contrast, and specific inline validation.
-- Important financial values and device identifiers remain visible during review and confirmation.
-- Destructive, stock-changing, refund, and other financially significant actions require clear confirmation and explain the result.
-- Show loading, empty/no-results, successful save, validation failure, network failure, and permission denial where relevant.
-- Make save/submit state clear. Prevent accidental double-submit in UI and enforce idempotency at the trusted boundary.
-- Format INR amounts, dates, and quantities consistently after locale and tax rules are decided.
-- Receipts/invoices must be printable and shareable after source transactions and legal format rules are defined.
+Use a restrained visual system. Color must communicate meaning, not decorate every surface. Do not hard-code arbitrary colors in feature components.
 
-## Core workflow constraints
+## 5. Workflow standards
 
-**Billing:** Fast product lookup, cart review, tracked-device selection, explicit discount/tax/payment breakdown, final confirmation, receipt. The browser presents estimates only; trusted server/database values authorize and commit the sale.
+- Billing: fast product lookup, obvious cart, editable quantity, transparent tax/discount/payment summary, and clear completion receipt.
+- Inventory: visible unit, available quantity, branch, movement history, and adjustment reason.
+- Purchases: supplier, item lines, received quantities, cost, tax, and discrepancy handling.
+- Customer: identity, contact, ledger, and transaction history with permission-aware sensitive fields.
+- Industry screens: reuse shared patterns while exposing only relevant fields and actions.
+- Forms: inline validation, preserve user input on recoverable errors, and confirm irreversible actions.
 
-**Repair:** Intake captures the device, condition, accessories, and customer; estimate/approval and technician assignment precede status updates; parts and charges use auditable operations; delivery closes the lifecycle.
+## 6. Responsive behavior
 
-**Transfer:** Select source/destination and items; authorized dispatch creates in-transit state; receiving records actual quantities and discrepancies; destination inventory changes only through the transactionally linked receipt.
+Design for small Android phones first, then tablet and desktop. Avoid horizontal overflow for primary workflows. Use bottom navigation or compact navigation on mobile where appropriate; use side navigation on larger screens. Critical POS actions must remain reachable with one hand where practical.
 
-Tax, refund, credit, printing/scanner, offline, and other unsettled product decisions are tracked in [tasks.md](tasks.md). Do not invent dependent behavior before those decisions are settled.
+## 7. Design acceptance
+
+A screen is not accepted until it has:
+- Responsive layouts at phone, tablet, and desktop widths
+- Loading, empty, error, success, and permission-denied states
+- Keyboard and screen-reader labels for interactive controls
+- Consistent tokens and shared components
+- Working actions connected to real use cases
+- No fake data presented as live business data
