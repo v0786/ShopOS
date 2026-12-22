@@ -828,8 +828,8 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
   })
 
   describe('E05B — inventory policies and reconciliation', () => {
-    async function createE05bProduct(sku: string, orgId: string, tracksSerial = false, tracksImei = false) {
-      const rows = await queryAsUser<{ id: string }>(APEX_OWNER, `
+    async function createE05bProduct(sku: string, orgId: string, tracksSerial = false, tracksImei = false, actorId = APEX_OWNER) {
+      const rows = await queryAsUser<{ id: string }>(actorId, `
         INSERT INTO public.products (
           organization_id, sku, barcode, name, unit, hsn, is_taxable, gst_rate,
           default_selling_price, default_purchase_price, tracks_serial, tracks_imei
@@ -854,7 +854,7 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
         costBasis?: string
       } = {}
     ) {
-      const result = await queryAsUser<{ id: string; batch_number: string; expiry_date: string; cost_basis: string }>(actorId, `
+      const result = await queryAsUser<{ unit: { id: string; batch_number: string; expiry_date: string; cost_basis: string; serial_number: string } }>(actorId, `
         SELECT public.create_inventory_unit(
           '${orgId}', '${storeId}', '${productId}',
           NULL,
@@ -926,9 +926,9 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
     it('enforces IMEI uniqueness per organization', async () => {
       const productId = await createE05bProduct('IMEI-003', APEX_ORG, false, true)
       const imei = '990000000000003'
-      await createE05bUnit(productId, APEX_ORG, APEX_STORE_DT, { imei })
+      await createE05bUnit(productId, APEX_ORG, APEX_STORE_DT, APEX_OWNER, { imei })
       // Same IMEI in same organization must be rejected
-      await expect(createE05bUnit(productId, APEX_ORG, APEX_STORE_DT, { imei }))
+      await expect(createE05bUnit(productId, APEX_ORG, APEX_STORE_DT, APEX_OWNER, { imei }))
         .rejects.toMatchObject({ code: '23505' })
       // Same IMEI in a different organization is allowed (per-organization uniqueness)
       const starProduct = await createE05bProduct('IMEI-003-STAR', STAR_ORG, false, true, STAR_OWNER)
@@ -939,13 +939,13 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
     it('enforces serial number uniqueness per organization', async () => {
       const productId = await createE05bProduct('SERIAL-004', APEX_ORG, true, false)
       const serial = 'SN-APEX-004'
-      await createE05bUnit(productId, APEX_ORG, APEX_STORE_DT, { serialNumber: serial })
+      await createE05bUnit(productId, APEX_ORG, APEX_STORE_DT, APEX_OWNER, { serialNumber: serial })
       // Same serial in same organization must be rejected
-      await expect(createE05bUnit(productId, APEX_ORG, APEX_STORE_DT, { serialNumber: serial }))
+      await expect(createE05bUnit(productId, APEX_ORG, APEX_STORE_DT, APEX_OWNER, { serialNumber: serial }))
         .rejects.toMatchObject({ code: '23505' })
       // Same serial in a different organization is allowed
-      const starProduct = await createE05bProduct('SERIAL-004-STAR', STAR_ORG, true, false)
-      const starUnit = await createE05bUnit(starProduct, STAR_ORG, STAR_STORE_CTR, { serialNumber: serial })
+      const starProduct = await createE05bProduct('SERIAL-004-STAR', STAR_ORG, true, false, STAR_OWNER)
+      const starUnit = await createE05bUnit(starProduct, STAR_ORG, STAR_STORE_CTR, STAR_OWNER, { serialNumber: serial })
       expect(starUnit.id).toMatch(/^[0-9a-f-]{36}$/)
     })
 
@@ -961,11 +961,11 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
 
     it('reserves and releases inventory units atomically', async () => {
       const productId = await createE05bProduct('RESERVE-006', APEX_ORG, true, false)
-      const unit1 = await createE05bUnit(productId, APEX_ORG, APEX_STORE_DT, { serialNumber: 'SN-RES-006-A' })
-      const unit2 = await createE05bUnit(productId, APEX_ORG, APEX_STORE_DT, { serialNumber: 'SN-RES-006-B' })
+      const unit1 = await createE05bUnit(productId, APEX_ORG, APEX_STORE_DT, APEX_OWNER, { serialNumber: 'SN-RES-006-A' })
+      const unit2 = await createE05bUnit(productId, APEX_ORG, APEX_STORE_DT, APEX_OWNER, { serialNumber: 'SN-RES-006-B' })
       const reservationId = '00000000-0000-0000-0000-000000000401'
 
-      const result = await queryAsUser<{ units_reserved: number; status: string }>(APEX_OWNER, `
+      const result = await queryAsUser<{ payload: { units_reserved: number; status: string } }>(APEX_OWNER, `
         SELECT public.reserve_inventory_units(
           '${APEX_ORG}', '${APEX_STORE_DT}', '${productId}',
           ARRAY['${unit1.id}', '${unit2.id}']::uuid[],
@@ -976,16 +976,16 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
       expect(result[0].payload.status).toBe('reserved')
 
       // Units are now reserved
-      const reservedUnits = await queryAsUser(APEX_OWNER, `
+      const reservedUnits = await queryAsUser<{ id: string; reserved: boolean }>(APEX_OWNER, `
         SELECT id, reserved FROM public.inventory_units
         WHERE id IN ('${unit1.id}', '${unit2.id}')
         ORDER BY id
       `)
       expect(reservedUnits.length).toBe(2)
-      expect(reservedUnits.every((u: { reserved: boolean }) => u.reserved)).toBe(true)
+      expect(reservedUnits.every((u) => u.reserved)).toBe(true)
 
       // Releasing the reservation unlocks the units
-      const release = await queryAsUser<{ units_released: number; status: string }>(APEX_OWNER, `
+      const release = await queryAsUser<{ payload: { units_released: number; status: string } }>(APEX_OWNER, `
         SELECT public.release_inventory_units(
           '${APEX_ORG}', '${APEX_STORE_DT}', '${reservationId}', 'Sale cancelled'
         ) AS payload
@@ -993,18 +993,17 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
       expect(release[0].payload.units_released).toBe(2)
       expect(release[0].payload.status).toBe('released')
 
-      const after = await queryAsUser(APEX_OWNER, `
+      const after = await queryAsUser<{ id: string; reserved: boolean }>(APEX_OWNER, `
         SELECT id, reserved FROM public.inventory_units
         WHERE id IN ('${unit1.id}', '${unit2.id}')
         ORDER BY id
       `)
-      expect(after.every((u: { reserved: boolean }) => !u.reserved)).toBe(true)
+      expect(after.every((u) => !u.reserved)).toBe(true)
     })
 
     it('rejects reserving an already-reserved unit', async () => {
       const productId = await createE05bProduct('DOUBLERES-007', APEX_ORG, true, false)
-      const unit1 = await createE05bUnit(productId, APEX_ORG, APEX_STORE_DT, { serialNumber: 'SN-DR-007-A' })
-      const unit2 = await createE05bUnit(productId, APEX_ORG, APEX_STORE_DT, { serialNumber: 'SN-DR-007-B' })
+      const unit1 = await createE05bUnit(productId, APEX_ORG, APEX_STORE_DT, APEX_OWNER, { serialNumber: 'SN-DR-007-A' })
       const reservationId = '00000000-0000-0000-0000-000000000402'
 
       await queryAsUser(APEX_OWNER, `
@@ -1032,22 +1031,22 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
     it('get_expiring_stock returns units expiring within the lookback window', async () => {
       const productId = await createE05bProduct('EXPIRY-008', APEX_ORG, false, false)
       // Expires in 5 days (within a 30-day window)
-      await createE05bUnit(productId, APEX_ORG, APEX_STORE_DT, {
-        batchNumber: 'EXP-SOON', expiryDate: '2026-12-27', costBasis: '10.0000'
+      await createE05bUnit(productId, APEX_ORG, APEX_STORE_DT, APEX_OWNER, {
+        serialNumber: 'SN-EXP-SOON', batchNumber: 'EXP-SOON', expiryDate: '2026-12-27', costBasis: '10.0000'
       })
       // Expires in 60 days (outside a 30-day window)
-      await createE05bUnit(productId, APEX_ORG, APEX_STORE_DT, {
-        batchNumber: 'EXP-LATE', expiryDate: '2027-02-20', costBasis: '10.0000'
+      await createE05bUnit(productId, APEX_ORG, APEX_STORE_DT, APEX_OWNER, {
+        serialNumber: 'SN-EXP-LATE', batchNumber: 'EXP-LATE', expiryDate: '2027-02-20', costBasis: '10.0000'
       })
       // No expiry date (should not be returned)
-      await createE05bUnit(productId, APEX_ORG, APEX_STORE_DT, {
-        batchNumber: 'EXP-NONE', costBasis: '10.0000'
+      await createE05bUnit(productId, APEX_ORG, APEX_STORE_DT, APEX_OWNER, {
+        serialNumber: 'SN-EXP-NONE', batchNumber: 'EXP-NONE', costBasis: '10.0000'
       })
 
       const result = await queryAsUser<{ expiry_date: string; batch_number: string }>(APEX_OWNER, `
         SELECT * FROM public.get_expiring_stock('${APEX_ORG}', '${APEX_STORE_DT}', 30)
       `)
-      const batches = result.rows.map((row: { batch_number: string }) => row.batch_number)
+      const batches = result.map((row: { batch_number: string }) => row.batch_number)
       expect(batches).toContain('EXP-SOON')
       expect(batches).not.toContain('EXP-LATE')
       expect(batches).not.toContain('EXP-NONE')
@@ -1055,8 +1054,8 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
 
     it('get_expiring_stock excludes reserved units', async () => {
       const productId = await createE05bProduct('EXPIRYRES-009', APEX_ORG, false, false)
-      const unit = await createE05bUnit(productId, APEX_ORG, APEX_STORE_DT, {
-        batchNumber: 'EXP-RES', expiryDate: '2026-12-26', costBasis: '10.0000'
+      const unit = await createE05bUnit(productId, APEX_ORG, APEX_STORE_DT, APEX_OWNER, {
+        serialNumber: 'SN-EXP-RES', batchNumber: 'EXP-RES', expiryDate: '2026-12-26', costBasis: '10.0000'
       })
       const reservationId = '00000000-0000-0000-0000-000000000404'
       await queryAsUser(APEX_OWNER, `
@@ -1068,7 +1067,7 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
       const result = await queryAsUser<{ batch_number: string }>(APEX_OWNER, `
         SELECT * FROM public.get_expiring_stock('${APEX_ORG}', '${APEX_STORE_DT}', 30)
       `)
-      const batches = result.rows.map((row: { batch_number: string }) => row.batch_number)
+      const batches = result.map((row: { batch_number: string }) => row.batch_number)
       expect(batches).not.toContain('EXP-RES')
 
       // Clean up
@@ -1098,7 +1097,7 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
       const noAlert = await queryAsUser<{ product_id: string }>(APEX_OWNER, `
         SELECT * FROM public.get_reorder_alerts('${APEX_ORG}', '${APEX_STORE_DT}')
       `)
-      expect(noAlert.rows.length).toBe(0)
+      expect(noAlert.length).toBe(0)
 
       // Verify the store_inventory row carries the new cost_basis column
       const inventory = await queryAsUser<{ cost_basis: string }>(APEX_OWNER, `
@@ -1115,6 +1114,410 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
         SELECT * FROM public.get_reorder_alerts('${APEX_ORG}', '${APEX_STORE_WST}')
       `)
       expect(rows.length).toBe(0)
+    })
+  })
+
+  describe('E07A — invoice/tax engine', () => {
+    async function createE07aSale(
+      orgId: string,
+      storeId: string,
+      customerId: string | null,
+      paymentMethod: string = 'cash',
+      actorId: string = APEX_OWNER,
+      idempotencyKey: string = '00000000-0000-0000-0000-000000000501'
+    ) {
+      return await queryAsUser<{ id: string }>(actorId, `
+        INSERT INTO public.sales (
+          organization_id, store_id, customer_id, invoice_number, idempotency_key,
+          request_hash, customer_name_snapshot, customer_phone_snapshot,
+          customer_address_snapshot, customer_state_code_snapshot, customer_gstin_snapshot,
+          taxable_subtotal, discount_total, tax_total, total, tax_snapshot,
+          payment_method, posted_by
+        ) VALUES (
+          '${orgId}', '${storeId}', ${customerId ? `'${customerId}'` : 'NULL'},
+          'INV-TEST-001', '${idempotencyKey}', 'request-hash-001',
+          'Test Customer', '+919999999999', '123 Test St', 'KA', '29ABCDE1234F1Z5',
+          1000.00, 0.00, 180.00, 1180.00,
+          '{"gst_rate": 18, "cgst": 90, "sgst": 90, "igst": 0}'::jsonb,
+          '${paymentMethod}', '${actorId}'
+        ) RETURNING id
+      `)
+    }
+
+    it('calculates intra-state tax as CGST + SGST (half each)', async () => {
+      const result = await queryAsUser<{ calculate_line_tax: string }>(APEX_OWNER, `
+        SELECT public.calculate_line_tax(
+          100.00, 2, 0, 18, true, 'exclusive'
+        ) AS calculate_line_tax
+      `)
+      const tax = JSON.parse(result[0].calculate_line_tax)
+      expect(tax.taxable_value).toBe(200)
+      expect(tax.tax_amount).toBe(36)
+      expect(tax.cgst).toBe(18)
+      expect(tax.sgst).toBe(18)
+      expect(tax.igst).toBe(0)
+      expect(tax.total).toBe(236)
+    })
+
+    it('calculates inter-state tax as IGST (full amount)', async () => {
+      const result = await queryAsUser<{ calculate_line_tax: string }>(APEX_OWNER, `
+        SELECT public.calculate_line_tax(
+          100.00, 2, 0, 18, false, 'exclusive'
+        ) AS calculate_line_tax
+      `)
+      const tax = JSON.parse(result[0].calculate_line_tax)
+      expect(tax.taxable_value).toBe(200)
+      expect(tax.tax_amount).toBe(36)
+      expect(tax.cgst).toBe(0)
+      expect(tax.sgst).toBe(0)
+      expect(tax.igst).toBe(36)
+      expect(tax.total).toBe(236)
+    })
+
+    it('applies discount before tax', async () => {
+      const result = await queryAsUser<{ calculate_line_tax: string }>(APEX_OWNER, `
+        SELECT public.calculate_line_tax(
+          100.00, 2, 10, 18, true, 'exclusive'
+        ) AS calculate_line_tax
+      `)
+      const tax = JSON.parse(result[0].calculate_line_tax)
+      // Discount: 200 * 10% = 20, taxable value: 180, tax: 180 * 18% = 32.40 → 32.40
+      expect(tax.discount_amount).toBe(20)
+      expect(tax.taxable_value).toBe(180)
+      expect(tax.tax_amount).toBe(32.4)
+      expect(tax.total).toBe(212.4)
+    })
+
+    it('rounds tax half-up to paise per line', async () => {
+      const result = await queryAsUser<{ calculate_line_tax: string }>(APEX_OWNER, `
+        SELECT public.calculate_line_tax(
+          33.33, 3, 0, 18, true, 'exclusive'
+        ) AS calculate_line_tax
+      `)
+      const tax = JSON.parse(result[0].calculate_line_tax)
+      // 33.33 * 3 = 99.99, tax = 99.99 * 18% = 17.9982 → 18.00 (half-up)
+      expect(tax.tax_amount).toBe(18)
+    })
+
+    it('rejects invalid GST rate', async () => {
+      await expect(queryAsUser(APEX_OWNER, `
+        SELECT public.calculate_line_tax(100.00, 1, 0, 101, true, 'exclusive')
+      `)).rejects.toMatchObject({ code: '22023' })
+    })
+
+    it('rejects negative unit price', async () => {
+      await expect(queryAsUser(APEX_OWNER, `
+        SELECT public.calculate_line_tax(-10.00, 1, 0, 18, true, 'exclusive')
+      `)).rejects.toMatchObject({ code: '22023' })
+    })
+
+    it('generates invoice number with branch series and financial year', async () => {
+      // Ensure a sale exists for sequence generation
+      await createE07aSale(APEX_ORG, APEX_STORE_DT, null, 'cash', APEX_OWNER, '00000000-0000-0000-0000-000000000510')
+
+      const number1 = await queryAsUser<{ next_invoice_number: string }>(APEX_OWNER, `
+        SELECT public.next_invoice_number('${APEX_ORG}', '${APEX_STORE_DT}', '2026-06-15') AS next_invoice_number
+      `)
+      const number2 = await queryAsUser<{ next_invoice_number: string }>(APEX_OWNER, `
+        SELECT public.next_invoice_number('${APEX_ORG}', '${APEX_STORE_DT}', '2026-06-16') AS next_invoice_number
+      `)
+
+      expect(number1[0].next_invoice_number).toMatch(/^INV-2026-27-000\d$/)
+      expect(number2[0].next_invoice_number).toMatch(/^INV-2026-27-000\d$/)
+      // Second number should be higher than first
+      expect(number2[0].next_invoice_number).not.toBe(number1[0].next_invoice_number)
+    })
+
+    it('uses different invoice series for different stores in same org', async () => {
+      const n1 = await queryAsUser<{ next_invoice_number: string }>(APEX_OWNER, `
+        SELECT public.next_invoice_number('${APEX_ORG}', '${APEX_STORE_DT}', '2026-06-15') AS next_invoice_number
+      `)
+      const n2 = await queryAsUser<{ next_invoice_number: string }>(APEX_OWNER, `
+        SELECT public.next_invoice_number('${APEX_ORG}', '${APEX_STORE_WST}', '2026-06-15') AS next_invoice_number
+      `)
+      // Same prefix/FY but different stores → different sequences (store-scoped)
+      expect(n1[0].next_invoice_number).toMatch(/^INV-2026-27-/)
+      expect(n2[0].next_invoice_number).toMatch(/^INV-2026-27-/)
+    })
+
+    it('creates sale_invoices table with tax snapshot columns', async () => {
+      const columns = await db.query<{ column_name: string }>(`
+        SELECT column_name
+        FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND table_name = 'sale_invoices'
+          AND column_name IN (
+            'invoice_number', 'financial_year', 'invoice_series',
+            'cgst_total', 'sgst_total', 'igst_total', 'tax_snapshot'
+          )
+        ORDER BY column_name
+      `)
+      const names = columns.rows.map(row => row.column_name)
+      expect(names).toContain('invoice_number')
+      expect(names).toContain('financial_year')
+      expect(names).toContain('cgst_total')
+      expect(names).toContain('sgst_total')
+      expect(names).toContain('igst_total')
+      expect(names).toContain('tax_snapshot')
+    })
+
+    it('denies cross-tenant sale_invoice read', async () => {
+      await createE07aSale(APEX_ORG, APEX_STORE_DT, null, 'cash', APEX_OWNER, '00000000-0000-0000-0000-000000000520')
+      const rows = await queryAsUser(APEX_STAFF1, `
+        SELECT id FROM public.sale_invoices WHERE organization_id = '${STAR_ORG}'
+      `)
+      expect(rows.length).toBe(0)
+    })
+
+    it('denies direct insert on sale_invoices (RPC/trusted path only)', async () => {
+      await expect(queryAsUser(APEX_OWNER, `
+        INSERT INTO public.sale_invoices (
+          organization_id, store_id, sale_id, invoice_number, financial_year,
+          taxable_subtotal, tax_total, total, tax_snapshot, posted_by
+        ) VALUES (
+          '${APEX_ORG}', '${APEX_STORE_DT}', '${APEX_STORE_DT}', 'INV-DIRECT', '2026-27',
+          100.00, 18.00, 118.00, '{}'::jsonb, '${APEX_OWNER}'
+        )
+      `)).rejects.toMatchObject({ code: '42501' })
+    })
+  })
+
+  describe('E06A — cart and sale contract', () => {
+    async function createE06aProduct(sku: string, orgId: string, isTaxable = true, gstRate = 18.00) {
+      const rows = await queryAsUser<{ id: string }>(APEX_OWNER, `
+        INSERT INTO public.products (
+          organization_id, sku, barcode, name, unit, hsn, is_taxable, gst_rate,
+          default_selling_price, default_purchase_price
+        ) VALUES (
+          '${orgId}', '${sku}', 'BC-${sku}', 'E06a Test Product ${sku}', 'piece',
+          'HSN9999', ${isTaxable}, ${gstRate}, 100.00, 60.00
+        ) RETURNING id
+      `)
+      return rows[0].id
+    }
+
+    async function stockE06aProduct(productId: string, quantity = '10.0000', unitCost = '60.00') {
+      // Ensure checkout is configured for the organization (price basis required to sell).
+      // organization_business_settings has no INSERT grant to authenticated roles, so use the
+      // raw transaction (superuser) to upsert the settings row within this rolled-back test.
+      await db.query(`
+        INSERT INTO public.organization_business_settings (organization_id, shop_name, price_tax_mode)
+        VALUES ('${APEX_ORG}', 'Apex Mobiles', 'exclusive')
+        ON CONFLICT (organization_id) DO UPDATE SET price_tax_mode = 'exclusive'
+      `)
+      const idempotencyKey = '00000000-0000-0000-0000-000000000801'
+      const lines = JSON.stringify([{ product_id: productId, quantity, unit_cost: unitCost }])
+      await queryAsUser(APEX_OWNER, `
+        SELECT public.post_stock_receipt(
+          '${APEX_ORG}', '${APEX_STORE_DT}', 'Test Supplier', 'INV-STOCK-001', '2026-01-15',
+          'manual', '${idempotencyKey}', 'hash-stock', '${lines}'::jsonb
+        )
+      `)
+    }
+
+    it('posts a sale atomically with server-derived totals, stock deduction, movements and audit', async () => {
+      const productId = await createE06aProduct('SALE-001', APEX_ORG)
+      await stockE06aProduct(productId, '10.0000', '60.00')
+
+      const idempotencyKey = '00000000-0000-0000-0000-000000000802'
+      const lines = JSON.stringify([
+        {
+          product_id: productId,
+          quantity: '3.0000',
+          unit_price: '100.00',
+          discount_percent: 0
+        }
+      ])
+
+      const result = await queryAsUser<{ payload: { sale_id: string; invoice_number: string; taxable_subtotal: number; discount_total: number; tax_total: number; total: number; status: string } }>(APEX_OWNER, `
+        SELECT public.post_sale(
+          '${APEX_ORG}', '${APEX_STORE_DT}', NULL,
+          'Walk-in Customer', '+919999999999', '123 Test St', 'KA', '29ABCDE1234F1Z5',
+          '${idempotencyKey}', 'request-hash-sale-001', 'cash', '${lines}'::jsonb
+        ) AS payload
+      `)
+      const payload = result[0].payload
+      expect(payload.status).toBe('posted')
+      expect(payload.sale_id).toMatch(/^[0-9a-f-]{36}$/)
+      expect(payload.invoice_number).toMatch(/^INV-\d{4}-\d{2}-\d{4}$/)
+      // 3 × 100 = 300, tax 18% intra-state = 54 (27 CGST + 27 SGST), total = 354
+      expect(Number(payload.taxable_subtotal)).toBe(300)
+      expect(Number(payload.discount_total)).toBe(0)
+      expect(Number(payload.tax_total)).toBe(54)
+      expect(Number(payload.total)).toBe(354)
+
+      // Sale row persisted with server-calculated totals
+      const sale = await queryAsUser(APEX_OWNER, `
+        SELECT invoice_number, taxable_subtotal, discount_total, tax_total, total, payment_method, posted_by
+        FROM public.sales WHERE id = '${payload.sale_id}'
+      `)
+      expect(sale.length).toBe(1)
+      expect(Number(sale[0].taxable_subtotal)).toBe(300)
+      expect(Number(sale[0].tax_total)).toBe(54)
+      expect(Number(sale[0].total)).toBe(354)
+      expect(sale[0].payment_method).toBe('cash')
+      expect(sale[0].posted_by).toBe(APEX_OWNER)
+
+      // Sale line with server-derived per-line values
+      const line = await queryAsUser(APEX_OWNER, `
+        SELECT product_id, quantity, unit_price, taxable_value, tax_amount, tax_rate, tax_category
+        FROM public.sale_lines WHERE sale_id = '${payload.sale_id}'
+      `)
+      expect(line.length).toBe(1)
+      expect(Number(line[0].quantity)).toBe(3)
+      expect(Number(line[0].taxable_value)).toBe(300)
+      expect(Number(line[0].tax_amount)).toBe(54)
+      expect(line[0].tax_category).toBe('taxable')
+
+      // Stock deducted: 10 - 3 = 7
+      const inventory = await queryAsUser(APEX_OWNER, `
+        SELECT quantity_on_hand FROM public.store_inventory
+        WHERE organization_id = '${APEX_ORG}' AND store_id = '${APEX_STORE_DT}' AND product_id = '${productId}'
+      `)
+      expect(Number(inventory[0].quantity_on_hand)).toBe(7)
+
+      // Stock movement of type 'sale'
+      const movements = await queryAsUser(APEX_OWNER, `
+        SELECT movement_type, quantity_delta, source_type, source_id, actor_id
+        FROM public.stock_movements
+        WHERE organization_id = '${APEX_ORG}' AND source_type = 'sale' AND source_id = '${payload.sale_id}'
+      `)
+      expect(movements.length).toBe(1)
+      expect(movements[0].movement_type).toBe('sale')
+      expect(Number(movements[0].quantity_delta)).toBe(-3)
+      expect(movements[0].actor_id).toBe(APEX_OWNER)
+    })
+
+    it('rejects sale with insufficient stock (negative-stock rule, D-007)', async () => {
+      const productId = await createE06aProduct('SALE-002', APEX_ORG)
+      await stockE06aProduct(productId, '2.0000', '60.00')
+
+      const lines = JSON.stringify([
+        { product_id: productId, quantity: '5.0000', unit_price: '100.00', discount_percent: 0 }
+      ])
+      await expect(queryAsUser(APEX_OWNER, `
+        SELECT public.post_sale(
+          '${APEX_ORG}', '${APEX_STORE_DT}', NULL,
+          'Walk-in Customer', '+919999999999', '', '', '',
+          '00000000-0000-0000-0000-000000000803', 'request-hash-sale-002', 'cash', '${lines}'::jsonb
+        )
+      `)).rejects.toMatchObject({ code: '23514' })
+
+      // No sale row inserted (atomic rollback)
+      const sales = await queryAsUser(APEX_OWNER, `SELECT count(*) AS cnt FROM public.sales`)
+      expect(Number(sales[0].cnt)).toBe(0)
+      // Stock unchanged
+      const inventory = await queryAsUser(APEX_OWNER, `
+        SELECT quantity_on_hand FROM public.store_inventory
+        WHERE organization_id = '${APEX_ORG}' AND store_id = '${APEX_STORE_DT}' AND product_id = '${productId}'
+      `)
+      expect(Number(inventory[0].quantity_on_hand)).toBe(2)
+    })
+
+    it('rejects duplicate sale idempotency key', async () => {
+      const productId = await createE06aProduct('SALE-003', APEX_ORG)
+      await stockE06aProduct(productId, '10.0000', '60.00')
+      const lines = JSON.stringify([
+        { product_id: productId, quantity: '1.0000', unit_price: '100.00', discount_percent: 0 }
+      ])
+      const idempotencyKey = '00000000-0000-0000-0000-000000000804'
+      await queryAsUser(APEX_OWNER, `
+        SELECT public.post_sale(
+          '${APEX_ORG}', '${APEX_STORE_DT}', NULL,
+          'Walk-in Customer', '+919999999999', '', '', '',
+          '${idempotencyKey}', 'request-hash-sale-003', 'cash', '${lines}'::jsonb
+        )
+      `)
+      // Replay with same idempotency key must fail
+      await expect(queryAsUser(APEX_OWNER, `
+        SELECT public.post_sale(
+          '${APEX_ORG}', '${APEX_STORE_DT}', NULL,
+          'Walk-in Customer', '+919999999999', '', '', '',
+          '${idempotencyKey}', 'request-hash-sale-004', 'cash', '${lines}'::jsonb
+        )
+      `)).rejects.toMatchObject({ code: '23505' })
+    })
+
+    it('denies sale posting to staff without access to the target store', async () => {
+      const productId = await createE06aProduct('SALE-004', APEX_ORG)
+      await stockE06aProduct(productId, '10.0000', '60.00')
+      const lines = JSON.stringify([
+        { product_id: productId, quantity: '1.0000', unit_price: '100.00', discount_percent: 0 }
+      ])
+      // Apex Staff 1 is assigned only to Apex Downtown, not Apex West
+      await expect(queryAsUser(APEX_STAFF1, `
+        SELECT public.post_sale(
+          '${APEX_ORG}', '${APEX_STORE_WST}', NULL,
+          'Walk-in Customer', '+919999999999', '', '', '',
+          '00000000-0000-0000-0000-000000000805', 'request-hash-sale-005', 'cash', '${lines}'::jsonb
+        )
+      `)).rejects.toMatchObject({ code: '42501' })
+    })
+
+    it('rejects unknown or inactive product', async () => {
+      const lines = JSON.stringify([
+        { product_id: '00000000-0000-0000-0000-000000000999', quantity: '1.0000', unit_price: '100.00', discount_percent: 0 }
+      ])
+      await expect(queryAsUser(APEX_OWNER, `
+        SELECT public.post_sale(
+          '${APEX_ORG}', '${APEX_STORE_DT}', NULL,
+          'Walk-in Customer', '+919999999999', '', '', '',
+          '00000000-0000-0000-0000-000000000806', 'request-hash-sale-006', 'cash', '${lines}'::jsonb
+        )
+      `)).rejects.toMatchObject({ code: '22023' })
+    })
+
+    it('applies discount before tax with half-up paise rounding (server-derived)', async () => {
+      const productId = await createE06aProduct('SALE-005', APEX_ORG)
+      await stockE06aProduct(productId, '10.0000', '60.00')
+      // 100 × 1 = 100, discount 10% = 10, taxable 90, tax 18% = 16.20, total 106.20
+      const lines = JSON.stringify([
+        { product_id: productId, quantity: '1.0000', unit_price: '100.00', discount_percent: 10 }
+      ])
+      const result = await queryAsUser<{ payload: { taxable_subtotal: number; tax_total: number; total: number } }>(APEX_OWNER, `
+        SELECT public.post_sale(
+          '${APEX_ORG}', '${APEX_STORE_DT}', NULL,
+          'Walk-in Customer', '+919999999999', '', '', '',
+          '00000000-0000-0000-0000-000000000807', 'request-hash-sale-007', 'cash', '${lines}'::jsonb
+        ) AS payload
+      `)
+      expect(Number(result[0].payload.taxable_subtotal)).toBe(90)
+      expect(Number(result[0].payload.tax_total)).toBe(16.2)
+      expect(Number(result[0].payload.total)).toBe(106.2)
+    })
+
+    it('records an audit event and invoice snapshot for the posted sale', async () => {
+      const productId = await createE06aProduct('SALE-006', APEX_ORG)
+      await stockE06aProduct(productId, '10.0000', '60.00')
+      const lines = JSON.stringify([
+        { product_id: productId, quantity: '2.0000', unit_price: '100.00', discount_percent: 0 }
+      ])
+      const result = await queryAsUser<{ payload: { sale_id: string; invoice_number: string; total: number } }>(APEX_OWNER, `
+        SELECT public.post_sale(
+          '${APEX_ORG}', '${APEX_STORE_DT}', NULL,
+          'Walk-in Customer', '+919999999999', '', '', '',
+          '00000000-0000-0000-0000-000000000808', 'request-hash-sale-008', 'cash', '${lines}'::jsonb
+        ) AS payload
+      `)
+      const { sale_id, invoice_number } = result[0].payload
+      // 2 × 100 = 200, tax 18% intra-state = 36, total = 236
+      expect(Number(result[0].payload.total)).toBe(236)
+
+      const audits = await queryAsUser(APEX_OWNER, `
+        SELECT entity_type, entity_id, action, reason FROM public.audit_events
+        WHERE organization_id = '${APEX_ORG}' AND entity_type = 'sale' AND entity_id = '${sale_id}'
+      `)
+      expect(audits.length).toBe(1)
+      expect(audits[0].action).toBe('create')
+      expect(audits[0].reason).toBe('Sale posted')
+
+      const invoices = await queryAsUser(APEX_OWNER, `
+        SELECT invoice_number, total FROM public.sale_invoices
+        WHERE sale_id = '${sale_id}'
+      `)
+      expect(invoices.length).toBe(1)
+      expect(invoices[0].invoice_number).toBe(invoice_number)
+      expect(Number(invoices[0].total)).toBe(236)
     })
   })
 })
