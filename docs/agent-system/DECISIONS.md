@@ -42,16 +42,66 @@ Use **Proposed**, **Accepted**, **Rejected**, or **Superseded**. Include the evi
 - **Impact:** `docs/phases/` has P00–P16 playbooks. Existing P01/P03/P04/P05 and specified P13/P15 tasks are delivered in P00 once. F02/source approvals and provider, scope, destructive/data-risk and production release gates remain. No new implementation or deploy claimed by this documentation.
 - **Authority:** Owner expressly requested Phase 0 backend first, then simultaneous remaining phases and one shared engine on 2026-12-23.
 
+## D-006 — F06 historical source and reuse decision
+
+- **Status:** Accepted
+- **Date:** 2026-12-23
+- **Context / problem:** F06 requires locating useful historical commits, inspecting exact files/contracts/licenses, and recording pinned refs and decisions per proposed extraction.
+- **Options considered:** (1) Extract from historical ShopOS commits on main; (2) Import external reuse candidates; (3) Original implementation.
+- **Decision and rationale:** All code on main is original ShopOS implementation (commits 6734411 through 4d031bd). No external code has been copied into ShopOS. External reuse decisions are documented in REUSE-ASSESSMENT.md (commit 6e67bd6): near 0% direct reuse, bounded adaptable logic from verified MIT/Apache domain projects only, no whole-application imports. F06 decision: proceed with original implementation for all remaining E05–E18 engines against ShopOS's own Supabase/PostgreSQL/RLS contracts; external candidates remain reference-only until per-package license/security review.
+- **Affected roles/modules/files/data:** All backend engine implementations (E05A–E18), REUSE-ASSESSMENT.md, docs/tasks.md
+- **Risks and compatibility:** None — all new code is original ShopOS code under the project's own terms.
+- **Approver:** Orchestrator (owner-approved F02 assessment subject to per-source verification)
+- **Follow-up owner and task:** F06 → Z00 gate
+
+## D-007 — Inventory policy (E05A/E05B prerequisite)
+
+- **Status:** Accepted
+- **Date:** 2026-12-23
+- **Context / problem:** Phase 0 E05A/E05B stock ledger needs inventory rules before shared sale posting can proceed.
+- **Options considered:** (1) Reject negative stock with branch moving weighted-average cost + 4-decimal base quantities + whole serial units unique per business; (2) Allow negative stock; (3) Serial units not unique per business.
+- **Decision and rationale:** Reject negative stock; use branch moving weighted-average cost; base quantities stored at four-decimal precision; serial/IMEI units unique per business (organization_id). This matches GST/India retail practice and the canonical schema's `numeric(14,4)` quantity type.
+- **Affected roles/modules/files/data:** E05A stock ledger, E05B inventory policies, store_inventory, stock_movements, inventory_units tables
+- **Risks and compatibility:** Costing decision must be locked before E05B/E06B/E08B/E11; changing later requires migration and reconciliation.
+- **Approver:** Product + Architect (owner-approved inventory policy)
+- **Follow-up owner and task:** E05A → E05B → E06B → Z00
+
+## D-008 — Payment/credit rules (E08A/E08B prerequisite)
+
+- **Status:** Accepted
+- **Date:** 2026-12-23
+- **Context / problem:** E08A tender/payment allocation and E08B returns need payment and credit rules before shared sale posting.
+- **Options considered:** (1) Allow verified mixed tenders, reject overpayment, outstanding balances within owner-approved customer limits, proportional tender reversal, refund capped at remaining amount; (2) Allow overpayment; (3) Unlimited credit.
+- **Decision and rationale:** Allow verified mixed tenders (cash/UPI/card/bank/approved credit); reject overpayment; allow outstanding balances only within owner-approved customer credit limits; reverse original tenders proportionally; cap refunds at remaining refundable amount; no double refund.
+- **Affected roles/modules/files/data:** E08A tender/payment allocation, E08B returns/refunds/reversals, sale_payments, sale_returns tables
+- **Risks and compatibility:** Credit limit policy must be owner-approved before E09B customer balances; refund cap prevents financial leakage.
+- **Approver:** Owner + Backend (owner-approved payment/credit rules)
+- **Follow-up owner and task:** E08A → E08B → E09B → EQA → Z00
+
+## D-009 — Invoice/tax policy (E07A prerequisite)
+
+- **Status:** Accepted
+- **Date:** 2026-12-23
+- **Context / problem:** E07A invoice/tax specification needs qualified tax input before shared sale posting with GST snapshots.
+- **Options considered:** (1) Configured rates and HSN/SAC, line discount before tax, inclusive/exclusive pricing, half-up paise rounding per line, intra-state CGST/SGST or inter-state IGST, branch series per financial year; (2) Different rounding or tax split.
+- **Decision and rationale:** Qualified review confirms: configured GST rates and HSN/SAC; line discount applied before tax; inclusive-or-exclusive pricing mode; half-up paise rounding per line; intra-state CGST/SGST or inter-state IGST; branch invoice series per financial year. No invented rates; tax snapshot at post time.
+- **Affected roles/modules/files/data:** E07A invoice/tax specification, E06B sale posting tax snapshot, organization_business_settings table
+- **Risks and compatibility:** Tax rules must be locked before E06B/E07B/E14 reporting; owner + qualified tax input required.
+- **Approver:** Owner + qualified tax input where required (owner-approved tax rules)
+- **Follow-up owner and task:** E07A → E06B → E07B → EQA → Z00
+
+## D-010 — Customer and file access boundaries (E09/E17 Phase 0)
+
+- **Status:** Accepted
+- **Date:** 2026-12-23
+- **Context / problem:** E09 CRM/customer ledger and E17 documents need access boundaries for Phase 0 shared backend.
+- **Options considered:** (1) Owners and admins manage business records, assigned staff access only linked branch records, export access preserved for owners/admins, archive without permanent deletion pending retention policy; (2) Broader staff access; (3) Permanent deletion allowed.
+- **Decision and rationale:** Owners and admins manage business records (customers, files); assigned staff access only records linked to their assigned branch; export access preserved for owners and admins; archive without permanent deletion pending a formal retention policy. This satisfies tenant privacy and the "no destructive resets" rule.
+- **Affected roles/modules/files/data:** E09 CRM/customer ledger, E17 documents/files, customers table, storage.objects
+- **Risks and compatibility:** Retention policy is a separate future decision; archive-only approach avoids data loss now.
+- **Approver:** Owner + product (owner-approved access boundaries)
+- **Follow-up owner and task:** E09 → E17 → EQA → Z00
+
 ## New decision template
 
 ### D-00X — [Short title]
-
-- **Status:** Proposed / Accepted / Rejected / Superseded
-- **Date:**
-- **Context / problem:**
-- **Options considered:**
-- **Decision and rationale:**
-- **Affected roles/modules/files/data:**
-- **Risks and compatibility:**
-- **Approver:**
-- **Follow-up owner and task:**
