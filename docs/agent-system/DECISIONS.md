@@ -35,6 +35,13 @@ Use **Proposed**, **Accepted**, **Rejected**, or **Superseded**. Include the evi
 - **Impact:** The expanded `docs/tasks.md` is the sole execution board. Initial reuse assessment F02 precedes new industry implementation; unrelated foundation/design/QA can run in parallel. Source approvals and risky scope/data/provider/production approvals remain required. No application code or production changes authorized by this planning record.
 - **Evidence:** Previously approved delivery governance in root AGENTS.md, PRD.md, RULES.md, and implementation-plan.md; D-003 superseded.
 
+## D-005 — Shared backend Phase 0 and simultaneous downstream phases
+
+- **Status:** Accepted (owner instruction 2026-12-23).
+- **Decision:** Phase 0 is the single shared Supabase/PostgreSQL/RLS backend with E01–E18 bounded capabilities, not a duplicate engine or workstream. Build its existing canonical backend tasks first and verify Z00; design/test preparation can run concurrently. After Z00, remaining phases start on satisfied task prerequisites and stable contracts simultaneously under existing ownership and concurrency limits.
+- **Impact:** `docs/phases/` has P00–P16 playbooks. Existing P01/P03/P04/P05 and specified P13/P15 tasks are delivered in P00 once. F02/source approvals and provider, scope, destructive/data-risk and production release gates remain. No new implementation or deploy claimed by this documentation.
+- **Authority:** Owner expressly requested Phase 0 backend first, then simultaneous remaining phases and one shared engine on 2026-12-23.
+
 ## New decision template
 
 ### D-00X — [Short title]

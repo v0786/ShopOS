@@ -3,7 +3,7 @@
 India-first multi-tenant business OS. Preserve React, TypeScript, Vite, Tailwind, Supabase/PostgreSQL/RLS and the modular monolith. Work on main; preserve existing code, data and user changes.
 
 ## Fast context
-- At session start read docs/FAST-CONTEXT.md and docs/tasks.md (relevant sections only).
+- At session start read docs/FAST-CONTEXT.md, docs/tasks.md and the relevant phase playbook in docs/phases/README.md. Start with docs/phases/P00-shared-backend.md until Z00 is verified DONE. Phase 0 is the single backend and shared engine contracts; after Z00, eligible independent phases can build simultaneously without duplicating engines.
 - Read only relevant code, tests and technical document sections for the active task. Use search before opening large files. Never repeatedly scan the whole repository.
 - Detailed original engineering rules remain normative in docs/agent-system/ENGINEERING-REFERENCE.md; consult relevant sections, not the entire file by default.
 - Latest explicit user instruction governs scope. PRD, ARCHITECTURE, RULES and implementation-plan remain authoritative. Resolve material conflicts before risky changes.

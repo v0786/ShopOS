@@ -54,6 +54,8 @@ Industry task completion requires real shared engine writes, configured navigati
 
 ## 5. Quality gates and evidence template
 
+- **Phase 0 Z00 (before post-foundation builds):** complete backend prerequisites and stable E01–E18 contracts, real tenant/RLS, transaction/financial/stock/scheduling/audit tests and server trial/entitlement foundation; provider checkout and live integrations remain later tasks. No industry UI required; use true backend RPC/API and synthetic data. Verify [P00 exit criteria](../phases/P00-shared-backend.md). Once passed, remaining phases can build concurrently on agreed contracts.
+
 - **Slice closure:** agreed contract/ownership, eligible reuse evidence or original implementation, targeted tests, independent QA, no critical open issues, docs and commit.
 - **Integration gate:** real backend/frontend, database checks, full typecheck/lint/test/build plus relevant end-to-end, security review and migration/backward compatibility.
 - **Staging release:** all five launch workspace exit tasks, EQA, U05, SA04, S06, I05 and Q02–Q06 satisfied; review privacy/provider decisions and unresolved approved omissions. Explicit scope exceptions need owner approval; do not call a blocked workflow complete.

@@ -1,12 +1,20 @@
 # ShopOS dependency-driven execution board
 
-**Baseline:** documentation-only main; 0% accepted application progress. One historical catalogue documentation item is DONE; **0/89 delivery tasks verified**. No application code, migration, or runtime test is implied. Updated 2026-12-23.
+**Baseline:** initial documentation-only state; partial package/config scaffolding added concurrently in `5af695d`; 0% accepted application progress. One historical catalogue documentation item is DONE; **0/90 delivery tasks verified**. No accepted application code, migration, or runtime test is implied. F03 must inspect and verify the existing new scaffold before adding missing files; do not overwrite it. Updated 2026-12-23.
 
-Canonical roadmap: [implementation-plan.md](implementation-plan.md). Reuse: [implementation/REUSE-EXECUTION.md](implementation/REUSE-EXECUTION.md). Acceptance: [implementation/ACCEPTANCE.md](implementation/ACCEPTANCE.md). Existing task IDs F01, D01, DB01, Q01, A01, U01 are retained; broad Pxx-01 and O01 are superseded by the detailed rows below (onboarding is U03).
+Canonical roadmap: [implementation-plan.md](implementation-plan.md). [Phase playbooks](phases/README.md). Phase 0 shared backend gate Z00 before post-foundation implementations. Reuse: [implementation/REUSE-EXECUTION.md](implementation/REUSE-EXECUTION.md). Acceptance: [implementation/ACCEPTANCE.md](implementation/ACCEPTANCE.md). Existing task IDs F01, D01, DB01, Q01, A01, U01 are retained; broad Pxx-01 and O01 are superseded by the detailed rows below (onboarding is U03).
 
-**Scheduler status:** TODO, READY, IN_PROGRESS, REVIEW, BLOCKED, DONE. The orchestrator promotes tasks only after dependencies/contract checks and actual named ownership. Role labels below are planned assignments, not claims of running agents. QA independently accepts integrated evidence; a document/assessment task can be DONE based on its specified artifact, not application behavior. F01 is a historical documentary completion and excluded from delivery count. Start any eligible task, at most two concurrent implementers, QA continuous. Where a row is larger than a 2–3 minute slice, create stable child IDs (e.g. E06B.01) and finish each; the parent remains incomplete until all critical acceptance is met. Dependencies apply to integrated acceptance; typed UI test fixtures may be used before service completion after contract agreement.
+**Scheduler status:** TODO, READY, IN_PROGRESS, REVIEW, BLOCKED, DONE. The orchestrator promotes tasks only after dependencies/contract checks and actual named ownership. Role labels below are planned assignments, not claims of running agents. QA independently accepts integrated evidence; a document/assessment task can be DONE based on its specified artifact, not application behavior. F01 is a historical documentary completion and excluded from delivery count. Start eligible Phase 0 tasks first (D01 design preparation is permitted). After Z00, start any eligible remaining task concurrently across phases, at most two concurrent implementers, QA continuous. Where a row is larger than a 2–3 minute slice, create stable child IDs (e.g. E06B.01) and finish each; the parent remains incomplete until all critical acceptance is met. Dependencies apply to integrated acceptance; typed UI test fixtures may be used before service completion after contract agreement.
 
 Each task has a planned owner role and acceptance condition; before implementation, record actual agent, precise files/table ownership, contracts, test commands, evidence link and blocker in the task record (or linked issue) using the template at the end. Do not mark tasks DONE based on code existence.
+
+## P00 — One shared backend gate (cross-workstream, counted once)
+
+Canonical backend tasks remain owned by P01/P03/P04/P05 and P13/P15 subsets. See [Phase 0](phases/P00-shared-backend.md). Backend-only acceptance uses real API/RPC, not industry UI. Z00 is a single parent gate; no duplication.
+
+| Task | Dependencies | Scope | Acceptance / evidence required | Status |
+|---|---|---|---|---|
+| Z00 | F02,F03,F04,F05,F06,DB04,A04,EQA,S01,S03,Q02,Q03 | Phase 0 shared backend completion gate | Backend API/contracts for E01–E18 (E15 trial/entitlement foundation, no live provider), core SQL/RLS, actual integration/security/finance tests and verified reuse decisions; no industry UI or production deployment; stable typed registry contract and evidence | TODO |
 
 ## P01 — Foundation and reuse
 
@@ -15,8 +23,8 @@ Planned ownership: Architect / BE / QA. QA is independent.
 | Task | Dependencies | Scope | Acceptance / evidence required | Status |
 |---|---|---|---|---|
 | F01 | — | Review catalogue intake (historical documentation) | Existing catalogue evidence and 32 verified additional leads; no source integration | DONE (docs only) |
-| F02 | F01 | Initial reuse assessment, coverage and decision queue | Review newly committed REUSE-ASSESSMENT.md, reconcile its source evidence and estimates; inspect remaining scoped sources or justify deferral; confirm coverage decisions and record required assessment approval before new industry coding; no code copying | TODO |
-| F03 | — | Bootstrap repository tooling | Vite React TS Tailwind, lint, typecheck, unit tests, build, env example, clean checkout | TODO |
+| F02 | F01 | Initial reuse assessment, coverage and decision queue | Review newly committed REUSE-ASSESSMENT.md, reconcile source evidence and estimates; inspect remaining scoped sources or justify deferral; confirm coverage decisions and record required assessment approval before new industry coding; no code copying | TODO |
+| F03 | — | Bootstrap repository tooling | Inspect concurrent package/config scaffold first; complete Vite React TS Tailwind, lint, typecheck, unit tests, build, env example, clean checkout; no duplicated setup | TODO |
 | F04 | F03,Q01 | Local Supabase/PGlite harness and synthetic fixtures | Reset ephemeral test DB only; apply migrations reproducibly; test environment cannot target production | TODO |
 | F05 | F03,Q01 | CI and dependency/secret checks | Clean install plus lint/types/test/build, dependency/license review and secret scan on changes | TODO |
 | F06 | F02 | Historical source and reuse evidence | Locate useful historical commits; inspect exact files/contracts/licenses; record pinned refs and decision per proposed extraction | TODO |
@@ -28,9 +36,9 @@ Planned ownership: UX / FE. QA is independent.
 | Task | Dependencies | Scope | Acceptance / evidence required | Status |
 |---|---|---|---|---|
 | D01 | — | Design tokens and responsive layout contracts | Approved visual direction mapped to colors, typography, spacing, breakpoints, light/dark; no vendor UI | TODO |
-| D02 | D01,F03 | Shared UI primitives | Accessible buttons, fields, dialogs, tables, tabs, notifications; keyboard/focus states and responsive tests | TODO |
-| D03 | D02 | Workflow patterns and localization | Form validation, POS keyboard/touch, loading/error/empty/offline/permission states; en/hi/mr translations | TODO |
-| D04 | D03 | Shared dashboard, POS and form accessibility review | Keyboard, screen-reader labels, narrow phone/tablet/desktop review, contrast; document acceptance | TODO |
+| D02 | D01,F03,Z00 | Shared UI primitives | Accessible buttons, fields, dialogs, tables, tabs, notifications; keyboard/focus states and responsive tests | TODO |
+| D03 | D02,Z00 | Workflow patterns and localization | Form validation, POS keyboard/touch, loading/error/empty/offline/permission states; en/hi/mr translations | TODO |
+| D04 | D03,Z00 | Shared dashboard, POS and form accessibility review | Keyboard, screen-reader labels, narrow phone/tablet/desktop review, contrast; document acceptance | TODO |
 
 ## P03 — Data architecture
 
@@ -87,11 +95,11 @@ Planned ownership: FE / BE. QA is independent.
 
 | Task | Dependencies | Scope | Acceptance / evidence required | Status |
 |---|---|---|---|---|
-| U01 | F03,D02 | App shell and route/module registry | Responsive sidebar/mobile navigation, theme and lazy modules; dependency and permission-aware registry | TODO |
-| U02 | U01,A02 | Workspace/branch context and settings | Authorized switch, invalid selection fallback, cache invalidation, no cross-tenant state | TODO |
-| U03 | U02,A03,D03,S01 | Industry configuration and onboarding | Industry, modules, business details, GST settings, atomic provisioning, approved trial initialization via E15 contract | TODO |
-| U04 | U02,D03,E14 | Configurable dashboards and global search | Industry widgets, branch/report filters, permission-scoped quick actions and search; no data leaks | TODO |
-| U05 | U03,U04,S01,A04 | Onboarding/dashboard integrated gate | New business selects supported industry, activates dependent modules, sees relevant menu; no duplicate dashboards; trial shown correctly | TODO |
+| U01 | F03,D02,Z00 | App shell and route/module registry | Responsive sidebar/mobile navigation, theme and lazy modules; dependency and permission-aware registry | TODO |
+| U02 | U01,A02,Z00 | Workspace/branch context and settings | Authorized switch, invalid selection fallback, cache invalidation, no cross-tenant state | TODO |
+| U03 | U02,A03,D03,S01,Z00 | Industry configuration and onboarding | Industry, modules, business details, GST settings, atomic provisioning, approved trial initialization via E15 contract | TODO |
+| U04 | U02,D03,E14,Z00 | Configurable dashboards and global search | Industry widgets, branch/report filters, permission-scoped quick actions and search; no data leaks | TODO |
+| U05 | U03,U04,S01,A04,Z00 | Onboarding/dashboard integrated gate | New business selects supported industry, activates dependent modules, sees relevant menu; no duplicate dashboards; trial shown correctly | TODO |
 
 ## P07 — Grocery and Kirana
 
@@ -99,10 +107,10 @@ Planned ownership: BE / FE. QA is independent.
 
 | Task | Dependencies | Scope | Acceptance / evidence required | Status |
 |---|---|---|---|---|
-| G01 | F02,E04,E05B,U02 | Grocery catalogue and inventory adapter | Barcode, KG/g/litre/piece units, batch/expiry, loose item and wholesale/retail pricing where configured | TODO |
-| G02 | G01,E06B,E07B | Grocery billing and counter UX | Fast barcode/weight cart, mixed/partial payment, receipt, atomic stock and tax; touch/keyboard | TODO |
-| G03 | G02,E08B,E10,E14 | Grocery receiving, returns and reports | Partial weight refund, supplier receipts, expiry alerts and branch reports; no duplicate stock engine | TODO |
-| G04 | G03,U05 | Grocery end-to-end acceptance | Receive 10 kg, sell fractional quantity, reverse part and reconcile stock/invoice/allocations; branch isolation | TODO |
+| G01 | F02,E04,E05B,Z00 | Grocery catalogue and inventory adapter | Barcode, KG/g/litre/piece units, batch/expiry, loose item and wholesale/retail pricing where configured; agree registry/navigation contract before UI; integrated acceptance waits for U05. | TODO |
+| G02 | G01,E06B,E07B,Z00 | Grocery billing and counter UX | Fast barcode/weight cart, mixed/partial payment, receipt, atomic stock and tax; touch/keyboard | TODO |
+| G03 | G02,E08B,E10,E14,Z00 | Grocery receiving, returns and reports | Partial weight refund, supplier receipts, expiry alerts and branch reports; no duplicate stock engine | TODO |
+| G04 | G03,U05,Z00 | Grocery end-to-end acceptance | Receive 10 kg, sell fractional quantity, reverse part and reconcile stock/invoice/allocations; branch isolation | TODO |
 
 ## P08 — Mobile and Electronics
 
@@ -110,10 +118,10 @@ Planned ownership: BE / FE. QA is independent.
 
 | Task | Dependencies | Scope | Acceptance / evidence required | Status |
 |---|---|---|---|---|
-| M01 | F02,E04,E05B,U02 | Mobile/electronics catalogue and serial stock | Model variants, accessories, IMEI/serial constraints at approved scope, tracking and warranty | TODO |
-| M02 | M01,E06B,E07B,E08B | Device billing, returns and warranty | Atomic serial reservation/sale/return, warranty history and invoice; duplicate IMEI rejected | TODO |
-| M03 | M01,E09,E17,E10 | Repair and service lifecycle | Job cards, estimate/approval, status, technician, spare parts, secure customer history; scope per PRD | TODO |
-| M04 | M02,M03,E14,U05 | Mobile/electronics integrated acceptance | Purchase serialized device, sell once, return/warranty or repair with audit and tenant isolation | TODO |
+| M01 | F02,E04,E05B,Z00 | Mobile/electronics catalogue and serial stock | Model variants, accessories, IMEI/serial constraints at approved scope, tracking and warranty; agree registry/navigation contract before UI; integrated acceptance waits for U05. | TODO |
+| M02 | M01,E06B,E07B,E08B,Z00 | Device billing, returns and warranty | Atomic serial reservation/sale/return, warranty history and invoice; duplicate IMEI rejected | TODO |
+| M03 | M01,E09,E17,E10,Z00 | Repair and service lifecycle | Job cards, estimate/approval, status, technician, spare parts, secure customer history; scope per PRD | TODO |
+| M04 | M02,M03,E14,U05,Z00 | Mobile/electronics integrated acceptance | Purchase serialized device, sell once, return/warranty or repair with audit and tenant isolation | TODO |
 
 ## P09 — Restaurant and Cafe
 
@@ -121,11 +129,11 @@ Planned ownership: BE / FE. QA is independent.
 
 | Task | Dependencies | Scope | Acceptance / evidence required | Status |
 |---|---|---|---|---|
-| R01 | F02,E04,E05B,U02 | Restaurant menus, modifiers and recipes | Menu categories, variants/modifiers and approved recipe/unit consumption, availability; inventory contract | TODO |
-| R02 | R01,E12,E16 | Tables, reservations and order state | Seat/table status, create/update orders, takeaway/delivery lifecycle; concurrent table changes safe | TODO |
-| R03 | R02,E18 | KOT/KDS and kitchen workflow | Unique ticket, routing, kitchen prep state and cancel/reprint semantics; dedupe and status transitions | TODO |
-| R04 | R03,E06B,E07B,E08B | Split bills, settlement and stock | Split by items/amount or approved rule; recipe stock depletion, wastage and reversals; reconcile tender/tax | TODO |
-| R05 | R04,E14,U05 | Restaurant integrated acceptance | Table order → KOT → KDS → bill split → paid/close; ingredient movements once; cancellations and takeaway | TODO |
+| R01 | F02,E04,E05B,Z00 | Restaurant menus, modifiers and recipes | Menu categories, variants/modifiers and approved recipe/unit consumption, availability; inventory contract; agree registry/navigation contract before UI; integrated acceptance waits for U05. | TODO |
+| R02 | R01,E12,E16,Z00 | Tables, reservations and order state | Seat/table status, create/update orders, takeaway/delivery lifecycle; concurrent table changes safe | TODO |
+| R03 | R02,E18,Z00 | KOT/KDS and kitchen workflow | Unique ticket, routing, kitchen prep state and cancel/reprint semantics; dedupe and status transitions | TODO |
+| R04 | R03,E06B,E07B,E08B,Z00 | Split bills, settlement and stock | Split by items/amount or approved rule; recipe stock depletion, wastage and reversals; reconcile tender/tax | TODO |
+| R05 | R04,E14,U05,Z00 | Restaurant integrated acceptance | Table order → KOT → KDS → bill split → paid/close; ingredient movements once; cancellations and takeaway | TODO |
 
 ## P10 — Clinic
 
@@ -133,11 +141,11 @@ Planned ownership: BE / FE / Security. QA is independent.
 
 | Task | Dependencies | Scope | Acceptance / evidence required | Status |
 |---|---|---|---|---|
-| C01 | F02,A03,E16,E17,U02 | Clinic privacy and consent design | Document data minimization, clinical roles, consent, retention, sensitive audit; confirm applicable regulatory scope with owner/advisor | TODO |
-| C02 | C01,E12,E09 | Patients, doctors and queue | Registration and authorized patient access; doctor availability, booking, queue and reschedule; distinguish CRM from health records | TODO |
-| C03 | C02,E17 | Visit history and prescription records | Authorized clinician-authored records, no automated medical advice or prescription; access audit and signed/immutable records as approved | TODO |
-| C04 | C02,E06B,E07B,E08B | Consultation billing | Consultation service invoice, payments/refunds, privacy-preserving billing data | TODO |
-| C05 | C03,C04,E14,U05 | Clinic integrated acceptance | Register, schedule, queue, clinician record, bill and permitted export; denied reception/cross-tenant sensitive access; activation only after privacy gate | TODO |
+| C01 | F02,A03,E16,E17,Z00 | Clinic privacy and consent design | Document data minimization, clinical roles, consent, retention, sensitive audit; confirm applicable regulatory scope with owner/advisor; agree registry/navigation contract before UI; integrated acceptance waits for U05. | TODO |
+| C02 | C01,E12,E09,Z00 | Patients, doctors and queue | Registration and authorized patient access; doctor availability, booking, queue and reschedule; distinguish CRM from health records | TODO |
+| C03 | C02,E17,Z00 | Visit history and prescription records | Authorized clinician-authored records, no automated medical advice or prescription; access audit and signed/immutable records as approved | TODO |
+| C04 | C02,E06B,E07B,E08B,Z00 | Consultation billing | Consultation service invoice, payments/refunds, privacy-preserving billing data | TODO |
+| C05 | C03,C04,E14,U05,Z00 | Clinic integrated acceptance | Register, schedule, queue, clinician record, bill and permitted export; denied reception/cross-tenant sensitive access; activation only after privacy gate | TODO |
 
 ## P11 — Salon and Spa
 
@@ -145,10 +153,10 @@ Planned ownership: BE / FE. QA is independent.
 
 | Task | Dependencies | Scope | Acceptance / evidence required | Status |
 |---|---|---|---|---|
-| L01 | F02,E04,E12,U02 | Services, staff scheduling and availability | Duration, capacity, staff/service compatibility; collision-safe bookings and cancellation/rescheduling | TODO |
-| L02 | L01,E09,E13 | Customer history and reminders | Permission-aware client/service history, opt-in reminders, no leaked contact details | TODO |
-| L03 | L01,E06B,E07B,E08B,E11 | Service billing, package and commission rules | Membership/package redemption, commission calculation under approved terms, refunds and ledger reconciliation | TODO |
-| L04 | L02,L03,E14,U05 | Salon integrated acceptance | Book, prevent duplicate slot, reschedule, complete service, redeem package or bill, commission and reports | TODO |
+| L01 | F02,E04,E12,Z00 | Services, staff scheduling and availability | Duration, capacity, staff/service compatibility; collision-safe bookings and cancellation/rescheduling; agree registry/navigation contract before UI; integrated acceptance waits for U05. | TODO |
+| L02 | L01,E09,E13,Z00 | Customer history and reminders | Permission-aware client/service history, opt-in reminders, no leaked contact details | TODO |
+| L03 | L01,E06B,E07B,E08B,E11,Z00 | Service billing, package and commission rules | Membership/package redemption, commission calculation under approved terms, refunds and ledger reconciliation | TODO |
+| L04 | L02,L03,E14,U05,Z00 | Salon integrated acceptance | Book, prevent duplicate slot, reschedule, complete service, redeem package or bill, commission and reports | TODO |
 
 ## P12 — Platform Super Admin
 
@@ -156,10 +164,10 @@ Planned ownership: BE / FE / Security. QA is independent.
 
 | Task | Dependencies | Scope | Acceptance / evidence required | Status |
 |---|---|---|---|---|
-| SA01 | A03,E16,U01 | Separate platform administrator authority | Server-only scoped platform roles; explicitly audited support access, no implicit business membership | TODO |
-| SA02 | SA01,U02 | Workspace lifecycle, support and module registry | List/filter tenants, lifecycle status, configuration/diagnostics and authorized support; no unrestricted data mutation | TODO |
-| SA03 | SA01,S01,E14 | Subscription admin and aggregate metrics | Versioned plans, permitted activation/reconciliation, platform metrics without unauthorized customer disclosure | TODO |
-| SA04 | SA02,SA03 | Super Admin acceptance | Admin vs owner negative cases, audit, tenant privacy, activation and disabling behavior | TODO |
+| SA01 | A03,E16,U01,Z00 | Separate platform administrator authority | Server-only scoped platform roles; explicitly audited support access, no implicit business membership | TODO |
+| SA02 | SA01,U02,Z00 | Workspace lifecycle, support and module registry | List/filter tenants, lifecycle status, configuration/diagnostics and authorized support; no unrestricted data mutation | TODO |
+| SA03 | SA01,S01,E14,Z00 | Subscription admin and aggregate metrics | Versioned plans, permitted activation/reconciliation, platform metrics without unauthorized customer disclosure | TODO |
+| SA04 | SA02,SA03,Z00 | Super Admin acceptance | Admin vs owner negative cases, audit, tenant privacy, activation and disabling behavior | TODO |
 
 ## P13 — Subscription and entitlements (E15)
 
@@ -168,11 +176,11 @@ Planned ownership: BE / FE / Security. QA is independent.
 | Task | Dependencies | Scope | Acceptance / evidence required | Status |
 |---|---|---|---|---|
 | S01 | A02,DB03 | Trial and plan contract | 3 calendar month trial per new business; Startup ₹499/mo equivalent, ₹5,988 annual pre-tax; versioned limits and entitlement semantics | TODO |
-| S02 | S01,E08A | Provider and activation decision | Review historical Razorpay adapter vs unresolved Cashfree/direct UPI; owner approves provider, settlement, confirmation, renewal, tax and refund policy before real-money integration | TODO |
+| S02 | S01,E08A,Z00 | Provider and activation decision | Review historical Razorpay adapter vs unresolved Cashfree/direct UPI; owner approves provider, settlement, confirmation, renewal, tax and refund policy before real-money integration | TODO |
 | S03 | S01,A04 | Server entitlement enforcement | Trusted plan state, application eligibility and roles; grace/export access, expiry and renewal boundaries; no data deletion | TODO |
-| S04 | S02,E08A,E16 | Sandbox subscription checkout and verification | Server-calculated amount, verified provider event, signature/replay checks, idempotent capture; manual approval only with verified evidence | TODO |
-| S05 | S03,S04,E07B | Subscription billing lifecycle and admin activation | Invoice, annual renewal, failure/grace, reconciliation, subscription refund adjustments; authorized logo prompt after activation | TODO |
-| S06 | S05,U05 | Subscription acceptance | Trial clock, paid/failed/duplicate/wrong amount/expired, secure exports and admin activation; defer extra customer-facing tiers until documented threshold | TODO |
+| S04 | S02,E08A,E16,Z00 | Sandbox subscription checkout and verification | Server-calculated amount, verified provider event, signature/replay checks, idempotent capture; manual approval only with verified evidence | TODO |
+| S05 | S03,S04,E07B,Z00 | Subscription billing lifecycle and admin activation | Invoice, annual renewal, failure/grace, reconciliation, subscription refund adjustments; authorized logo prompt after activation | TODO |
+| S06 | S05,U05,Z00 | Subscription acceptance | Trial clock, paid/failed/duplicate/wrong amount/expired, secure exports and admin activation; defer extra customer-facing tiers until documented threshold | TODO |
 
 ## P14 — Integrations and offline
 
@@ -180,11 +188,11 @@ Planned ownership: BE / FE. QA is independent.
 
 | Task | Dependencies | Scope | Acceptance / evidence required | Status |
 |---|---|---|---|---|
-| I01 | E07B | Printing, barcode and export | Verify scanner and printer targets, PDF/CSV/approved Excel, 58/80mm layout, authorized downloads; physical QA noted if unavailable | TODO |
-| I02 | E13,E18 | Messaging/payment/OTP adapter review | Provider decisions, sandbox/test credentials, authorized templates and opt-in; no sending real messages without approval | TODO |
-| I03 | F03,D03,U01 | PWA shell and safe drafts | Installability, cache policy excludes sensitive data; IndexedDB draft ownership, logout cleanup, no offline posted records | TODO |
-| I04 | I03,E06B,E08B | POS offline sync contract | Only approved transactions; unique request key, retries, price/stock/auth checks and conflict resolution UI; server authority | TODO |
-| I05 | I01,I02,I04 | Integration acceptance | Sandbox messaging/verification as approved, print/scan and retry/conflict/duplicate tests; no production credential changes | TODO |
+| I01 | E07B,Z00 | Printing, barcode and export | Verify scanner and printer targets, PDF/CSV/approved Excel, 58/80mm layout, authorized downloads; physical QA noted if unavailable | TODO |
+| I02 | E13,E18,Z00 | Messaging/payment/OTP adapter review | Provider decisions, sandbox/test credentials, authorized templates and opt-in; no sending real messages without approval | TODO |
+| I03 | F03,D03,U01,Z00 | PWA shell and safe drafts | Installability, cache policy excludes sensitive data; IndexedDB draft ownership, logout cleanup, no offline posted records | TODO |
+| I04 | I03,E06B,E08B,Z00 | POS offline sync contract | Only approved transactions; unique request key, retries, price/stock/auth checks and conflict resolution UI; server authority | TODO |
+| I05 | I01,I02,I04,Z00 | Integration acceptance | Sandbox messaging/verification as approved, print/scan and retry/conflict/duplicate tests; no production credential changes | TODO |
 
 ## P15 — QA, security and performance
 
@@ -195,9 +203,9 @@ Planned ownership: QA / Security. QA is independent.
 | Q01 | — | Test strategy and fixtures | Trace acceptance to tasks, exact test commands, synthetic two-tenant matrix and risk prioritization | TODO |
 | Q02 | F04,DB04,A04 | RLS and auth security suite | CRUD/RPC/storage/access denied on cross-tenant/branch/deactivated roles; privilege and secret exposure tests | TODO |
 | Q03 | EQA | Financial/inventory correctness suite | Precision, rounding, concurrent posting, idempotency, returns, mixed allocations, ledger and audit reconciliation | TODO |
-| Q04 | G04,M04,R05,C05,L04 | Five-industry integrated regression | Real server and UI scenarios, test data isolated, accessibility/responsive/localization, industry config behavior | TODO |
-| Q05 | SA04,S06,I05,Q02,Q03 | Security and integrations regression | Platform role, entitlement, sandbox verify, offline conflicts, sensitive-data tests and dependency/secret review | TODO |
-| Q06 | Q04,Q05 | Performance and release QA | Define approved benchmark targets/test environment; run measured POS/auth/report load and browser performance, backup recovery rehearsal with synthetic data | TODO |
+| Q04 | G04,M04,R05,C05,L04,Z00 | Five-industry integrated regression | Real server and UI scenarios, test data isolated, accessibility/responsive/localization, industry config behavior | TODO |
+| Q05 | SA04,S06,I05,Q02,Q03,Z00 | Security and integrations regression | Platform role, entitlement, sandbox verify, offline conflicts, sensitive-data tests and dependency/secret review | TODO |
+| Q06 | Q04,Q05,Z00 | Performance and release QA | Define approved benchmark targets/test environment; run measured POS/auth/report load and browser performance, backup recovery rehearsal with synthetic data | TODO |
 
 ## P16 — Deployment and production
 
@@ -205,10 +213,10 @@ Planned ownership: DevOps / QA / Owner. QA is independent.
 
 | Task | Dependencies | Scope | Acceptance / evidence required | Status |
 |---|---|---|---|---|
-| DEP01 | F05,DB01 | Staging environment and deployment checklist | Isolated test Supabase/Vercel or approved hosting, secrets least privilege, env validation, CI, no production changes | TODO |
-| DEP02 | DEP01,Q06 | Staging release candidate | All migrations applied to staging; end-to-end smoke, backup restore rehearsal, rollback plan, monitoring and error redaction | TODO |
-| DEP03 | DEP02 | Owner release approval | Evidence, open limitations, scope, payment/clinic/regulatory/provider decisions and release/rollback readiness reviewed; explicit consent | TODO |
-| DEP04 | DEP03 | Production release and post-release validation | Approved deploy/migrations and verified smoke; monitoring, rollback if required, owner handoff; never force/reset | TODO |
+| DEP01 | F05,DB01,Z00 | Staging environment and deployment checklist | Isolated test Supabase/Vercel or approved hosting, secrets least privilege, env validation, CI, no production changes | TODO |
+| DEP02 | DEP01,Q06,Z00 | Staging release candidate | All migrations applied to staging; end-to-end smoke, backup restore rehearsal, rollback plan, monitoring and error redaction | TODO |
+| DEP03 | DEP02,Z00 | Owner release approval | Evidence, open limitations, scope, payment/clinic/regulatory/provider decisions and release/rollback readiness reviewed; explicit consent | TODO |
+| DEP04 | DEP03,Z00 | Production release and post-release validation | Approved deploy/migrations and verified smoke; monitoring, rollback if required, owner handoff; never force/reset | TODO |
 
 ## Task execution record (copy for each active item; use linked issue when necessary)
 

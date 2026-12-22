@@ -121,7 +121,7 @@ The Orchestrator cannot silently override user approval requirements or safety r
 
 ## 7. Phase dependency scheduling
 
-Follow `docs/RULES.md`, `docs/PRD.md`, and `docs/implementation-plan.md`. The owner-approved dependency-driven governance supersedes the former sequential-phase gate. Select any in-scope task with satisfied task-specific prerequisites, agreed contracts and exclusive file ownership; different workstreams may overlap. No routine per-phase owner approval. Keep no more than two concurrent implementers by default and independent QA continuous. The initial reuse assessment F02 gates new industry implementation, not unrelated foundation/design/QA work; specific decisions and production release still require owner approval.
+Follow `docs/RULES.md`, `docs/PRD.md`, and `docs/implementation-plan.md`. The owner-approved dependency-driven governance supersedes the former sequential-phase gate. Select any in-scope task with satisfied task-specific prerequisites, agreed contracts and exclusive file ownership; different workstreams may overlap. No routine per-phase owner approval. Keep no more than two concurrent implementers by default and independent QA continuous. The owner-directed Phase 0 shared backend gate Z00 and initial reuse assessment F02 gate new industry implementation; backend slices, design preparation and QA can progress during P00. After Z00, independent phases may build simultaneously. See `docs/phases/README.md` and `docs/phases/P00-shared-backend.md`; specific decisions and production release still require owner approval.
 
 ## 8. Minimum communication record
 
