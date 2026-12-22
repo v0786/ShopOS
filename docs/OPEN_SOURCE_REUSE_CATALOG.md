@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Product | UDBHAV.AI — ShopOS |
-| Status | Candidate research backlog; initial assessment completed; 30-repository shortlist availability checked; source/license review pending; no external repository is approved or integrated yet |
+| Status | Candidate research backlog; initial assessment completed; 30-repository shortlist availability checked; verified replacement and package reuse candidates added; source/security approval pending; no external repository is approved or integrated yet |
 | Branch updated | `main` |
 | Purpose | Evaluate selected public repositories as implementation references, reusable components, or optional integrations |
 
@@ -351,3 +351,78 @@ These exact URLs returned HTTP 404 on this pass. This does not establish whether
 - Do not adopt a second auth, tenant model, database, POS, billing engine, analytics platform or external UI system. Retain the documented React/TypeScript/Vite/Tailwind/Supabase stack, tenant RLS, shared backend, unified dashboard and design system. Historical rejection decisions remain in effect.
 - Prioritize missing domain-specific candidates for Grocery/Kirana (P07), Restaurant/Cafe (P09) and Clinic (P10): none of their dedicated URLs in this batch resolved. Mobile/Electronics (P08) and Salon/Spa (P11) also have no dedicated verified candidate in this batch. This is a research gap, not permission to add out-of-scope features.
 - Preserve existing PRD scope; optional pharmacy, telemedicine, marketplace, chat, AI and routing require relevant approved requirements. Record any subsequent actual source assessment in `docs/REUSE-ASSESSMENT.md`; do not claim implementation coverage from availability.
+
+## 15. Verified replacement projects and actionable reuse candidates — 2026-12-23
+
+This intake responds to the 14 unavailable URLs and implementation gaps documented in section 14. **32 additional unique public, non-archived GitHub repositories** were verified, comprising **13 domain/project candidates**, **7 reusable library candidates**, and **12 restricted/deferred reference leads**. All are separate from existing catalogue entries. GitHub repository metadata, root trees and license-file contents were inspected for the 20 active candidates. Relevant subdirectories were checked for the top application candidates. These are candidates for selective reuse, not cloned, integrated, security-audited or runtime-tested software. This section does not overturn historic rejections of the original URLs.
+
+### 15.1 Domain projects — inspect and adapt bounded logic
+
+| Repository / source | Workstream | Priority | Root license evidence | Exact starting points to inspect | Reuse boundary |
+|---|---|---|---|---|---|
+| [mateopiza/ai-point-of-sale](https://github.com/mateopiza/ai-point-of-sale) | P05 E04–E08, P07/P09 | HIGH | MIT ([LICENSE](https://github.com/mateopiza/ai-point-of-sale/blob/main/LICENSE), blob `cd560fb29b6a`) | `src/modules/pos`, `inventory`, `products`, `sales`, `cash`, `suppliers`, `tables`, `kds`; `supabase/migrations` | Extract pure sales/stock functions and contracts; rewrite tenant/RLS policies, locale/tax and offline confirmation rules; no AI or other scope expansion. |
+| [SunilBB07/mobile-repair-shop](https://github.com/SunilBB07/mobile-repair-shop) | P08 | HIGH | MIT ([LICENSE](https://github.com/SunilBB07/mobile-repair-shop/blob/main/LICENSE), blob `01a4588b3e3b`) | `src/lib/types.ts`, `validation.ts`, `data.ts`; `src/pages/Jobs.tsx`, `JobNew.tsx`, `Inventory.tsx`, `Pos.tsx`; `supabase/migrations` | Adapt repair/accessory/part workflows to P08 if in PRD. Single-shop upstream: enforce own multi-tenant/branch model; never import real device unlock secrets or demo data. |
+| [goderehq/chefcito](https://github.com/goderehq/chefcito) | P09 | HIGH | MIT ([LICENSE](https://github.com/goderehq/chefcito/blob/main/LICENSE), blob `a00e652f5220`) | `src/lib/consolidated-split-bill-calculator.ts`, `src/models/Order.ts`, `Payment.ts`, `MenuItem.ts`, `Workstation.ts`; `src/__tests__` | Evaluate split-payment arithmetic and order/KDS state transitions; rewrite MongoDB adapters and preserve ShopOS totals and audit. |
+| [clawnify/OpenSalon](https://github.com/clawnify/OpenSalon) | P11/P05 E12 | HIGH | MIT ([LICENSE](https://github.com/clawnify/OpenSalon/blob/main/LICENSE), blob `fecec78652dd`) | `src/server/scheduling.ts`, `scheduling.test.ts`, `appointments.test.ts`, `schema.sql` | Extract availability/overlap algorithms and tests into E12; adapt SQLite model to RLS; no upstream UI/auth or bundled db/demo records. |
+| [dhruvpatel16120/clinic-management-system](https://github.com/dhruvpatel16120/clinic-management-system) | P10 | HIGH | MIT ([LICENSE](https://github.com/dhruvpatel16120/clinic-management-system/blob/main/LICENSE), blob `8e65c470f105`) | `src/pages/doctor`, `src/pages/receptionist`, `src/utils`, `src/hooks` | Extract appointment, encounter and administrative prescription record patterns; do not import Firebase/auth or medical recommendation logic. Protect patient data; use synthetic tests. |
+| [medplum/medplum](https://github.com/medplum/medplum) | P10 | HIGH | Apache-2.0 ([LICENSE.txt](https://github.com/medplum/medplum/blob/main/LICENSE.txt), blob `0e52542130a7`) | `packages/fhirtypes`, `packages/core`, `packages/react-scheduling` | Evaluate FHIR data types and bounded scheduling/reference utilities; no full server/auth, no clinical decision automation, no implied compliance. |
+| [inventree/InvenTree](https://github.com/inventree/InvenTree) | P05 E04/E05/E10, P08 | HIGH | MIT ([LICENSE](https://github.com/inventree/InvenTree/blob/master/LICENSE), blob `3a4626c1c4cd`) | `src/backend/InvenTree`, `src/frontend` | Inspect stock movements, serial/batch item lifecycle, purchasing and traceability. Translate domain invariants; do not import Python services or alternate UI. |
+| [medusajs/medusa](https://github.com/medusajs/medusa) | P05 E04–E08, P07/P08 | HIGH (MIT subset only) | MIT subset; enterprise excluded ([LICENSE](https://github.com/medusajs/medusa/blob/develop/LICENSE), blob `2bc747bf4b0a`) | `packages/modules/product`, `inventory`, `stock-location`, `cart`, `order`, `pricing`, `payment`, `tax`, `customer` | Inspect and selectively adapt MIT-covered module logic only. Exclude enterprise paths below and all alternate auth/tenant/runtime; compare with POS candidate before reuse. |
+| [tastyigniter/TastyIgniter](https://github.com/tastyigniter/TastyIgniter) | P09 | SECONDARY | MIT ([LICENSE.md](https://github.com/tastyigniter/TastyIgniter/blob/4.x/LICENSE.md), blob `b54d565a975e`) | `app`, `database`, `tests`, `routes`; inspect separately distributed extensions and licenses | Menus, reservations, restaurant ordering reference or isolated logic adaptation; PHP/Laravel not part of our runtime. |
+| [saleor/saleor](https://github.com/saleor/saleor) | P05 E04–E08 | SECONDARY | BSD-3-Clause ([LICENSE](https://github.com/saleor/saleor/blob/main/LICENSE), blob `715b42cd6fe5`) | `saleor`, `docs`, `pyproject.toml` | Compare inventory, checkout and refund invariants with Medusa; choose only one source per overlapping capability. No Python API service. |
+| [yughoz/OpenPOS](https://github.com/yughoz/OpenPOS) | P05 E04–E08, P07 | SECONDARY | MIT ([LICENSE](https://github.com/yughoz/OpenPOS/blob/master/LICENSE), blob `499286c8d4c2`) | `src`, `pb_hooks`, `docs` | Fallback retail workflow and calculation reference; don't copy PocketBase auth/db or Svelte screens. |
+| [elyse502/prescripto](https://github.com/elyse502/prescripto) | P10 | SECONDARY | MIT ([LICENSE](https://github.com/elyse502/prescripto/blob/main/LICENSE), blob `1fdb84e76a1b`) | `backend`, `clientside`, `admin` | Appointment flow fallback; tutorial-quality code needs validation, no MongoDB/third-party session system. |
+| [actualbudget/actual](https://github.com/actualbudget/actual) | P05 E11 | SECONDARY | MIT ([LICENSE.txt](https://github.com/actualbudget/actual/blob/master/LICENSE.txt), blob `3898f370d3ce`) | `packages` and associated tests | Expense categorization and transaction import/ledger concepts only; no whole personal-finance app, not GST accounting. |
+
+### 15.2 Libraries — prefer package integration over copying complete apps
+
+| Repository / source | Workstream | Priority | Root license evidence | Proposed reusable unit |
+|---|---|---|---|---|
+| [MikeMcl/decimal.js](https://github.com/MikeMcl/decimal.js) | P05 E05/E06/E07/E08/E11 | HIGH | MIT ([LICENCE.md](https://github.com/MikeMcl/decimal.js/blob/master/LICENCE.md), blob `e62dbae885d5`) | Use pinned package for precise decimal and fractional-quantity calculations; PostgreSQL NUMERIC and server invariants remain authoritative. |
+| [zxing-js/library](https://github.com/zxing-js/library) | P05 E04/E05/P07 | HIGH | Apache-2.0 ([LICENSE](https://github.com/zxing-js/library/blob/master/LICENSE), blob `4bcbdae1b10a`) | Use bounded barcode scanner decoding; test physical scanners, duplicate scans and SKU matching. |
+| [soldair/node-qrcode](https://github.com/soldair/node-qrcode) | P05 E06/P09 | HIGH | MIT ([license](https://github.com/soldair/node-qrcode/blob/master/license), blob `4e2b3b93334b`) | Use QR rendering for item/receipt/order links; does not validate payment or create a gateway. |
+| [parallax/jsPDF](https://github.com/parallax/jsPDF) | P05 E07/E17 | HIGH | MIT ([LICENSE](https://github.com/parallax/jsPDF/blob/master/LICENSE), blob `dc7d3a9fa305`) | Use PDF rendering only; generate invoice fields from authoritative billing engine and sanitize inputs. |
+| [fullcalendar/fullcalendar](https://github.com/fullcalendar/fullcalendar) | P05 E12/P06 | HIGH | MIT ([LICENSE.md](https://github.com/fullcalendar/fullcalendar/blob/main/LICENSE.md), blob `c07376ab10d1`) | Use selected MIT calendar packages only, no premium/resource scheduler packages without explicit license review; style with Udbhav components. |
+| [vite-pwa/vite-plugin-pwa](https://github.com/vite-pwa/vite-plugin-pwa) | P14 | HIGH | MIT ([LICENSE](https://github.com/vite-pwa/vite-plugin-pwa/blob/main/LICENSE), blob `97b7cc87199e`) | Vite installability/service worker; no caching private financial or patient data; test update behavior. |
+| [dexie/Dexie.js](https://github.com/dexie/Dexie.js) | P14 | HIGH | Apache-2.0 ([LICENSE](https://github.com/dexie/Dexie.js/blob/master/LICENSE), blob `e06d2081865a`) | Use IndexedDB for minimal offline drafts/queue, with tenant scoping and safe logout cleanup; not authoritative inventory/payment confirmation; exclude separately licensed add-ons. |
+
+### 15.3 Restricted or license-unclear references (not in direct-reuse queue)
+
+| Repository / source | Workstream | GitHub reported metadata | Restriction |
+|---|---|---|---|
+| [opensourcepos/opensourcepos](https://github.com/opensourcepos/opensourcepos) | P05 E04–E11, P07 | NOASSERTION | Root license includes MIT text plus mandatory visible unmodified footer on every page; reference only unless terms expressly reconciled with Udbhav design. |
+| [iamchandira/nextera-pos-system](https://github.com/iamchandira/nextera-pos-system) | P05 E04–E08, P07 | Not reported | No root license found; same-stack POS and weight-based workflow lead; no code copying. |
+| [andrewhilario/grocery-genius-pos](https://github.com/andrewhilario/grocery-genius-pos) | P07 | Not reported | README states MIT but root license file and API license metadata absent; clarify scope and third-party rights; no copying until verified. |
+| [himanshuawasthi/medicare-clinic](https://github.com/himanshuawasthi/medicare-clinic) | P10 | Not reported | No root license located; India-oriented React/Vite/Supabase patient/pharmacy workflow reference; no code copying. |
+| [elitale/restro](https://github.com/elitale/restro) | P09 | AGPL-3.0 | AGPL-3.0 metadata; restaurant recipe depletion, KDS, table/billing reference only under current ShopOS policy; no direct incorporation. |
+| [Raktim94/orderrestro](https://github.com/Raktim94/orderrestro) | P09 | AGPL-3.0 | AGPL-3.0 metadata; restaurant KDS, reservations, India POS reference only; no direct incorporation. |
+| [openemr/openemr](https://github.com/openemr/openemr) | P10 | GPL-3.0 | GPL-3.0 metadata; clinical operations reference only; do not incorporate direct code under current reuse policy. |
+| [openmrs/openmrs-core](https://github.com/openmrs/openmrs-core) | P10 | NOASSERTION | License metadata NOASSERTION; clinical data model reference only until exact terms are reviewed. |
+| [effuselabs/lumina](https://github.com/effuselabs/lumina) | P11 | AGPL-3.0 | AGPL-3.0 metadata; booking/workforce reference only, not a primary candidate. |
+| [akaunting/akaunting](https://github.com/akaunting/akaunting) | P05 E11 | NOASSERTION | License metadata NOASSERTION; finance/expenses reference only until license review. |
+| [devil359/restaurant-management-system-react-supabase](https://github.com/devil359/restaurant-management-system-react-supabase) | P09 | Not reported | License metadata absent; same-stack KDS/POS lead only; no code copying. |
+| [srivarshini-21/Front_Desk_Clinic](https://github.com/srivarshini-21/Front_Desk_Clinic) | P10 | Not reported | README claims MIT; root license and API metadata absent; booking/queue reference only unless clarified. |
+
+### 15.4 Replacement mapping (no dead URL silently substituted)
+
+| Missing capability / original 404 group | Recommended verified replacement(s) |
+|---|---|
+| POS / inventory / warehouse | `mateopiza/ai-point-of-sale`, `inventree/InvenTree`, MIT-covered `medusajs/medusa` modules |
+| Expense and vendor management | `actualbudget/actual`, `mateopiza/ai-point-of-sale` expenses/suppliers, `inventree/InvenTree` purchasing |
+| Grocery / Kirana | `mateopiza/ai-point-of-sale` + `decimal.js` + barcode library; `yughoz/OpenPOS` fallback; add Indian fractional sales, tax, stock and returns tests |
+| Restaurant / Cafe (food ordering, menus, recipes) | `goderehq/chefcito`, `mateopiza/ai-point-of-sale` KDS/tables, `tastyigniter/TastyIgniter` ordering/reservations; implement verified recipe stock depletion and KOT invariants, no AGPL imports |
+| Clinic (hospital, appointment, pharmacy) | `dhruvpatel16120/clinic-management-system`, `medplum/medplum`, `elyse502/prescripto`; medicine stock via E05/E07/E08; licensed/admin workflow only, no unapproved telemedicine |
+| Mobile & Electronics | `SunilBB07/mobile-repair-shop` + `inventree/InvenTree`; verify IMEI/serial uniqueness, warranty/repair scope and accessories |
+| Salon & Spa | `clawnify/OpenSalon` + selected MIT FullCalendar packages; adapt appointment availability and staff/service contracts |
+| PWA / offline | `vite-pwa/vite-plugin-pwa`, `dexie/Dexie.js`; isolate draft workflows, sync rules and tenant scoping |
+
+### 15.5 License and integration gates
+
+- The root license checks above are preliminary evidence, not blanket approval of all packages, assets, dependency licenses or later commits. Preserve required copyright notices and attribution, review exact file-level terms, pin the inspected commit/version, review dependencies/security, and record provenance in `docs/REUSE-ASSESSMENT.md` before importing code.
+- **Medusa exception:** its root LICENSE explicitly excludes enterprise material. The separate [ENTERPRISE-LICENSE.md](https://github.com/medusajs/medusa/blob/develop/ENTERPRISE-LICENSE.md) identifies `packages/modules/rbac/`, `packages/modules/providers/auth-oidc/`, and `packages/modules/audit/` (and generated or transformed versions). Do not reuse these paths or introduce enterprise dependencies without separate permission. Check each transitive dependency for enterprise material.
+- **OSPOS exception:** its [LICENSE](https://github.com/opensourcepos/opensourcepos/blob/master/LICENSE) contains additional mandatory footer conditions. Keep reference-only under current design constraints.
+- All non-permissive or unclear-license entries are intentionally excluded from direct code reuse. No copying to evade licensing. Do not treat public GitHub availability as permission.
+- One ShopOS modular monolith, Postgres/RLS backend, auth, tenant/branch contract, design system and dashboard. Shared engines own transactions; industry modules call them. Reuse code only behind those contracts; no vendor dashboards, duplicate engine, duplicate runtime or imported migration history.
+- Coding agent: first review the high-priority candidates and choose a single implementation per overlapping engine. Libraries should be pinned and tested; domain adaptations should extract minimal pure functions/tests or reimplement documented behavior with permitted provenance. Inspect source in an isolated workspace, never merge another repository wholesale.
+- Required QA: tenant isolation, roles, transactional stock & finance invariants, fractional quantities, returns/payment allocation, idempotency, scheduling collisions, sensitive clinical/repair data handling, and genuine end-to-end tests. Do not claim functionality, compliance, or implementation progress merely from a README or a license.
+- No application code changed by this catalogue intake. The broader historical catalogue remains intact; exact candidate clone/source approval still follows sections 2, 5 and 6 and canonical workstream plan.
