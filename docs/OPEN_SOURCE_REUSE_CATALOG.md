@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Product | UDBHAV.AI — ShopOS |
-| Status | Candidate research backlog; no external repository is approved or integrated yet |
+| Status | Candidate research backlog; initial assessment completed; additional shortlist pending review; no external repository is approved or integrated yet |
 | Branch updated | `main` |
 | Purpose | Evaluate selected public repositories as implementation references, reusable components, or optional integrations |
 
@@ -229,7 +229,7 @@ This order is a review queue, not permission to begin wholesale integration.
 
 ## 8. Current implementation boundary
 
-ShopOS already has a working codebase and documented target architecture. Existing modules and database structures must be inspected before making a reuse decision. The architecture remains a modular monolith with shared business engines and industry-specific modules. Existing UI/UX, React/TypeScript/Vite/Tailwind foundation, Supabase/PostgreSQL data model, RLS, organization/branch boundaries, and current business workflows must be preserved.
+As of 2026-12-23, `main` is a documentation-only fresh-start baseline with 0% accepted implementation progress (see `docs/FAST-CONTEXT.md` and `docs/implementation-plan.md`). Historical code is available in Git history for reviewed reuse; do not assume it is present on `main`. The target remains a modular monolith with shared business engines and industry-specific modules, unified UI/UX, React/TypeScript/Vite/Tailwind, Supabase/PostgreSQL, RLS, and organization/branch boundaries. Inspect the current baseline and relevant historical modules before deciding what to reuse.
 
 **Do not:** replace the application with a clone, merge multiple standalone platforms into one runtime, install all candidates, import their UI, change the database to match an upstream schema, or mark a repository as integrated merely because it appears in this catalog.
 
@@ -239,7 +239,7 @@ The supplied screenshots show selected entries numbered 14–25 and 53–96. Ent
 
 ## 10. Evaluation results and reuse decisions
 
-All catalogue candidates were reviewed. Candidates outside the business-OS domain (LMS/clones, media/streaming clones, ride-hailing, real-estate, gaming, email, portfolio/photo/Figma clones, meme generator, wiki, forum, password manager, 2FA, TensorFlow examples, recommendation/sentiment tools, travel/map tools, Kepler.gl, CMS, documentation site, chatbot) were rejected at first pass as domain mismatch / tutorial clone / no business-OS overlap and were not cloned.
+All candidates in the initial catalogue batch were reviewed historically; this does not cover the new intake in section 14. Candidates outside the business-OS domain (LMS/clones, media/streaming clones, ride-hailing, real-estate, gaming, email, portfolio/photo/Figma clones, meme generator, wiki, forum, password manager, 2FA, TensorFlow examples, recommendation/sentiment tools, travel/map tools, Kepler.gl, CMS, documentation site, chatbot) were rejected at first pass as domain mismatch / tutorial clone / no business-OS overlap and were not cloned.
 
 Candidates with domain overlap were cloned once each into a reference directory **outside** the ShopOS source tree (`/data/user/0/ai.antigem/files/usr/tmp/opencode/shopos-reuse-reference/`) and analyzed for source, architecture, schema/API surface, components, features, dependencies, license and security:
 
@@ -264,7 +264,7 @@ Full per-repository evidence, engine/industry coverage estimates, gap analysis, 
 
 ## 11. Dead or unavailable catalogue URLs
 
-The following four catalogue URLs returned `404 Repository not found` on clone and could not be verified. The owner should confirm the correct repository URL or remove each candidate:
+The following four URLs in the initial catalogue evaluation returned `404 Repository not found` on clone and could not be verified. The owner should confirm the correct repository URL or remove each candidate:
 
 - https://github.com/saadpasta/inventory-management-system (P1 inventory)
 - https://github.com/loystar/POS-System (P1 POS)
@@ -278,3 +278,54 @@ Direct reusable code coverage is approximately **0%** across all 18 shared engin
 ## 13. Integration strategy
 
 No external code is imported into ShopOS. Reuse is limited to (a) design/architecture patterns (corteza org/RBAC/CRM, superset dashboards, hackathon-starter auth flows, vroom routing algorithm) and (b) optional separate services (superset/metabase BI, vroom routing) only under a future approved requirement and owner approval. ShopOS keeps Supabase Auth, its own organisations/memberships/stores schema, additive migrations, its Tailwind design system, and additive, backward-compatible changes only. Any future adoption must pass the catalogue review checklist (section 5) and requires owner approval when it touches a security boundary, schema, or adds a major dependency.
+
+## 14. Additional ShopOS shortlist — 2026-12-23
+
+Source: product-owner screenshot discussion and the subsequent 30-repository shortlist. This is a candidate intake, not an integration or approval. Comparison against the existing catalogue (case-insensitive owner/repository) found **17 already-listed candidates and 13 new entries**. The 17 existing entries retain their prior assessments and are not added again. The 13 new URLs were checked through GitHub repository metadata on 2026-12-23: **3 resolved; 10 returned 404** (an inaccessible, renamed, deleted or incorrect URL is possible; the check does not prove nonexistence). No newly listed repository has been cloned, source-audited, or approved for reuse.
+
+### New candidates (deduplicated)
+
+| Candidate repository | Canonical workstream / engine | Proposed investigation | Intake status |
+|---|---|---|---|
+| https://github.com/invoiceninja/invoiceninja | P05 · E07/E08 | Invoices, quotations and payment workflows | Resolved; upstream describes it as source-available Laravel; license metadata `NOASSERTION`. No code reuse until exact terms are reviewed. |
+| https://github.com/machadop1407/Expense-Tracker-Fullstack | P05 · E11 | Expense recording/reporting | Unresolved (GitHub API returned 404); correct URL required before cloning. |
+| https://github.com/basir/amazona | P05 · E04/E06 | Product catalog, cart and orders | Resolved; upstream describes a MERN e-commerce tutorial. Reference only pending compatibility/license review. |
+| https://github.com/6pm-tech/multi-vendor-ecommerce | P05 · E10 | Supplier/vendor workflows; marketplace features out of scope unless approved | Unresolved (GitHub API returned 404); correct URL required before cloning. |
+| https://github.com/shakyShane/grocery-app | P07 | Grocery catalog and ordering | Unresolved (GitHub API returned 404); correct URL required before cloning. |
+| https://github.com/shakyShane/foodordering-mernstack | P09 | Food order and fulfillment workflows | Unresolved (GitHub API returned 404); correct URL required before cloning. |
+| https://github.com/ipenywis/restaurant-webapp | P09 | Menus and ordering workflows | Unresolved (GitHub API returned 404); correct URL required before cloning. |
+| https://github.com/machadop1407/recipe-site | P09 | Recipe/ingredient model reference | Unresolved (GitHub API returned 404); correct URL required before cloning. |
+| https://github.com/shubhammehra4/Hospital-Management-System | P10 | Patient and clinical operations reference | Unresolved (GitHub API returned 404); correct URL required before cloning. |
+| https://github.com/CodAffection/Hospital-Management-System | P10 | Appointment and clinic workflow reference | Unresolved (GitHub API returned 404); correct URL required before cloning. |
+| https://github.com/shuvooa787/pharmacy-management-system | P10 · E05 | Medicine inventory reference; pharmacy scope subject to PRD | Unresolved (GitHub API returned 404); correct URL required before cloning. |
+| https://github.com/simple-online-healthcare/telemedicine-platform | P10 | Consultation workflow reference; telemedicine not approved by this entry | Unresolved (GitHub API returned 404); correct URL required before cloning. |
+| https://github.com/adrianhajdin/project_chat_application | P05 · E13 | Messaging workflow reference | Resolved; upstream describes a React/Node/Socket.io chat tutorial. Reference only pending compatibility/license review. |
+
+### Previously catalogued shortlist entries (no duplicate intake)
+
+- `loystar/POS-System` — P05 · E06/E08: POS checkout, sales, refunds. See sections 3–4 and 10–11; existing verdict retained.
+- `saadpasta/inventory-management-system` — P05 · E04/E05: Inventory and stock workflows. See sections 3–4 and 10–11; existing verdict retained.
+- `cortezaproject/corteza-server` — P05 · E09: CRM and workflows. See sections 3–4 and 10–11; existing verdict retained.
+- `warehouse-management-system/wms` — P05 · E05/E10: Warehouse receiving and stock locations. See sections 3–4 and 10–11; existing verdict retained.
+- `apache/superset` — P05 · E14: Analytics dashboards. See sections 3–4 and 10–11; existing verdict retained.
+- `metabase/metabase` — P05 · E14: Business intelligence. See sections 3–4 and 10–11; existing verdict retained.
+- `flatlogic/sing-app-react` — P06: Dashboard patterns only; no upstream UI. See sections 3–4 and 10–11; existing verdict retained.
+- `keen/keen-js` — P05 · E14: Event analytics. See sections 3–4 and 10–11; existing verdict retained.
+- `sahat/hackathon-starter` — P04 · E01: Authentication patterns only. See sections 3–4 and 10–11; existing verdict retained.
+- `google/google-authenticator` — P04 · E01: 2FA reference only. See sections 3–4 and 10–11; existing verdict retained.
+- `botpress/botpress` — P14 · E18: Optional automation/chatbot. See sections 3–4 and 10–11; existing verdict retained.
+- `NicolasHug/Surprise` — P14 · E18: Optional recommendation algorithms. See sections 3–4 and 10–11; existing verdict retained.
+- `vivekn/sentiment` — P14 · E18: Optional feedback analysis. See sections 3–4 and 10–11; existing verdict retained.
+- `plivo/plivo-examples-node` — P05 · E13: SMS provider adapter examples. See sections 3–4 and 10–11; existing verdict retained.
+- `GoogleChromeLabs/pwa-starter-kit` — P14: PWA/offline reference. See sections 3–4 and 10–11; existing verdict retained.
+- `VROOM-Project/vroom` — P14 · E18: Optional delivery routing. See sections 3–4 and 10–11; existing verdict retained.
+- `facebook/docusaurus` — P01: Optional standalone documentation site. See sections 3–4 and 10–11; existing verdict retained.
+
+### Next evaluation actions
+
+- Inspect only resolved candidates in an isolated reference workspace. Verify their actual code, exact license/obligations, dependencies and security before deciding Adopt, Adapt, Reference only, Separate service or Reject. Source-available is not automatically open source. Do not copy code with unclear licensing.
+- Do not clone unresolved URLs or treat them as coverage. Obtain corrected URLs from the owner or locate and assess replacements separately. Do not silently substitute repositories.
+- Prioritize shared invoicing and catalog workflows (P05) before optional chat. Use only relevant business logic; retain a single ShopOS backend, database, auth system, configurable dashboard and design system. Do not introduce a second POS, inventory, billing, tenant or payment engine.
+- Grocery (P07), restaurant (P09) and clinic (P10) entries are investigation leads only. Verify fractional sales, stock/returns/payment allocation; tables, KOT/KDS, recipe stock and wastage; patient appointments/prescriptions against the PRD. No accepted coverage for these features is implied. No dedicated mobile/electronics (P08) or salon/spa (P11) candidate was newly identified in this shortlist.
+- Optional marketplace, pharmacy, telemedicine, AI and communication features must not expand approved PRD scope. Existing Superset/Metabase and other decisions remain in effect; do not install duplicate analytics platforms.
+- Record evidence and any approved reuse in `docs/REUSE-ASSESSMENT.md` only after actual review; preserve prior decisions. Follow sections 2, 5 and 6 and canonical workstream IDs in `docs/implementation-plan.md`. This intake does not change accepted implementation progress, application code or task completion.
