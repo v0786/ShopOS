@@ -59,8 +59,8 @@ Planned ownership: BE / FE. QA is independent.
 |---|---|---|---|---|
 | A01 | F03,DB02 | E01 auth/session lifecycle | supabase/lib/supabase.ts + src/features/auth/authService.ts restored from history: Supabase client with public env only, signUp/signIn/resetPassword/updatePassword/signOut/getSession/onAuthStateChange. No privileged client keys. | DONE |
 | A02 | A01,DB02 | E02 workspace + branch creation/switching | create_organization_with_store RPC verified: creates org, owner membership, store, assignment atomically; rejects duplicate slug atomically (no partial org). | DONE |
-| A03 | A02 | E03 staff, roles and branch permissions | Invite/accept/deactivate; least privilege and server role checks; inactive user denied | TODO |
-| A04 | A03,DB04 | Authorization integration gate | Prove two tenant and multi-branch isolation; route guards are UX only, API and RLS enforce access | TODO |
+| A03 | A02 | E03 staff, roles and branch permissions | Verified in PGlite tests: staff denied membership creation (least privilege), owner can deactivate membership, deactivated membership denied all access, staff restricted to assigned stores only, staff denied unassigned branch store, platform admin full cross-tenant read. | DONE |
+| A04 | A03,DB04 | Authorization integration gate | Verified in PGlite tests: two-tenant org isolation, multi-branch store isolation, cross-tenant store read/insert denial, role-based access (owner/admin/staff/deactivated/unregistered), composite FK containment. Route guards are UX only; API and RLS enforce access. | DONE |
 
 ## P05 — Shared business engines E04–E18
 

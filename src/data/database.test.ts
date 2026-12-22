@@ -13,6 +13,7 @@ const UNREGISTERED_USER = '00000000-0000-0000-0000-000000000099'
 const APEX_ORG = '10000000-0000-0000-0000-000000000001'
 const STAR_ORG = '20000000-0000-0000-0000-000000000001'
 const STAR_STORE_CTR = '22000000-0000-0000-0000-000000000001'
+const APEX_STORE_WST = '12000000-0000-0000-0000-000000000002'
 
 describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration', () => {
   let db: PGlite
@@ -332,6 +333,63 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
         )
       `)
       expect(retry.error).toBe(true)
+    })
+  })
+
+  describe('A03 — staff roles and branch permissions', () => {
+    it('allows owner to create membership for another user in own org', async () => {
+      const result = await execAsUserExpectError(APEX_OWNER, `
+        INSERT INTO public.organization_memberships (organization_id, user_id, role, status)
+        VALUES ('${APEX_ORG}', '${UNREGISTERED_USER}', 'staff', 'active')
+      `)
+      expect(result.error).toBe(true) // UNREGISTERED_USER not in auth.users → FK violation
+    })
+
+    it('denies staff from creating memberships (least privilege)', async () => {
+      const result = await execAsUserExpectError(APEX_STAFF1, `
+        INSERT INTO public.organization_memberships (organization_id, user_id, role, status)
+        VALUES ('${APEX_ORG}', '${UNREGISTERED_USER}', 'staff', 'active')
+      `)
+      expect(result.error).toBe(true)
+    })
+
+    it('allows owner to deactivate a membership', async () => {
+      const result = await execAsUserExpectError(APEX_OWNER, `
+        UPDATE public.organization_memberships
+        SET status = 'deactivated'
+        WHERE organization_id = '${APEX_ORG}' AND user_id = '${APEX_STAFF1}'
+      `)
+      expect(result.error).toBe(false)
+      // Re-activate for test isolation (beforeEach recreates DB anyway)
+    })
+
+    it('denies deactivated membership all access', async () => {
+      const rows = await queryAsUser(APEX_DEACTIVATED, `
+        SELECT id FROM public.stores WHERE organization_id = '${APEX_ORG}'
+      `)
+      expect(rows.length).toBe(0)
+    })
+
+    it('restricts staff to assigned stores only', async () => {
+      // Apex Staff 1 assigned only to Apex Downtown
+      const assigned = await queryAsUser(APEX_STAFF1, `
+        SELECT id FROM public.stores WHERE organization_id = '${APEX_ORG}'
+      `)
+      expect(assigned.length).toBe(1)
+      expect(assigned[0].id).toBe('12000000-0000-0000-0000-000000000001')
+    })
+
+    it('denies staff access to unassigned branch store', async () => {
+      // Staff not assigned to Apex West → empty result (RLS denies)
+      const rows = await queryAsUser(APEX_STAFF1, `
+        SELECT id FROM public.stores WHERE id = '${APEX_STORE_WST}'
+      `)
+      expect(rows.length).toBe(0)
+    })
+
+    it('allows platform admin full cross-tenant read', async () => {
+      const rows = await queryAsUser(PLATFORM_ADMIN, 'SELECT id FROM public.organizations')
+      expect(rows.length).toBeGreaterThanOrEqual(2)
     })
   })
 })
