@@ -21,12 +21,19 @@ Use **Proposed**, **Accepted**, **Rejected**, or **Superseded**. Include the evi
 - **Reason:** Avoid competing task boards and private-only project state.
 - **Impact:** Keep status concise and link records rather than duplicating task lists.
 
-## D-003 — Phase gate remains authoritative
+## D-003 — Former sequential phase gate
 
-- **Status:** Accepted
+- **Status:** Superseded by D-004 (historical record retained)
 - **Decision:** One implementation phase remains active at a time, with explicit user approval between phases, following `docs/RULES.md` and `docs/implementation-plan.md`.
 - **Reason:** Preserve the approved repository governance and prevent cross-phase integration conflicts.
 - **Impact:** Parallel work is allowed only within the active phase for independent tasks, unless the user explicitly approves a governance change.
+
+## D-004 — Dependency-driven workstreams (owner-approved)
+
+- **Status:** Accepted (existing owner-approved governance, documented in PRD/RULES/implementation-plan on 2026-12-23).
+- **Decision:** Preserve the canonical P01–P16 workstreams and schedule by task dependencies and agreed contracts. No routine sequential phase approval requirement. Default maximum two concurrent implementers, one owner per shared file/migration, independent QA.
+- **Impact:** The expanded `docs/tasks.md` is the sole execution board. Initial reuse assessment F02 precedes new industry implementation; unrelated foundation/design/QA can run in parallel. Source approvals and risky scope/data/provider/production approvals remain required. No application code or production changes authorized by this planning record.
+- **Evidence:** Previously approved delivery governance in root AGENTS.md, PRD.md, RULES.md, and implementation-plan.md; D-003 superseded.
 
 ## New decision template
 

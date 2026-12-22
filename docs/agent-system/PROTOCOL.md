@@ -121,7 +121,7 @@ The Orchestrator cannot silently override user approval requirements or safety r
 
 ## 7. Phase dependency scheduling
 
-Follow `docs/RULES.md`, `docs/PRD.md`, and `docs/implementation-plan.md`. Only one implementation phase is active at a time unless the user explicitly approves a change to that governance. Teams may map downstream dependencies, but may not start implementation in a later phase before the current phase exit gate is approved.
+Follow `docs/RULES.md`, `docs/PRD.md`, and `docs/implementation-plan.md`. The owner-approved dependency-driven governance supersedes the former sequential-phase gate. Select any in-scope task with satisfied task-specific prerequisites, agreed contracts and exclusive file ownership; different workstreams may overlap. No routine per-phase owner approval. Keep no more than two concurrent implementers by default and independent QA continuous. The initial reuse assessment F02 gates new industry implementation, not unrelated foundation/design/QA work; specific decisions and production release still require owner approval.
 
 ## 8. Minimum communication record
 
