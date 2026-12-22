@@ -1,6 +1,6 @@
 # P00 — Build the one shared backend first
 
-**Status:** Phase 0 gate not started/verified; existing package/config scaffold from concurrent commit `5af695d` must be preserved and evaluated under F03. **Exit gate:** Z00. **Architecture:** one Supabase/PostgreSQL/RLS backend; one modular business engine with 18 bounded capabilities (E01–E18); one auth, one tenant/branch/permission contract, one set of transactions and typed adapters. Not an extra backend, duplicate workstream or separate application. The owner will start this phase first; the post-P00 phases can build simultaneously against its verified contracts.
+**Status:** Phase 0 backend implementation is in progress; Z00 remains TODO on the task board. Preserve existing tooling, migrations and services; read the latest task board and progress report before selecting the next unfinished task. Do not repeat accepted foundation tasks or bypass the hard exit criteria. **Exit gate:** Z00. **Architecture:** one Supabase/PostgreSQL/RLS backend; one modular business engine with 18 bounded capabilities (E01–E18); one auth, one tenant/branch/permission contract, one set of transactions and typed adapters. Not an extra backend, duplicate workstream or separate application. The owner will start this phase first; the post-P00 phases can build simultaneously against its verified contracts.
 
 ## 1. What Phase 0 builds
 

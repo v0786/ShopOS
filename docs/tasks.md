@@ -1,6 +1,6 @@
 # ShopOS dependency-driven execution board
 
-**Baseline:** initial documentation-only state; partial package/config scaffolding added concurrently in `5af695d`; 0% accepted application progress. One historical catalogue documentation item is DONE; **0/90 delivery tasks verified**. No accepted application code, migration, or runtime test is implied. F03 must inspect and verify the existing new scaffold before adding missing files; do not overwrite it. Updated 2026-12-23.
+**Current status (2026-12-23):** Phase 0 in progress. **16/90 delivery parent tasks are marked DONE on this board** (F01 is historical documentation only and excluded). This is a count of recorded task status, not a new independent QA result or a percentage of working application functionality. Z00 remains TODO. Preserve the existing tooling, migrations and services and continue only unfinished eligible tasks.
 
 Canonical roadmap: [implementation-plan.md](implementation-plan.md). [Phase playbooks](phases/README.md). Phase 0 shared backend gate Z00 before post-foundation implementations. Reuse: [implementation/REUSE-EXECUTION.md](implementation/REUSE-EXECUTION.md). Acceptance: [implementation/ACCEPTANCE.md](implementation/ACCEPTANCE.md). Existing task IDs F01, D01, DB01, Q01, A01, U01 are retained; broad Pxx-01 and O01 are superseded by the detailed rows below (onboarding is U03).
 

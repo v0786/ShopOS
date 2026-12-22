@@ -1,6 +1,6 @@
 # UDBHAV ShopOS — phase documents and execution order
 
-**Owner instruction 2026-12-23:** build Phase 0 (one shared backend) first, then build independent remaining phases simultaneously according to stable contracts and real dependencies. Repository baseline: partial unverified tooling scaffolding (commit 5af695d), 0% accepted implementation. This index complements the canonical [master plan](../implementation-plan.md) and [task board](../tasks.md); never create another task board or count the same work twice.
+**Owner instruction 2026-12-23:** build Phase 0 (one shared backend) first, then build independent remaining phases simultaneously according to stable contracts and real dependencies. Current status: Phase 0 development is in progress; Z00 is not complete. See the task board and progress file for current evidence rather than the historical kickoff baseline. This index complements the canonical [master plan](../implementation-plan.md) and [task board](../tasks.md); never create another task board or count the same work twice.
 
 **One shared engine platform:** E01–E18 are bounded modules within one modular backend, not separate apps/backends/databases. Industry phases call those shared services plus only their own domain-specific adapters. All use one Udbhav design and dashboard shell. Phase 0 is a cross-workstream backend milestone, not a seventeenth independent implementation workstream; P01–P16 still have unique canonical owners. Z00 is the Phase 0 exit task. Tasks completed in P00 remain completed in their original workstream, never rebuilt.
 
