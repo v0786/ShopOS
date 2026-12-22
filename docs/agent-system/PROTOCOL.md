@@ -21,6 +21,10 @@ Use channels in this order, according to what the current coding harness actuall
 
 Never claim that an agent was contacted, responded, approved, or performed work unless there is evidence from the actual runtime or a recorded review artifact.
 
+## 2A. OpenCode role handoffs and continuity
+
+Use [OPENCODE.md](OPENCODE.md) and the [role prompts](prompts/ORCHESTRATOR.md) to activate available workers. A generic worker can fill a specialist role; use an actual runtime identity and never invent a worker type. Use the runbook's TASK / FROM / TO / STATE / ARTIFACT / DETAIL / NEXT message shape. Acknowledge assigned scope and contract changes before dependent work; QA sends FAIL to the responsible developer, developer sends FIX_READY, QA retests and returns PASS/FAIL/BLOCKED. Record significant handoffs in the existing communication log, not another competing task board. Use the installed skills' documented continuity features if available, without secrets or customer data; current repo evidence wins. Once a slice is accepted and synced, immediately assign the next dependency-ready task. Keep unrelated ready work moving while a defect is resolved, within the existing parallelism and approval constraints.
+
 ## 3. Feature collaboration lifecycle
 
 ### A. Kickoff — before coding

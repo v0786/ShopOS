@@ -11,6 +11,19 @@
 - The Orchestrator records which actual agents were available and assigned for each substantial task in [the task board](../tasks.md).
 - Never claim a role was staffed by a separate agent unless the harness actually spawned one.
 
+## Default OpenCode execution team
+
+One coordinator and three persistent responsibilities for the active session; use actual existing agents when possible. Generic implementers can take a different role for a non-conflicting assignment. QA stays independent of code under review. No separate team per phase.
+
+| Responsibility | Prompt |
+|---|---|
+| Orchestrator | [ORCHESTRATOR.md](prompts/ORCHESTRATOR.md) |
+| Frontend developer | [FRONTEND.md](prompts/FRONTEND.md) |
+| Backend developer | [BACKEND.md](prompts/BACKEND.md) |
+| QA developer | [QA.md](prompts/QA.md) |
+
+Follow [OpenCode runbook](OPENCODE.md) for skill discovery, cross-session recovery, direct communication and automatic reassignment. Maximum two simultaneous implementers plus independent QA; Phase 0 limits frontend to approved preparation and permits a second disjoint backend assignment instead.
+
 ## Specialist roles
 
 | Role | Owns | Must coordinate with |

@@ -8,11 +8,15 @@ India-first multi-tenant business OS. Preserve React, TypeScript, Vite, Tailwind
 - Detailed original engineering rules remain normative in docs/agent-system/ENGINEERING-REFERENCE.md; consult relevant sections, not the entire file by default.
 - Latest explicit user instruction governs scope. PRD, ARCHITECTURE, RULES and implementation-plan remain authoritative. Resolve material conflicts before risky changes.
 
+## OpenCode startup and skills
+- Read [OpenCode runbook](docs/agent-system/OPENCODE.md) on every new chat. Discover the actual installed Elephant, Goldfish, Codex Unified and UI/UX Pro Max skills and follow their local instructions where applicable. Verify restored memory against Git, contracts and the task board; do not invent skill commands or agent identities.
+- Reuse existing worker sessions if alive; assign the role prompts below to actual specialist or general agents. Resume ready work immediately rather than repeating planning or waiting for routine approval.
+
 ## Team
-- Orchestrator: scope, plan, dependencies, contracts, assignment, integration and closure.
-- Backend: schema, RPCs, RLS, services, business logic.
-- Frontend: typed integration, responsive accessible UI and all relevant states.
-- QA: independent validation, regressions and evidence.
+- [Orchestrator prompt](docs/agent-system/prompts/ORCHESTRATOR.md): scope, plan, dependencies, contracts, assignment, integration and closure.
+- [Backend prompt](docs/agent-system/prompts/BACKEND.md): schema, RPCs, RLS, services, business logic.
+- [Frontend prompt](docs/agent-system/prompts/FRONTEND.md): typed integration, responsive accessible UI and all relevant states.
+- [QA prompt](docs/agent-system/prompts/QA.md): independent validation, regressions and evidence.
 - Activate existing specialist profiles only when needed. Never invent agent availability or results. If delegation is unavailable, perform stages sequentially and disclose.
 - Agree contracts and ownership before parallel work. Maximum two concurrent implementers by default; one owner per shared file/migration. Relay real handoffs using native messaging or existing coordination records.
 
@@ -25,6 +29,8 @@ India-first multi-tenant business OS. Preserve React, TypeScript, Vite, Tailwind
 6. QA checks integration and negative cases; independently review high-risk changes.
 7. Review diff, update docs/tasks.md and relevant status/contracts, commit verified changes and push main when authorized. Never force push.
 8. Owner-approved dependency-driven delivery: workstreams are not sequential gates. Start any in-scope task with satisfied dependencies, agreed contracts and exclusive file ownership. Contract-dependent UI may use typed test fixtures while backend implementation proceeds; integrated acceptance requires real services. QA is continuous. No per-phase approval is required for ordinary in-scope tasks. Scope changes, destructive/data-risk actions and production release still require owner approval.
+
+9. Continue the loop automatically while eligible approved work remains. Frontend, backend and QA exchange contract proposals, acknowledgements, reproducible failures and fix-ready evidence via actual supported messaging; see docs/agent-system/PROTOCOL.md. Reassign finished workers to next eligible slices, stop only for actual gates, no remaining work, user pause or runtime limits. Never claim unattended work after the runtime ends.
 
 ## Non-negotiable
 - Server-enforced tenant/branch membership, roles, RLS and entitlement checks. Never trust client claims or expose service-role secrets.
