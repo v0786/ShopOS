@@ -494,4 +494,84 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
       expect(typeof rows[0].table_exists).toBe('boolean')
     })
   })
+
+  describe('E04 — product/service catalogue', () => {
+    it('creates a product scoped to organization with SKU/barcode uniqueness', async () => {
+      const result = await queryAsUser(APEX_OWNER, `
+        INSERT INTO public.products (
+          organization_id, sku, barcode, name, brand, model, variant,
+          description, unit, hsn, is_taxable, gst_rate,
+          tracks_imei, tracks_serial, default_selling_price, default_purchase_price
+        ) VALUES (
+          '${APEX_ORG}', 'SKU-001', 'BC-001', 'Test Product', 'TestBrand',
+          'ModelX', 'Standard', 'A test product', 'piece', 'HSN123',
+          true, 18.00, false, false, 499.00, 299.00
+        ) RETURNING id, sku, barcode
+      `)
+      expect(result.length).toBeGreaterThan(0)
+      expect(result[0].sku).toBe('SKU-001')
+      expect(result[0].barcode).toBe('BC-001')
+    })
+
+    it('rejects duplicate SKU within same organization', async () => {
+      // First create a product with SKU-001
+      await queryAsUser(APEX_OWNER, `
+        INSERT INTO public.products (
+          organization_id, sku, barcode, name, unit, is_taxable, gst_rate,
+          default_selling_price, default_purchase_price
+        ) VALUES (
+          '${APEX_ORG}', 'SKU-001', 'BC-001', 'Original Product', 'piece',
+          true, 18.00, 100.00, 50.00
+        )
+      `)
+      // Now try to duplicate SKU-001
+      const result = await execAsUserExpectError(APEX_OWNER, `
+        INSERT INTO public.products (
+          organization_id, sku, barcode, name, unit, is_taxable, gst_rate,
+          default_selling_price, default_purchase_price
+        ) VALUES (
+          '${APEX_ORG}', 'SKU-001', 'BC-002', 'Duplicate SKU', 'piece',
+          true, 18.00, 100.00, 50.00
+        )
+      `)
+      expect(result.error).toBe(true)
+    })
+
+    it('denies cross-tenant product read', async () => {
+      const rows = await queryAsUser(APEX_OWNER, `
+        SELECT id FROM public.products WHERE organization_id = '${STAR_ORG}'
+      `)
+      expect(rows.length).toBe(0)
+    })
+
+    it('allows owner to read own organization products', async () => {
+      // Create a product first in this isolated DB instance
+      await queryAsUser(APEX_OWNER, `
+        INSERT INTO public.products (
+          organization_id, sku, barcode, name, unit, is_taxable, gst_rate,
+          default_selling_price, default_purchase_price
+        ) VALUES (
+          '${APEX_ORG}', 'SKU-READ', 'BC-READ', 'Readable Product', 'piece',
+          true, 18.00, 100.00, 50.00
+        )
+      `)
+      const rows = await queryAsUser(APEX_OWNER, `
+        SELECT id FROM public.products WHERE organization_id = '${APEX_ORG}'
+      `)
+      expect(rows.length).toBeGreaterThan(0)
+    })
+
+    it('requires GST rate for taxable products', async () => {
+      const result = await execAsUserExpectError(APEX_OWNER, `
+        INSERT INTO public.products (
+          organization_id, sku, barcode, name, unit, is_taxable, gst_rate,
+          default_selling_price, default_purchase_price
+        ) VALUES (
+          '${APEX_ORG}', 'SKU-NOTAX', 'BC-NOTAX', 'No GST Product', 'piece',
+          true, NULL, 100.00, 50.00
+        )
+      `)
+      expect(result.error).toBe(true) // CHECK constraint: NOT is_taxable OR gst_rate IS NOT NULL
+    })
+  })
 })

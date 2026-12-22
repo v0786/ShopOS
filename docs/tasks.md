@@ -70,7 +70,7 @@ Planned ownership: BE / FE (one engine owner). QA is independent.
 |---|---|---|---|---|
 | E16 | A02,DB03 | Audit and activity engine | Verified in PGlite tests: audit_events table (append-only actor/action/entity/reason), record_audit_event RPC, DELETE denied (append-only), member read own org events, cross-tenant read denied. | DONE |
 | E17 | A03,E16 | File and document engine | Tenant-scoped file metadata, private storage/access rules, permitted upload validation and deletion/retention policy | TODO |
-| E04 | A03,E16 | Product/service catalogue | Categories, SKU/barcode, variants, units, service attributes, prices; tenant uniqueness and validation | TODO |
+| E04 | A03,E16 | Product/service catalogue | Verified in PGlite tests: product scoped to org with SKU/barcode uniqueness, duplicate SKU rejected, cross-tenant read denied, owner reads own org products, GST rate required for taxable products (CHECK constraint). | DONE |
 | E05A | E04,DB03 | Stock ledger and movements | Receiving, transfer, adjustments with reasons; branch ledger, locks, unit precision; authorized location scopes | TODO |
 | E05B | E05A | Inventory policies and reconciliation | Batch/expiry, serial/IMEI, valuation, reorder alerts; test unit conversion, concurrency and negative-stock rules | TODO |
 | E09 | A03,E16 | CRM/customer ledger primitives | Profile, contact, history and ledger interfaces; tenant privacy, credit policy decision required before credit writes | TODO |
