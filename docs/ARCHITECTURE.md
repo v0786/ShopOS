@@ -223,7 +223,7 @@ Frontend hosting may use Vercel or Cloudflare Pages; Supabase Cloud is the propo
 
 ## 13. Phased architecture delivery
 
-Follow the approved phase gates in [PRD.md](PRD.md) and [implementation-plan.md](implementation-plan.md): audit and baseline; universal core/configuration; onboarding; shared business engines; grocery/grain; mobile/salon; clinic/restaurant/other industries; then offline, integrations, and production readiness. Each phase must preserve existing flows, include relevant security/data tests and documentation, and stop for owner review before proceeding.
+Follow the dependency and release gates in [PRD.md](PRD.md) and [implementation-plan.md](implementation-plan.md): audit and baseline; universal core/configuration; onboarding; shared business engines; grocery/grain; mobile/salon; clinic/restaurant/other industries; then offline, integrations, and production readiness. Each phase must preserve existing flows, include relevant security/data tests and documentation, and stop for owner review before proceeding.
 
 ## 14. Architecture governance
 
@@ -232,7 +232,33 @@ Follow the approved phase gates in [PRD.md](PRD.md) and [implementation-plan.md]
 - Do not mix industry-specific rules into shared engines when a module contract can express them.
 - Do not trust client authorization or persist final business transactions only in browser storage.
 - Do not add a dependency/provider without a concrete approved need and compatibility review.
-- Do not make destructive production schema changes or advance to the next phase without approval.
+- Owner-approved dependency-driven delivery: workstreams are not sequential gates. Start any in-scope task with satisfied dependencies, agreed contracts and exclusive file ownership. Contract-dependent UI may use typed test fixtures while backend implementation proceeds; integrated acceptance requires real services. QA is continuous. No per-phase approval is required for ordinary in-scope tasks. Scope changes, destructive/data-risk actions and production release still require owner approval.
 - Record significant decisions, migration implications, and deviations in documentation.
 
 **Target decision:** evolve the existing React + TypeScript + Vite + Supabase + PostgreSQL foundation as a modular monolith, with RLS-protected shared tenancy, configurable industry modules, transactional business operations, and carefully bounded offline capabilities. This is incremental architecture; it does not authorize a stack replacement or imply unfinished capabilities are implemented.
+
+
+## Current delivery governance
+Owner-approved dependency-driven delivery: workstreams are not sequential gates. Start any in-scope task with satisfied dependencies, agreed contracts and exclusive file ownership. Contract-dependent UI may use typed test fixtures while backend implementation proceeds; integrated acceptance requires real services. QA is continuous. No per-phase approval is required for ordinary in-scope tasks. Scope changes, destructive/data-risk actions and production release still require owner approval.
+Canonical workstream IDs and dependencies: implementation-plan.md. Historical phase numbering is superseded.
+
+## Shared engine and dashboard boundaries
+- E01: Authentication and authorization
+- E02: Tenant and branch management
+- E03: Employee and role management
+- E04: Product and service catalog
+- E05: Inventory and stock management
+- E06: POS and sales
+- E07: Billing, invoices and GST
+- E08: Payments, refunds and returns
+- E09: Customer relationship management
+- E10: Supplier and purchasing
+- E11: Finance and accounting
+- E12: Appointments and reservations
+- E13: Notifications and communication
+- E14: Reports and analytics
+- E15: Subscription and entitlements
+- E16: Audit logs and activity
+- E17: Files and document management
+- E18: Integration and automation
+Five industry workspaces and Super Admin share a single backend, database, design system and dashboard registry. Industry-specific navigation, KPIs and workflows are configuration or module adapters; authorization remains server enforced.

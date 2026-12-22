@@ -1,6 +1,3 @@
-# Development progress — fresh start
+# Development progress
 
-Overall accepted progress: 0%. Completed phases: 0. Verified tasks: 0.
-Main is a documentation-only baseline. Historical application code remains in Git history. No production or test success is claimed.
-Current phase: 1 — foundation. Next task: F01.
-Update only after QA evidence. Task status source: ../tasks.md.
+Accepted progress: 0%. Completed workstreams: 0/16. Verified tasks: 0. Documentation-only baseline. Initial eligible work: F01, D01, DB01, Q01, subject to assignment and dependency checks. No application code or tests executed. See ../tasks.md and ../implementation-plan.md.

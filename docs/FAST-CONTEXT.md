@@ -7,3 +7,8 @@ Scope: mobile shop, grocery/kirana, restaurant/cafe, clinic, salon/spa; tenant/b
 Next: F01 in tasks.md. Read only relevant sections.
 Requirements: PRD.md. Architecture: ARCHITECTURE.md. Rules: RULES.md. Database: database.md. UI: design.md. Security: security.md. Reuse: OPEN_SOURCE_REUSE_CATALOG.md. Phase plan: implementation-plan.md. Team: agent-system/PROTOCOL.md. Status: implementation/PROGRESS.md.
 Old implementation claims in retained references are historical. Establish tooling and tests before claiming verification.
+
+
+## Current delivery governance
+Owner-approved dependency-driven delivery: workstreams are not sequential gates. Start any in-scope task with satisfied dependencies, agreed contracts and exclusive file ownership. Contract-dependent UI may use typed test fixtures while backend implementation proceeds; integrated acceptance requires real services. QA is continuous. No per-phase approval is required for ordinary in-scope tasks. Scope changes, destructive/data-risk actions and production release still require owner approval.
+Canonical workstream IDs and dependencies: implementation-plan.md. Historical phase numbering is superseded.

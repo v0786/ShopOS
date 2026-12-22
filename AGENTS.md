@@ -17,14 +17,14 @@ India-first multi-tenant business OS. Preserve React, TypeScript, Vite, Tailwind
 - Agree contracts and ownership before parallel work. Maximum two concurrent implementers by default; one owner per shared file/migration. Relay real handoffs using native messaging or existing coordination records.
 
 ## Execution loop
-1. Select next unfinished task within approved phase; check actual code before assuming status.
+1. Select next unfinished task across approved workstreams; check actual code before assuming status.
 2. Define small scope, dependencies, files, acceptance criteria and tests.
 3. Assign work; reuse existing engines and approved catalog entries after license/security review.
 4. Implement smallest complete vertical slice. No duplicate engines, auth, UI systems or mock-only production workflows.
 5. Run targeted tests; fix root causes; after two failed repair attempts record blocker and proceed only with independent approved work.
 6. QA checks integration and negative cases; independently review high-risk changes.
 7. Review diff, update docs/tasks.md and relevant status/contracts, commit verified changes and push main when authorized. Never force push.
-8. Continue within approved scope; stop at phase approval gates and before production release unless explicitly authorized.
+8. Owner-approved dependency-driven delivery: workstreams are not sequential gates. Start any in-scope task with satisfied dependencies, agreed contracts and exclusive file ownership. Contract-dependent UI may use typed test fixtures while backend implementation proceeds; integrated acceptance requires real services. QA is continuous. No per-phase approval is required for ordinary in-scope tasks. Scope changes, destructive/data-risk actions and production release still require owner approval.
 
 ## Non-negotiable
 - Server-enforced tenant/branch membership, roles, RLS and entitlement checks. Never trust client claims or expose service-role secrets.
@@ -39,3 +39,8 @@ India-first multi-tenant business OS. Preserve React, TypeScript, Vite, Tailwind
 Target small 2–3 minute slices where feasible, not a guaranteed deadline. Keep planning and reports concise.
 Report: Task ID | Status | Files | Tests | Security | Git | Blocker | Next.
 NEXT: next approved task. FIX: current failure. QA: validate. BUILD: build. STATUS: report. SYNC: docs/Git. CONTINUE: resume. REUSE: evaluate approved catalog for current task.
+
+
+## Current delivery governance
+Owner-approved dependency-driven delivery: workstreams are not sequential gates. Start any in-scope task with satisfied dependencies, agreed contracts and exclusive file ownership. Contract-dependent UI may use typed test fixtures while backend implementation proceeds; integrated acceptance requires real services. QA is continuous. No per-phase approval is required for ordinary in-scope tasks. Scope changes, destructive/data-risk actions and production release still require owner approval.
+Canonical workstream IDs and dependencies: docs/implementation-plan.md. Historical phase numbering is superseded.

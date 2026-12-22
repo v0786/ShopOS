@@ -14,12 +14,12 @@ Before implementation, read the relevant project documents:
 2. `docs/ARCHITECTURE.md`
 3. `docs/RULES.md`
 4. This `AGENTS.md`
-5. `docs/AUDIT.md`, if present
+5. `docs/FAST-CONTEXT.md`
 6. `docs/implementation-plan.md`, if present
-7. `docs/DATABASE_DESIGN.md`, if present
+7. `docs/database.md`
 8. `docs/agent-system/PROTOCOL.md` and the relevant coordination records, if present
 
-The latest explicit user instruction takes precedence. Otherwise, `PRD.md` defines product requirements, `ARCHITECTURE.md` technical boundaries, `RULES.md` engineering restrictions, `AUDIT.md` verified existing behavior, `implementation-plan.md` approved phase scope, and this document agent roles/collaboration. If documents materially conflict, record the conflict and ask before taking an irreversible or scope-changing action. Do not silently change requirements or architecture. Treat proposed designs as proposals, not implemented features.
+The latest explicit user instruction takes precedence. Otherwise, `PRD.md` defines product requirements, `ARCHITECTURE.md` technical boundaries, `RULES.md` engineering restrictions, `implementation-plan.md` approved phase scope, and this document agent roles/collaboration. If documents materially conflict, record the conflict and ask before taking an irreversible or scope-changing action. Do not silently change requirements or architecture. Treat proposed designs as proposals, not implemented features.
 
 ## 2. Team roles
 
@@ -58,15 +58,15 @@ All agents assigned to the active feature are one delivery team. Communication i
 9. **Agent availability.** At task kickoff, inspect which agents/tools are actually available in the current coding harness. Assign only available agents. If a role cannot be spawned, the Orchestrator performs that responsibility or reports the limitation; do not wait indefinitely for a fictional agent.
 10. **Keep the team lean.** Reuse the existing specialist roles. Do not create 3 agents for every phase by default. Add temporary parallel workers only for bounded tasks with non-overlapping ownership and a named integrating owner.
 
-### Phase and parallelism boundary
+### Phase dependency scheduling
 
-The repository's approved process remains one implementation phase at a time, with an explicit user approval gate between phases. This team protocol does not override `docs/RULES.md`, `docs/implementation-plan.md`, or the user's approval authority. Within the active approved phase, parallelize independent tasks safely. Teams may identify and document downstream dependencies, but must not start implementation in a later phase before approval.
+Owner-approved dependency-driven delivery: workstreams are not sequential gates. Start any in-scope task with satisfied dependencies, agreed contracts and exclusive file ownership. Contract-dependent UI may use typed test fixtures while backend implementation proceeds; integrated acceptance requires real services. QA is continuous. No per-phase approval is required for ordinary in-scope tasks. Scope changes, destructive/data-risk actions and production release still require owner approval.
 
 ## 3. Scope, inspection, and implementation process
 
 For every feature:
 
-1. Understand the user's intent and identify the approved phase/scope.
+1. Understand the user's intent and identify the approved task scope.
 2. Read the relevant project guidance and inspect actual implementation, tests, dependencies, migrations, RLS, and business logic.
 3. Identify impacted files, tables, APIs, integrations, security boundaries, compatibility and regression risks.
 4. Write a concise implementation plan and acceptance criteria before substantial changes.
@@ -74,7 +74,7 @@ For every feature:
 6. Run applicable checks using scripts that actually exist in `package.json`.
 7. Review the diff and existing workflows for unintended changes.
 8. Update docs/status to distinguish delivered behavior from proposals.
-9. Report evidence, limitations, risks, and remaining work; stop at the phase gate and wait for approval before the next phase.
+9. Owner-approved dependency-driven delivery: workstreams are not sequential gates. Start any in-scope task with satisfied dependencies, agreed contracts and exclusive file ownership. Contract-dependent UI may use typed test fixtures while backend implementation proceeds; integrated acceptance requires real services. QA is continuous. No per-phase approval is required for ordinary in-scope tasks. Scope changes, destructive/data-risk actions and production release still require owner approval.
 
 Never invent existing files, APIs, tables, functions, or working features. A visible UI is not proof of a functioning workflow. Never overwrite user changes, claim success without verification, skip relevant tests, or silently remove functionality.
 
@@ -120,7 +120,7 @@ Keep `docs/PRD.md`, `docs/ARCHITECTURE.md`, `docs/RULES.md`, audit/implementatio
 
 ## 9. Phases and approval
 
-Follow the current approved sequence and exit criteria in `docs/PRD.md` and `docs/implementation-plan.md`; those documents are the source of truth for phase ordering because roadmap drafts may use different numbering. Work on one phase at a time. At each gate, report completed/partial/blocked status, changed files, database migrations/policies, exact tests and results, security/regression evidence, known issues, risks, and proposed next phase. Stop and wait for explicit user approval before proceeding. Production deployment also requires release approval.
+Owner-approved dependency-driven delivery: workstreams are not sequential gates. Start any in-scope task with satisfied dependencies, agreed contracts and exclusive file ownership. Contract-dependent UI may use typed test fixtures while backend implementation proceeds; integrated acceptance requires real services. QA is continuous. No per-phase approval is required for ordinary in-scope tasks. Scope changes, destructive/data-risk actions and production release still require owner approval.
 
 Stop and surface the issue if existing data may be lost, tenant isolation is broken, a migration may break production, secrets are exposed, financial records may become inconsistent, required tests critically fail, or requirements materially conflict.
 
@@ -173,10 +173,15 @@ Do not mark a phase complete while required deliverables remain unfinished.
 
 ## 12. Codex operating instructions
 
-Read this file and relevant project docs before implementation. Inspect the repository before editing. Use specialized agent profiles/delegation only when available and useful; give each task a precise scope and avoid conflicting edits. If delegation is unavailable, perform the relevant stages sequentially. Run applicable commands, inspect their output and the final diff, update documentation, and honestly report unavailable tools/permissions. Never continue into an unapproved phase.
+Owner-approved dependency-driven delivery: workstreams are not sequential gates. Start any in-scope task with satisfied dependencies, agreed contracts and exclusive file ownership. Contract-dependent UI may use typed test fixtures while backend implementation proceeds; integrated acceptance requires real services. QA is continuous. No per-phase approval is required for ordinary in-scope tasks. Scope changes, destructive/data-risk actions and production release still require owner approval.
 
 If nested `AGENTS.md` files exist, inspect their scope before editing files beneath them and obey the most specific applicable instructions unless they conflict with higher-priority user/developer instructions. Do not overwrite existing instructions blindly.
 
 ## 13. Final objective
 
-Success means existing ShopOS behavior is preserved while independent businesses can use secure workspaces, configure relevant industries, operate branches and shared engines, and rely on auditable financial/inventory data. Industry modules remain modular, offline operations synchronize safely, and production releases are controlled. The user retains final authority over scope, risky changes, phase progression, and production release.
+Owner-approved dependency-driven delivery: workstreams are not sequential gates. Start any in-scope task with satisfied dependencies, agreed contracts and exclusive file ownership. Contract-dependent UI may use typed test fixtures while backend implementation proceeds; integrated acceptance requires real services. QA is continuous. No per-phase approval is required for ordinary in-scope tasks. Scope changes, destructive/data-risk actions and production release still require owner approval.
+
+
+## Current delivery governance
+Owner-approved dependency-driven delivery: workstreams are not sequential gates. Start any in-scope task with satisfied dependencies, agreed contracts and exclusive file ownership. Contract-dependent UI may use typed test fixtures while backend implementation proceeds; integrated acceptance requires real services. QA is continuous. No per-phase approval is required for ordinary in-scope tasks. Scope changes, destructive/data-risk actions and production release still require owner approval.
+Canonical workstream IDs and dependencies: ../implementation-plan.md. Historical phase numbering is superseded.

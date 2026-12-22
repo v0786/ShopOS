@@ -39,7 +39,7 @@ UBOS will transform the existing ShopOS repository incrementally. It must preser
 - **Backend authority:** enforce tenant, branch, permission, tax, inventory, and payment rules in trusted database or server boundaries, not only in the UI.
 - **Auditable operations:** preserve posted financial, stock, appointment, and sensitive-record history through authorized corrections and reversals.
 - **Truthful capability states:** do not present mock, local-only, or incomplete screens as production functionality.
-- **Incremental delivery:** complete, test, document, and review each roadmap phase before beginning the next.
+- Owner-approved dependency-driven delivery: workstreams are not sequential gates. Start any in-scope task with satisfied dependencies, agreed contracts and exclusive file ownership. Contract-dependent UI may use typed test fixtures while backend implementation proceeds; integrated acceptance requires real services. QA is continuous. No per-phase approval is required for ordinary in-scope tasks. Scope changes, destructive/data-risk actions and production release still require owner approval.
 
 ## 4. Users and permissions
 
@@ -314,7 +314,7 @@ The prior request also requires service activation after the owner confirms paym
 
 ## 17. Implementation roadmap
 
-Each phase is delivered, tested, documented, reviewed, and approved before the next begins.
+Owner-approved dependency-driven delivery: workstreams are not sequential gates. Start any in-scope task with satisfied dependencies, agreed contracts and exclusive file ownership. Contract-dependent UI may use typed test fixtures while backend implementation proceeds; integrated acceptance requires real services. QA is continuous. No per-phase approval is required for ordinary in-scope tasks. Scope changes, destructive/data-risk actions and production release still require owner approval.
 
 1. **Repository audit and architecture:** inspect the current application, database, RLS, local storage, reusable modules, and technical debt; deliver the audit, architecture, and implementation plan.
 2. **Universal core:** industry/module registries, module contracts/dependencies, tenant configuration, dynamic navigation, and dashboard configuration.
@@ -325,7 +325,7 @@ Each phase is delivered, tested, documented, reviewed, and approved before the n
 7. **Clinic, restaurant, and remaining industries:** patient/clinic workflows, kitchen/table operations, clothing variants, pharmacy, gym, electronics, and repair centre modules.
 8. **Advanced platform:** approved offline synchronization, WhatsApp and other integrations, analytics, GST enhancements, subscription automation, and performance work.
 
-Phase sequencing may be refined only through documented owner approval; do not attempt all phases in one implementation session.
+Owner-approved dependency-driven delivery: workstreams are not sequential gates. Start any in-scope task with satisfied dependencies, agreed contracts and exclusive file ownership. Contract-dependent UI may use typed test fixtures while backend implementation proceeds; integrated acceptance requires real services. QA is continuous. No per-phase approval is required for ordinary in-scope tasks. Scope changes, destructive/data-risk actions and production release still require owner approval.
 
 ## 18. Acceptance criteria
 
@@ -353,7 +353,7 @@ UBOS is successful when:
 - Do not invent GST rates, transaction/business data, subscription prices, or unresolved business rules.
 - Test new modules, tenant isolation, permissions, and existing flows; fix regressions before continuing.
 - Document architecture decisions, migrations, tests, risks, and open decisions.
-- At each phase end, report implementation, files, database changes, tests/results, remaining work, risks, and decisions requiring approval; then stop until the owner approves the next phase.
+- Owner-approved dependency-driven delivery: workstreams are not sequential gates. Start any in-scope task with satisfied dependencies, agreed contracts and exclusive file ownership. Contract-dependent UI may use typed test fixtures while backend implementation proceeds; integrated acceptance requires real services. QA is continuous. No per-phase approval is required for ordinary in-scope tasks. Scope changes, destructive/data-risk actions and production release still require owner approval.
 
 ## 20. Open decisions
 
@@ -376,3 +376,28 @@ Resolve these before implementing dependent workflows:
 The repository currently contains a Vite/React frontend, Supabase Auth client services, organization/store services, a PostgreSQL foundation migration with RLS, seed fixtures, PGlite tests, a seven-day organization-trial migration, and mobile-retail UI flows. The database foundation includes profiles, organizations, memberships, stores, store assignments, platform administrators, and organization subscriptions.
 
 The current onboarding choices and principal dashboard workflows remain mobile-retail-specific. Inventory, sales, stock receipts, finance partners, and shop/staff settings are persisted in browser local storage, not as shared PostgreSQL business records. The current local storage keys are not scoped by organization or branch. There is no industry registry, module configuration engine, database-backed billing/inventory/customer engine, audit log for domain operations, or production offline synchronization. The live Supabase migration state must be verified separately; repository migrations are not evidence that the hosted database has applied them.
+
+
+## Current delivery governance
+Owner-approved dependency-driven delivery: workstreams are not sequential gates. Start any in-scope task with satisfied dependencies, agreed contracts and exclusive file ownership. Contract-dependent UI may use typed test fixtures while backend implementation proceeds; integrated acceptance requires real services. QA is continuous. No per-phase approval is required for ordinary in-scope tasks. Scope changes, destructive/data-risk actions and production release still require owner approval.
+Canonical workstream IDs and dependencies: implementation-plan.md. Historical phase numbering is superseded.
+
+## Approved workstream roadmap
+| ID | Workstream | Dependencies |
+|---|---|---|
+| P01 | Foundation/tooling | None |
+| P02 | UI/UX and component library | None |
+| P03 | Database architecture | None |
+| P04 | Authentication and tenancy | P01, P03 |
+| P05 | 18 shared business engines | Relevant P03/P04 contracts |
+| P06 | Dashboard framework, registry and onboarding | P01, P02; tenant contracts for onboarding |
+| P07 | Grocery and Kirana | Relevant P05/P06 contracts |
+| P08 | Mobile and Electronics | Relevant P05/P06 contracts |
+| P09 | Restaurant and Cafe | Relevant P05/P06 contracts |
+| P10 | Clinic | Relevant P05/P06 contracts |
+| P11 | Salon and Spa | Relevant P05/P06 contracts |
+| P12 | Super Admin | Tenant and dashboard contracts |
+| P13 | Subscriptions and payments | Tenant and payment contracts |
+| P14 | Integrations and approved offline workflows | Relevant service contracts |
+| P15 | QA, security and performance | Continuous; start test planning immediately |
+| P16 | Deployment and production | Release quality gates and owner approval |

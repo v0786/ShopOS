@@ -43,3 +43,11 @@ The setup screen currently uses a responsive neutral/green treatment and an expl
 **Transfer:** Select source/destination and items; authorized dispatch creates in-transit state; receiving records actual quantities and discrepancies; destination inventory changes only through the transactionally linked receipt.
 
 Tax, refund, credit, printing/scanner, offline, and other unsettled product decisions are tracked in [tasks.md](tasks.md). Do not invent dependent behavior before those decisions are settled.
+
+
+## Current delivery governance
+Owner-approved dependency-driven delivery: workstreams are not sequential gates. Start any in-scope task with satisfied dependencies, agreed contracts and exclusive file ownership. Contract-dependent UI may use typed test fixtures while backend implementation proceeds; integrated acceptance requires real services. QA is continuous. No per-phase approval is required for ordinary in-scope tasks. Scope changes, destructive/data-risk actions and production release still require owner approval.
+Canonical workstream IDs and dependencies: implementation-plan.md. Historical phase numbering is superseded.
+
+## Shared dashboard framework
+One responsive shell, navigation registry, header, branch selector, notifications, settings, KPI cards, tables, charts and design tokens. Industry adapters supply routes, KPIs and operational workflows. Design and backend contracts can evolve in parallel; real service integration is mandatory before acceptance.

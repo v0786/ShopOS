@@ -40,3 +40,8 @@ For substantial tasks, record in `docs/tasks.md` or the linked GitHub issue:
 ## Availability rule
 
 At the beginning of each task, inspect the current harness for real subagent or team capabilities. If direct delegation is unavailable, the primary agent performs the stages sequentially and records that limitation. This repository file cannot create, start, or message runtime agents by itself.
+
+
+## Current delivery governance
+Owner-approved dependency-driven delivery: workstreams are not sequential gates. Start any in-scope task with satisfied dependencies, agreed contracts and exclusive file ownership. Contract-dependent UI may use typed test fixtures while backend implementation proceeds; integrated acceptance requires real services. QA is continuous. No per-phase approval is required for ordinary in-scope tasks. Scope changes, destructive/data-risk actions and production release still require owner approval.
+Canonical workstream IDs and dependencies: ../implementation-plan.md. Historical phase numbering is superseded.

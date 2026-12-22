@@ -15,7 +15,7 @@ These rules apply to developers, contributors, and AI coding agents. They descri
 2. Do not remove working features or delete/overwrite business data without explicit approval.
 3. Do not make destructive database changes without explicit approval and a recovery plan.
 4. Do not add unnecessary dependencies or change the stack without documented justification and approval.
-5. Work on one approved development phase at a time; stop at its exit gate for user review.
+5. Owner-approved dependency-driven delivery: workstreams are not sequential gates. Start any in-scope task with satisfied dependencies, agreed contracts and exclusive file ownership. Contract-dependent UI may use typed test fixtures while backend implementation proceeds; integrated acceptance requires real services. QA is continuous. No per-phase approval is required for ordinary in-scope tasks. Scope changes, destructive/data-risk actions and production release still require owner approval.
 6. Do not claim a test passed unless it was actually run, or a feature is complete when it is partial.
 7. Data safety, tenant security, existing functionality, and business correctness take priority over architectural cleanup.
 
@@ -164,7 +164,7 @@ Keep `PRD.md`, `ARCHITECTURE.md`, `RULES.md`, `implementation-plan.md`, and rele
 
 ## 17. Phase-based development
 
-Follow the approved roadmap and work one phase at a time: inspect; scope; plan; identify files/tables; implement the smallest complete feature; run relevant checks; review regressions; update docs; report; then stop for approval. Do not begin another phase automatically. Use the phase ordering and exit criteria in [PRD.md](PRD.md) and [implementation-plan.md](implementation-plan.md) as the project source of truth.
+Owner-approved dependency-driven delivery: workstreams are not sequential gates. Start any in-scope task with satisfied dependencies, agreed contracts and exclusive file ownership. Contract-dependent UI may use typed test fixtures while backend implementation proceeds; integrated acceptance requires real services. QA is continuous. No per-phase approval is required for ordinary in-scope tasks. Scope changes, destructive/data-risk actions and production release still require owner approval.
 
 ## 18. Mandatory phase completion report
 
@@ -178,12 +178,17 @@ At a phase gate, report:
 - **Security and regressions:** tenant/branch/permission checks and existing flows reviewed.
 - **Known issues and risks:** outstanding work, limitations, and migration concerns.
 - **Next phase:** proposed scope only.
-- **Approval:** state that work is waiting for approval before proceeding.
+- Owner-approved dependency-driven delivery: workstreams are not sequential gates. Start any in-scope task with satisfied dependencies, agreed contracts and exclusive file ownership. Contract-dependent UI may use typed test fixtures while backend implementation proceeds; integrated acceptance requires real services. QA is continuous. No per-phase approval is required for ordinary in-scope tasks. Scope changes, destructive/data-risk actions and production release still require owner approval.
 
 ## 19. AI coding agent rules
 
-Before implementation, read the PRD, architecture, and these rules, then inspect the repository. Do not invent files, APIs, tables, or working features; do not make unrelated changes, silently remove functionality, skip relevant checks, or make unapproved architecture/migration changes. Clearly distinguish implemented from proposed capabilities. If a genuine access limitation blocks the work, report it accurately. Ask a focused clarification when a consequential requirement is ambiguous; otherwise use a conservative, reversible choice and document it. Stop after the approved phase.
+Owner-approved dependency-driven delivery: workstreams are not sequential gates. Start any in-scope task with satisfied dependencies, agreed contracts and exclusive file ownership. Contract-dependent UI may use typed test fixtures while backend implementation proceeds; integrated acceptance requires real services. QA is continuous. No per-phase approval is required for ordinary in-scope tasks. Scope changes, destructive/data-risk actions and production release still require owner approval.
 
 ## 20. Final principle
 
 UBOS evolves the existing ShopOS application; it is not a replacement project. Every change must prioritize data safety, tenant security, preservation of working features, business correctness, maintainability, performance, extensibility, and user experience—in that order where they conflict. All changes are incremental, testable, documented, and governed by phase approval.
+
+
+## Current delivery governance
+Owner-approved dependency-driven delivery: workstreams are not sequential gates. Start any in-scope task with satisfied dependencies, agreed contracts and exclusive file ownership. Contract-dependent UI may use typed test fixtures while backend implementation proceeds; integrated acceptance requires real services. QA is continuous. No per-phase approval is required for ordinary in-scope tasks. Scope changes, destructive/data-risk actions and production release still require owner approval.
+Canonical workstream IDs and dependencies: implementation-plan.md. Historical phase numbering is superseded.

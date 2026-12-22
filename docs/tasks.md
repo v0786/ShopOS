@@ -1,21 +1,25 @@
-# ShopOS fresh-start task board
+# Dependency-driven task board
 
-All tasks are NOT STARTED. Existing code may be evaluated and reused, but nothing counts as completed until verified against current requirements. Follow PRD and approved phase gates.
+Accepted progress: 0%. No code exists on main. All tasks below are TODO; orchestrator promotes to READY only after checking dependencies and assigning ownership. Canonical workstreams: implementation-plan.md.
 
-| ID | Phase | Task | Status |
-|---|---|---|---|
-| F01 | 1 | Inspect legacy code and approved reusable repositories; establish clean foundation plan | TODO |
-| F02 | 1 | Establish application shell, tooling and test baseline | TODO |
-| F03 | 1 | Authentication, tenant/branch isolation, roles and RLS | TODO |
-| C01 | 2 | Module registry, configuration, navigation and shared UI | TODO |
-| O01 | 3 | Business onboarding and tenant setup | TODO |
-| E01 | 4 | Shared catalog, inventory, fractional stock and transfers | TODO |
-| E02 | 4 | Sales, invoices, GST, returns, refunds and payment allocation | TODO |
-| E03 | 4 | CRM, suppliers, purchasing, expenses, finance and reporting | TODO |
-| G01 | 5 | Grocery/kirana, batches, expiry, FEFO and barcode workflows | TODO |
-| M01 | 6 | Mobile shop, serial/IMEI workflows and salon/spa | TODO |
-| V01 | 7 | Restaurant tables, orders, recipes, reservations and KDS | TODO |
-| V02 | 7 | Clinic patients, appointments, prescriptions and approved privacy controls | TODO |
-| P01 | 8 | Subscription, integrations, approved offline workflows and production readiness | TODO |
+| Task | Workstream | Scope | Dependencies | Status |
+|---|---|---|---|---|
+| F01 | P01 | Evaluate reuse catalog and initialize tooling | None | TODO |
+| D01 | P02 | Finalize design tokens, components and responsive UX | None | TODO |
+| DB01 | P03 | Define schema, RLS and migration contracts | None | TODO |
+| Q01 | P15 | Define test matrix and acceptance criteria | None | TODO |
+| A01 | P04 | Implement auth, tenant, branch and roles | F01, DB01 | TODO |
+| U01 | P06 | Build shared dashboard shell and registry | F01, D01 | TODO |
+| O01 | P06 | Business onboarding | A01, U01 | TODO |
+| P05-01 | P05 | 18 shared business engines | Relevant P03/P04 contracts | TODO |
+| P07-01 | P07 | Grocery and Kirana | Relevant P05/P06 contracts | TODO |
+| P08-01 | P08 | Mobile and Electronics | Relevant P05/P06 contracts | TODO |
+| P09-01 | P09 | Restaurant and Cafe | Relevant P05/P06 contracts | TODO |
+| P10-01 | P10 | Clinic | Relevant P05/P06 contracts | TODO |
+| P11-01 | P11 | Salon and Spa | Relevant P05/P06 contracts | TODO |
+| P12-01 | P12 | Super Admin | Tenant and dashboard contracts | TODO |
+| P13-01 | P13 | Subscriptions and payments | Tenant and payment contracts | TODO |
+| P14-01 | P14 | Integrations and approved offline workflows | Relevant service contracts | TODO |
+| P16-01 | P16 | Deployment and production | Release quality gates and owner approval | TODO |
 
-Orchestrator splits each task into small slices with file ownership, dependencies, acceptance criteria and tests before execution. QA validates before marking DONE. Stop at required approval gates. No destructive reset or production action without approval.
+Split each umbrella task into concrete task IDs with dependencies, owner, files, acceptance tests and evidence. A workstream need not finish before another begins. QA marks DONE only after actual integrated verification. Record blockers without stopping unrelated tasks.

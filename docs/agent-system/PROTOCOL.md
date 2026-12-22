@@ -8,7 +8,7 @@
 
 All assigned specialists collaborate as one engineering team delivering one integrated application. No agent may implement an interdependent feature in isolation and then surprise the other roles at integration time.
 
-The nine specialist profiles in `AGENTS.md` are reusable responsibilities, not nine mandatory permanent agents. Do not create a separate three-agent team for every phase by default.
+The specialist profiles in `ENGINEERING-REFERENCE.md` are reusable responsibilities, not nine mandatory permanent agents. Do not create a separate three-agent team for every phase by default.
 
 ## 2. Communication channels
 
@@ -119,7 +119,7 @@ The Orchestrator cannot silently override user approval requirements or safety r
 - Do not allow multiple workers to edit the same migration or shared contract simultaneously.
 - If an agent is unavailable, the Orchestrator performs the responsibility or reports the limitation.
 
-## 7. Phase approval boundary
+## 7. Phase dependency scheduling
 
 Follow `docs/RULES.md`, `docs/PRD.md`, and `docs/implementation-plan.md`. Only one implementation phase is active at a time unless the user explicitly approves a change to that governance. Teams may map downstream dependencies, but may not start implementation in a later phase before the current phase exit gate is approved.
 
@@ -140,3 +140,8 @@ Status: Open / Acknowledged / Resolved
 ```
 
 Do not log secrets, credentials, tokens, customer data or sensitive personal information.
+
+
+## Current delivery governance
+Owner-approved dependency-driven delivery: workstreams are not sequential gates. Start any in-scope task with satisfied dependencies, agreed contracts and exclusive file ownership. Contract-dependent UI may use typed test fixtures while backend implementation proceeds; integrated acceptance requires real services. QA is continuous. No per-phase approval is required for ordinary in-scope tasks. Scope changes, destructive/data-risk actions and production release still require owner approval.
+Canonical workstream IDs and dependencies: ../implementation-plan.md. Historical phase numbering is superseded.
