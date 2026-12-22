@@ -5,22 +5,14 @@ import * as path from 'node:path'
 
 // Synthetic test user fixtures (seed.sql)
 const APEX_OWNER = '00000000-0000-0000-0000-000000000001'
-const APEX_ADMIN = '00000000-0000-0000-0000-000000000002'
 const APEX_STAFF1 = '00000000-0000-0000-0000-000000000003'
-const APEX_STAFF2 = '00000000-0000-0000-0000-000000000004'
 const APEX_DEACTIVATED = '00000000-0000-0000-0000-000000000005'
-const STAR_OWNER = '00000000-0000-0000-0000-000000000006'
-const STAR_ADMIN = '00000000-0000-0000-0000-000000000007'
-const STAR_STAFF = '00000000-0000-0000-0000-000000000008'
 const PLATFORM_ADMIN = '00000000-0000-0000-0000-000000000009'
 const UNREGISTERED_USER = '00000000-0000-0000-0000-000000000099'
 
 const APEX_ORG = '10000000-0000-0000-0000-000000000001'
 const STAR_ORG = '20000000-0000-0000-0000-000000000001'
-const APEX_STORE_DT = '12000000-0000-0000-0000-000000000001'
-const APEX_STORE_WST = '12000000-0000-0000-0000-000000000002'
 const STAR_STORE_CTR = '22000000-0000-0000-0000-000000000001'
-const STAR_STORE_EXP = '22000000-0000-0000-0000-000000000002'
 
 describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration', () => {
   let db: PGlite
@@ -105,12 +97,25 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
     `)
 
     // Apply the repository migrations in dependency order
-    const migrationPath = path.resolve(
+    const phase1Path = path.resolve(
       process.cwd(),
       'supabase/migrations/20261013000001_phase1_foundation_and_multitenancy.sql',
     )
-    const migrationSql = fs.readFileSync(migrationPath, 'utf8')
-    await db.exec(migrationSql)
+    await db.exec(fs.readFileSync(phase1Path, 'utf8'))
+
+    // Business records (products, customers, suppliers, inventory) needed by DB03
+    const businessRecordsPath = path.resolve(
+      process.cwd(),
+      'supabase/migrations/20261210000002_business_records_and_inventory.sql',
+    )
+    await db.exec(fs.readFileSync(businessRecordsPath, 'utf8'))
+
+    // DB03: shared transaction and audit infrastructure
+    const db03Path = path.resolve(
+      process.cwd(),
+      'supabase/migrations/20261223000001_shared_transaction_audit_infrastructure.sql',
+    )
+    await db.exec(fs.readFileSync(db03Path, 'utf8'))
 
     // Read and apply the seed file
     const seedPath = path.resolve(process.cwd(), 'supabase/seed.sql')
@@ -196,8 +201,8 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
     it('denies cross-organization store insertion', async () => {
       const result = await execAsUserExpectError(APEX_STAFF1, `
         INSERT INTO public.stores (organization_id, name, code, address, phone, is_active)
-        VALUES ($1, 'Evil Store', 'EVIL', '123 Evil St', '+910000000000', true)
-      `, [STAR_ORG])
+        VALUES ('${STAR_ORG}', 'Evil Store', 'EVIL', '123 Evil St', '+910000000000', true)
+      `)
       expect(result.error).toBe(true)
     })
 
@@ -245,8 +250,8 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
       // Apex staff cannot be assigned to a Star Cellular store
       const result = await execAsUserExpectError(APEX_OWNER, `
         INSERT INTO public.store_assignments (organization_id, store_id, user_id)
-        VALUES ($1, $2, $3)
-      `, [APEX_ORG, STAR_STORE_CTR, APEX_STAFF1])
+        VALUES ('${APEX_ORG}', '${STAR_STORE_CTR}', '${APEX_STAFF1}')
+      `)
       expect(result.error).toBe(true)
     })
   })

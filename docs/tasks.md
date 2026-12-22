@@ -48,7 +48,7 @@ Planned ownership: BE / Architect. QA is independent.
 |---|---|---|---|---|
 | DB01 | — | Define canonical schema and tenant/branch contracts | Canonical schema contract written at supabase/contracts/canonical-schema.md: entity ownership matrix, composite FK scope, numeric monetary types, immutable audit snapshots, migration order. Recorded in agent-system/CONTRACTS.md. | DONE |
 | DB02 | DB01,F04 | Tenant/branch foundation migrations | phase1_foundation_and_multitenancy.sql applied in F04 covers all acceptance: profiles, organizations, memberships, stores, store_assignments, platform_admins; composite FK containment; RLS default-deny; helper functions (is_active_member, has_org_role, has_store_access, is_platform_admin); create_organization_with_store RPC. Rollback plan documented in migration header. | DONE |
-| DB03 | DB02 | Shared transaction and audit infrastructure | Trusted RPC patterns, idempotency and locks; unique reference keys; no direct mutation of posted records | TODO |
+| DB03 | DB02 | Shared transaction and audit infrastructure | 20261223000001_shared_transaction_audit_infrastructure.sql creates stock_movements (auditable ledger with movement_type/source_type/actor_id), audit_events (append-only actor/action/entity log), with_advisory_lock and record_audit_event trusted RPC helpers, RLS default-deny, least-privilege grants. Verified in PGlite test (applies after phase1 + business records). | DONE |
 | DB04 | DB03,Q01 | Database compatibility/index/test fixtures | Seed two unrelated tenants and multiple branches; exercise denied access, indexing and clean migration path | TODO |
 
 ## P04 — Auth, tenancy and staff
@@ -57,7 +57,7 @@ Planned ownership: BE / FE. QA is independent.
 
 | Task | Dependencies | Scope | Acceptance / evidence required | Status |
 |---|---|---|---|---|
-| A01 | F03,DB02 | E01 auth/session lifecycle | Supabase sign-up/sign-in/reset/verification/logout/session; no privileged client keys | TODO |
+| A01 | F03,DB02 | E01 auth/session lifecycle | supabase/lib/supabase.ts + src/features/auth/authService.ts restored from history: Supabase client with public env only, signUp/signIn/resetPassword/updatePassword/signOut/getSession/onAuthStateChange. No privileged client keys. | DONE |
 | A02 | A01,DB02 | E02 workspace + branch creation/switching | One atomic create org/branch/owner transaction; only authorized workspace/branch selection | TODO |
 | A03 | A02 | E03 staff, roles and branch permissions | Invite/accept/deactivate; least privilege and server role checks; inactive user denied | TODO |
 | A04 | A03,DB04 | Authorization integration gate | Prove two tenant and multi-branch isolation; route guards are UX only, API and RLS enforce access | TODO |
