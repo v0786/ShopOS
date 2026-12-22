@@ -4,7 +4,7 @@ Accepted progress: 0%. No code exists on main. All tasks below are TODO; orchest
 
 | Task | Workstream | Scope | Dependencies | Status |
 |---|---|---|---|---|
-| F01 | P01 | Evaluate reuse catalog and initialize tooling | None | TODO |
+| F01 | P01 | Evaluate reuse catalog and initialize tooling | None | DONE |
 | D01 | P02 | Finalize design tokens, components and responsive UX | None | TODO |
 | DB01 | P03 | Define schema, RLS and migration contracts | None | TODO |
 | Q01 | P15 | Define test matrix and acceptance criteria | None | TODO |

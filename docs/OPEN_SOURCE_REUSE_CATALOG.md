@@ -236,3 +236,45 @@ ShopOS already has a working codebase and documented target architecture. Existi
 ## 9. Scope note
 
 The supplied screenshots show selected entries numbered 14–25 and 53–96. Entries 1–13 and 26–52 were not present in the supplied images and are intentionally not inferred or invented here.
+
+## 10. Evaluation results and reuse decisions
+
+All catalogue candidates were reviewed. Candidates outside the business-OS domain (LMS/clones, media/streaming clones, ride-hailing, real-estate, gaming, email, portfolio/photo/Figma clones, meme generator, wiki, forum, password manager, 2FA, TensorFlow examples, recommendation/sentiment tools, travel/map tools, Kepler.gl, CMS, documentation site, chatbot) were rejected at first pass as domain mismatch / tutorial clone / no business-OS overlap and were not cloned.
+
+Candidates with domain overlap were cloned once each into a reference directory **outside** the ShopOS source tree (`/data/user/0/ai.antigem/files/usr/tmp/opencode/shopos-reuse-reference/`) and analyzed for source, architecture, schema/API surface, components, features, dependencies, license and security:
+
+| Repository | Catalogue priority | Cloned? | License | Stack | Decision | Basis |
+|---|---|---|---|---|---|---|
+| cortezaproject/corteza-server | P1 (CRM) | Yes | Apache 2.0 | Go + TypeScript | Reference only / separate service | Standalone low-code platform; second tenant/auth source if imported |
+| apache/superset | P1 (analytics/BI) | Yes | Apache 2.0 | Python + TypeScript | Reference only / separate service | Standalone BI product with embedded SDK |
+| metabase/metabase | P1 (business intelligence) | Yes | AGPL v3 | Clojure + JS | **Reject for code reuse**; reference only | AGPL copyleft incompatible with ShopOS SaaS |
+| VROOM-Project/vroom | P2 (delivery routing) | Yes | BSD 2-clause | C++20 | Reference only / future service | C++ engine; separate service only if routing is approved |
+| sahat/hackathon-starter | P2 (auth reference) | Yes | MIT | Node.js | Reference only | ShopOS uses Supabase Auth; no duplicate auth system |
+| saadpasta/inventory-management-system | P1 (inventory) | **No — 404** | — | — | Unavailable | Repository not found at catalogue URL |
+| loystar/POS-System | P1 (POS) | **No — 404** | — | — | Unavailable | Repository not found at catalogue URL |
+| warehouse-management-system/wms | P1 (warehouse) | **No — 404** | — | — | Unavailable | Repository not found at catalogue URL |
+| GoogleChromeLabs/pwa-starter-kit | P1 (PWA/offline) | **No — 404** | — | — | Reject (unmaintained) | Upstream archived Oct 2025, "no longer under development" |
+| strapi/strapi | P2 (CMS) | No | — | — | Not required | Not needed for current business operations |
+| facebook/docusaurus | P2 (docs site) | No | — | — | Separate site | Not a runtime dependency |
+| botpress/botpress | P2 (chatbot) | No | — | — | Future only | Not part of transactional core |
+
+**No candidate was adopted or adapted into ShopOS.** Every rejection is consistent with the non-negotiable integration rules (section 2): no second authentication system, no second tenant source of truth, no stack replacement, no AGPL/copyleft code, no unmaintained or unverifiable code, and no import of external UI or database schemas.
+
+Full per-repository evidence, engine/industry coverage estimates, gap analysis, integration strategy and the provenance record are in `docs/REUSE-ASSESSMENT.md`.
+
+## 11. Dead or unavailable catalogue URLs
+
+The following four catalogue URLs returned `404 Repository not found` on clone and could not be verified. The owner should confirm the correct repository URL or remove each candidate:
+
+- https://github.com/saadpasta/inventory-management-system (P1 inventory)
+- https://github.com/loystar/POS-System (P1 POS)
+- https://github.com/warehouse-management-system/wms (P1 warehouse)
+- https://github.com/GoogleChromeLabs/pwa-starter-kit (P1 PWA/offline; upstream `Polymer/pwa-starter-kit` archived Oct 2025, unmaintained)
+
+## 12. Coverage estimates (summary)
+
+Direct reusable code coverage is approximately **0%** across all 18 shared engines (E01-E18) and all five industry applications, because ShopOS builds every engine against its own Supabase/PostgreSQL/RLS contracts and no clone shares that stack. Reference value is highest for E01 auth patterns (~30%), E09 CRM concepts (~30%) and E14 analytics/embedded dashboards (~40%). See `docs/REUSE-ASSESSMENT.md` sections 7-8 for the full per-engine and per-industry coverage tables.
+
+## 13. Integration strategy
+
+No external code is imported into ShopOS. Reuse is limited to (a) design/architecture patterns (corteza org/RBAC/CRM, superset dashboards, hackathon-starter auth flows, vroom routing algorithm) and (b) optional separate services (superset/metabase BI, vroom routing) only under a future approved requirement and owner approval. ShopOS keeps Supabase Auth, its own organisations/memberships/stores schema, additive migrations, its Tailwind design system, and additive, backward-compatible changes only. Any future adoption must pass the catalogue review checklist (section 5) and requires owner approval when it touches a security boundary, schema, or adds a major dependency.
