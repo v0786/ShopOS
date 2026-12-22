@@ -23,8 +23,8 @@ Planned ownership: Architect / BE / QA. QA is independent.
 | Task | Dependencies | Scope | Acceptance / evidence required | Status |
 |---|---|---|---|---|
 | F01 | — | Review catalogue intake (historical documentation) | Existing catalogue evidence and 32 verified additional leads; no source integration | DONE (docs only) |
-| F02 | F01 | Initial reuse assessment, coverage and decision queue | Review newly committed REUSE-ASSESSMENT.md, reconcile source evidence and estimates; inspect remaining scoped sources or justify deferral; confirm coverage decisions and record required assessment approval before new industry coding; no code copying | TODO |
-| F03 | — | Bootstrap repository tooling | Inspect concurrent package/config scaffold first; complete Vite React TS Tailwind, lint, typecheck, unit tests, build, env example, clean checkout; no duplicated setup | TODO |
+| F02 | F01 | Initial reuse assessment, coverage and decision queue | REUSE-ASSESSMENT.md committed (6e67bd6); owner approved as planning document subject to per-source license/security verification. Coverage matrix and integration strategy recorded. No code copied into ShopOS. | DONE (docs only) |
+| F03 | — | Bootstrap repository tooling | package.json/lock, tsconfigs, vite.config.ts, .env.example, index.html, .gitignore restored/added; src/config/env.ts + env.test.ts, src/main.tsx scaffold; npm run typecheck/lint/test/build all pass (exit 0, 6 tests). Clean checkout verified. | DONE |
 | F04 | F03,Q01 | Local Supabase/PGlite harness and synthetic fixtures | Reset ephemeral test DB only; apply migrations reproducibly; test environment cannot target production | TODO |
 | F05 | F03,Q01 | CI and dependency/secret checks | Clean install plus lint/types/test/build, dependency/license review and secret scan on changes | TODO |
 | F06 | F02 | Historical source and reuse evidence | Locate useful historical commits; inspect exact files/contracts/licenses; record pinned refs and decision per proposed extraction | TODO |
