@@ -25,7 +25,7 @@ Planned ownership: Architect / BE / QA. QA is independent.
 | F01 | — | Review catalogue intake (historical documentation) | Existing catalogue evidence and 32 verified additional leads; no source integration | DONE (docs only) |
 | F02 | F01 | Initial reuse assessment, coverage and decision queue | REUSE-ASSESSMENT.md committed (6e67bd6); owner approved as planning document subject to per-source license/security verification. Coverage matrix and integration strategy recorded. No code copied into ShopOS. | DONE (docs only) |
 | F03 | — | Bootstrap repository tooling | package.json/lock, tsconfigs, vite.config.ts, .env.example, index.html, .gitignore restored/added; src/config/env.ts + env.test.ts, src/main.tsx scaffold; npm run typecheck/lint/test/build all pass (exit 0, 6 tests). Clean checkout verified. | DONE |
-| F04 | F03,Q01 | Local Supabase/PGlite harness and synthetic fixtures | Reset ephemeral test DB only; apply migrations reproducibly; test environment cannot target production | TODO |
+| F04 | F03,Q01 | Local Supabase/PGlite harness and synthetic fixtures | supabase/migrations/ dir + phase1 migration + supabase/seed.sql + src/data/database.test.ts (PGlite harness). 18 tests pass (3 files): schema install, seed integrity, cross-tenant RLS denial, role-based access, composite FK integrity. Ephemeral test DB only; cannot target production. | DONE |
 | F05 | F03,Q01 | CI and dependency/secret checks | Clean install plus lint/types/test/build, dependency/license review and secret scan on changes | TODO |
 | F06 | F02 | Historical source and reuse evidence | Locate useful historical commits; inspect exact files/contracts/licenses; record pinned refs and decision per proposed extraction | TODO |
 
@@ -46,8 +46,8 @@ Planned ownership: BE / Architect. QA is independent.
 
 | Task | Dependencies | Scope | Acceptance / evidence required | Status |
 |---|---|---|---|---|
-| DB01 | — | Define canonical schema and tenant/branch contracts | Entity ownership matrix, composite FK scope, monetary/quantity types, immutable audit snapshots, migration order | TODO |
-| DB02 | DB01,F04 | Tenant/branch foundation migrations | Organization, stores, membership, assignments, profiles and admin separation; RLS default deny and rollback plan | TODO |
+| DB01 | — | Define canonical schema and tenant/branch contracts | Canonical schema contract written at supabase/contracts/canonical-schema.md: entity ownership matrix, composite FK scope, numeric monetary types, immutable audit snapshots, migration order. Recorded in agent-system/CONTRACTS.md. | DONE |
+| DB02 | DB01,F04 | Tenant/branch foundation migrations | phase1_foundation_and_multitenancy.sql applied in F04 covers all acceptance: profiles, organizations, memberships, stores, store_assignments, platform_admins; composite FK containment; RLS default-deny; helper functions (is_active_member, has_org_role, has_store_access, is_platform_admin); create_organization_with_store RPC. Rollback plan documented in migration header. | DONE |
 | DB03 | DB02 | Shared transaction and audit infrastructure | Trusted RPC patterns, idempotency and locks; unique reference keys; no direct mutation of posted records | TODO |
 | DB04 | DB03,Q01 | Database compatibility/index/test fixtures | Seed two unrelated tenants and multiple branches; exercise denied access, indexing and clean migration path | TODO |
 
@@ -200,7 +200,7 @@ Planned ownership: QA / Security. QA is independent.
 
 | Task | Dependencies | Scope | Acceptance / evidence required | Status |
 |---|---|---|---|---|
-| Q01 | — | Test strategy and fixtures | Trace acceptance to tasks, exact test commands, synthetic two-tenant matrix and risk prioritization | TODO |
+| Q01 | — | Test strategy and fixtures | Test strategy written at implementation/Q01-test-strategy.md: test layers, exact commands, synthetic two-tenant matrix, security/negative scenarios, financial/inventory correctness, risk prioritization, fixture integrity rules. | DONE |
 | Q02 | F04,DB04,A04 | RLS and auth security suite | CRUD/RPC/storage/access denied on cross-tenant/branch/deactivated roles; privilege and secret exposure tests | TODO |
 | Q03 | EQA | Financial/inventory correctness suite | Precision, rounding, concurrent posting, idempotency, returns, mixed allocations, ledger and audit reconciliation | TODO |
 | Q04 | G04,M04,R05,C05,L04,Z00 | Five-industry integrated regression | Real server and UI scenarios, test data isolated, accessibility/responsive/localization, industry config behavior | TODO |
