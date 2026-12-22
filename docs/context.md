@@ -20,6 +20,11 @@ UDBHAV ShopOS is a multi-tenant Business Operating System for multiple industrie
 ## Agent operating model
 The central orchestrator is the only planner. Subagents execute bounded assignments and report evidence. One phase at a time, with an explicit gate before continuing. See `../AGENTS.md`.
 
+## Main-branch documentation integration
+- All 33 Markdown documents from `main` were enumerated and reviewed.
+- Useful prior implementation discoveries are consolidated in `docs/legacy/MAIN_BRANCH_REUSE_REFERENCE.md`.
+- Active rebuild requirements remain authoritative; legacy feature status, test counts, old billing terms and provider choices are not automatically carried forward.
+
 ## Immediate next steps
 1. Finish Phase 0 documentation/tree verification.
 2. Audit all preserved SQL migrations and schema/security behavior without hosted writes.

@@ -69,3 +69,10 @@ Do not build a duplicate table or engine until the old schema has been checked f
 ## 6. Seed data
 
 Treat `supabase/seed.sql` as historical seed material. Review it for hard-coded IDs, real business data, unsafe permissions, and assumptions about schema state before execution. Never execute it against production as part of the rebuild.
+
+
+## 7. Historical main-branch implementation findings
+
+A documentation review of the 22 December 2026 `main` snapshot identified existing schema and domain work that may be reusable: tenant/branch RLS and onboarding, module registry/configuration, product/catalogue, inventory and movement ledgers, sales/returns/payments, supplier purchasing, weighted-average costing, Grocery batch/FEFO, Restaurant KDS/reservations/recipes, Clinic patient/appointment/prescription slices, and SaaS subscription/Razorpay foundations.
+
+These findings are documented in [Main Branch Historical Implementation Reference](legacy/MAIN_BRANCH_REUSE_REFERENCE.md). Treat them as audit leads only. The old application source was removed from this branch; old implementation statuses and local test results are not current verification. Inspect every preserved migration before reusing an object. Do not assume hosted Supabase has applied the migrations.

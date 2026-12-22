@@ -19,6 +19,8 @@ Do not start all modules at once. Deliver one verified vertical slice at a time.
 - **Gate:** documentation is internally consistent and main remains untouched.
 
 ## Phase 1 — Database and product discovery
+
+The pre-reset `main` documentation has now been reviewed and summarized in [the historical implementation reference](legacy/MAIN_BRANCH_REUSE_REFERENCE.md). Use it to guide discovery, but verify all capabilities directly against the preserved SQL migrations. Do not inherit old application-completion claims or commercial decisions as current approvals.
 - [ ] Inventory every existing table, view, enum, function, trigger, policy, grant, and extension.
 - [ ] Map the 30 migrations and their dependencies/order.
 - [ ] Identify existing tenant, branch, membership, role, catalog, inventory, sales, payment, and industry entities.

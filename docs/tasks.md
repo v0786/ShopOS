@@ -14,6 +14,10 @@
 - [x] Removed the old npm-based CI workflow and stale environment example.
 - [x] Kept `main` unchanged.
 
+- [x] Enumerated and reviewed all 33 Markdown documents from `main` (root and nested `docs/`).
+- [x] Compared `main` documentation with this branch and captured reusable historical implementation findings in `docs/legacy/MAIN_BRANCH_REUSE_REFERENCE.md`.
+- [x] Linked the historical reference from the active database and implementation plans.
+
 ## Phase 0 remaining
 - [ ] Review the reset branch diff and documentation for consistency.
 - [ ] Confirm whether the preserved public assets and remaining historical supporting docs should stay as reference material or be archived.
