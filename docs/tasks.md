@@ -6,16 +6,18 @@
 ## Completed
 - [x] Created `rebuild/clean-foundation` from `main`.
 - [x] Removed 91 application source/runtime files from this branch.
-- [x] Preserved all 30 SQL migration files.
+- [x] Preserved all 30 historical SQL migration files.
 - [x] Preserved `supabase/config.toml` and `supabase/seed.sql`.
+- [x] Verified all 30 migration blob hashes match `main` exactly.
+- [x] Verified `src/`, `supabase/functions/`, and old package/runtime manifests are absent.
+- [x] Rewrote README, PRD, architecture, database, design, rules, roadmap, security, context, memory, audit, and agent instructions.
+- [x] Removed the old npm-based CI workflow and stale environment example.
 - [x] Kept `main` unchanged.
 
 ## Phase 0 remaining
-- [ ] Verify all core documents reflect the clean rebuild.
-- [ ] Verify the migration file count and hashes are unchanged from main.
-- [ ] Verify no application source or stale package manifests remain.
-- [ ] Confirm CI workflow handling for the new foundation.
-- [ ] Record final Phase 0 commit and branch status.
+- [ ] Review the reset branch diff and documentation for consistency.
+- [ ] Confirm whether the preserved public assets and remaining historical supporting docs should stay as reference material or be archived.
+- [ ] Record final Phase 0 completion commit and branch status.
 
 ## Phase 1 — queued, do not start until Phase 0 gate
 - [ ] Inspect every migration in chronological order.
