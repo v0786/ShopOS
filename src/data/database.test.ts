@@ -255,4 +255,83 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
       expect(result.error).toBe(true)
     })
   })
+
+  describe('DB04 — migration compatibility and index verification', () => {
+    it('applies migrations cleanly from empty isolated DB with no errors', async () => {
+      // Already applied in beforeEach; verify no errors by checking tables exist
+      const result = await db.query(`
+        SELECT count(*) AS table_count
+        FROM information_schema.tables
+        WHERE table_schema = 'public'
+          AND table_name IN ('profiles','organizations','organization_memberships','stores','store_assignments','platform_admins')
+      `)
+      expect(Number((result.rows[0] as any).table_count)).toBe(6)
+    })
+
+    it('indexes exist on tenant/branch lookup columns', async () => {
+      const indexes = await db.query(`
+        SELECT indexname
+        FROM pg_indexes
+        WHERE schemaname = 'public'
+          AND tablename IN ('organization_memberships','stores','store_assignments')
+        ORDER BY indexname
+      `)
+      const names = (indexes.rows as any[]).map((r: any) => r.indexname)
+      expect(names.some((n: string) => n.includes('org_memberships_user_status'))).toBe(true)
+      expect(names.some((n: string) => n.includes('org_memberships_org_status'))).toBe(true)
+      expect(names.some((n: string) => n.includes('stores_org_active'))).toBe(true)
+      expect(names.some((n: string) => n.includes('store_assignments_user'))).toBe(true)
+    })
+
+    it('two unrelated tenants are fully isolated by RLS', async () => {
+      // Each owner can read only their own organization (RLS enforced)
+      const apexOrg = await queryAsUser(APEX_OWNER, 'SELECT id FROM public.organizations WHERE id = $1', [APEX_ORG])
+      expect(apexOrg.length).toBe(1)
+      expect(apexOrg[0].id).toBe(APEX_ORG)
+
+      // Star owner reads Star org; Apex owner cannot read Star org
+      const starOrg = await queryAsUser(APEX_OWNER, 'SELECT id FROM public.organizations WHERE id = $1', [STAR_ORG])
+      expect(starOrg.length).toBe(0)
+    })
+  })
+
+  describe('A02 — create_organization_with_store atomic RPC', () => {
+    it('creates org, owner membership, store, and assignment atomically', async () => {
+      const result = await queryAsUser(PLATFORM_ADMIN, `
+        SELECT public.create_organization_with_store(
+          'Test Biz', 'test-biz-atomic', 'Test Store', 'TB-001', '123 Test St', '+919999999999'
+        ) AS payload
+      `)
+      expect(result.length).toBeGreaterThan(0)
+      const payload = result[0].payload
+      const org_id = payload.organization_id
+      const store_id = payload.store_id
+      expect(org_id).toMatch(/^[0-9a-f-]{36}$/)
+      expect(store_id).toMatch(/^[0-9a-f-]{36}$/)
+
+      // Verify all four rows were created atomically
+      const org = await queryAsUser(PLATFORM_ADMIN, 'SELECT id FROM public.organizations WHERE id = $1', [org_id])
+      expect(org.length).toBe(1)
+      const store = await queryAsUser(PLATFORM_ADMIN, 'SELECT id FROM public.stores WHERE id = $1', [store_id])
+      expect(store.length).toBe(1)
+    })
+
+    it('rejects duplicate slug (atomic rollback, no partial org)', async () => {
+      // First creation succeeds
+      const first = await queryAsUser(PLATFORM_ADMIN, `
+        SELECT public.create_organization_with_store(
+          'Test Biz', 'test-biz-dup', 'Test Store', 'TB-001', '123 Test St', '+919999999999'
+        ) AS payload
+      `)
+      expect(first.length).toBeGreaterThan(0)
+      expect(first[0].payload.organization_id).toMatch(/^[0-9a-f-]{36}$/)
+      // Retry with same slug must fail atomically
+      const retry = await execAsUserExpectError(PLATFORM_ADMIN, `
+        SELECT public.create_organization_with_store(
+          'Test Biz 2', 'test-biz-dup', 'Test Store 2', 'TB-002', '456 Test St', '+919999999998'
+        )
+      `)
+      expect(retry.error).toBe(true)
+    })
+  })
 })

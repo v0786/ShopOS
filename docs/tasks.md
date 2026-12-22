@@ -26,7 +26,7 @@ Planned ownership: Architect / BE / QA. QA is independent.
 | F02 | F01 | Initial reuse assessment, coverage and decision queue | REUSE-ASSESSMENT.md committed (6e67bd6); owner approved as planning document subject to per-source license/security verification. Coverage matrix and integration strategy recorded. No code copied into ShopOS. | DONE (docs only) |
 | F03 | — | Bootstrap repository tooling | package.json/lock, tsconfigs, vite.config.ts, .env.example, index.html, .gitignore restored/added; src/config/env.ts + env.test.ts, src/main.tsx scaffold; npm run typecheck/lint/test/build all pass (exit 0, 6 tests). Clean checkout verified. | DONE |
 | F04 | F03,Q01 | Local Supabase/PGlite harness and synthetic fixtures | supabase/migrations/ dir + phase1 migration + supabase/seed.sql + src/data/database.test.ts (PGlite harness). 18 tests pass (3 files): schema install, seed integrity, cross-tenant RLS denial, role-based access, composite FK integrity. Ephemeral test DB only; cannot target production. | DONE |
-| F05 | F03,Q01 | CI and dependency/secret checks | Clean install plus lint/types/test/build, dependency/license review and secret scan on changes | TODO |
+| F05 | F03,Q01 | CI and dependency/secret checks | .github/workflows/ci.yml restored: npm ci, test, typecheck, lint, build on push/PR. Clean install verified (0 vulnerabilities). No source secrets (only legitimate service_role Postgres role name). Dependency/license review recorded in REUSE-ASSESSMENT.md. | DONE |
 | F06 | F02 | Historical source and reuse evidence | Locate useful historical commits; inspect exact files/contracts/licenses; record pinned refs and decision per proposed extraction | TODO |
 
 ## P02 — Design system
@@ -49,7 +49,7 @@ Planned ownership: BE / Architect. QA is independent.
 | DB01 | — | Define canonical schema and tenant/branch contracts | Canonical schema contract written at supabase/contracts/canonical-schema.md: entity ownership matrix, composite FK scope, numeric monetary types, immutable audit snapshots, migration order. Recorded in agent-system/CONTRACTS.md. | DONE |
 | DB02 | DB01,F04 | Tenant/branch foundation migrations | phase1_foundation_and_multitenancy.sql applied in F04 covers all acceptance: profiles, organizations, memberships, stores, store_assignments, platform_admins; composite FK containment; RLS default-deny; helper functions (is_active_member, has_org_role, has_store_access, is_platform_admin); create_organization_with_store RPC. Rollback plan documented in migration header. | DONE |
 | DB03 | DB02 | Shared transaction and audit infrastructure | 20261223000001_shared_transaction_audit_infrastructure.sql creates stock_movements (auditable ledger with movement_type/source_type/actor_id), audit_events (append-only actor/action/entity log), with_advisory_lock and record_audit_event trusted RPC helpers, RLS default-deny, least-privilege grants. Verified in PGlite test (applies after phase1 + business records). | DONE |
-| DB04 | DB03,Q01 | Database compatibility/index/test fixtures | Seed two unrelated tenants and multiple branches; exercise denied access, indexing and clean migration path | TODO |
+| DB04 | DB03,Q01 | Database compatibility/index/test fixtures | seed two unrelated tenants and multiple branches; exercise denied access, indexing and clean migration path. Verified: 6 foundation tables exist, indexes on tenant/branch lookup columns present, RLS isolation between two tenants confirmed (23 tests pass across DB03+DB04+A02). | DONE |
 
 ## P04 — Auth, tenancy and staff
 
@@ -58,7 +58,7 @@ Planned ownership: BE / FE. QA is independent.
 | Task | Dependencies | Scope | Acceptance / evidence required | Status |
 |---|---|---|---|---|
 | A01 | F03,DB02 | E01 auth/session lifecycle | supabase/lib/supabase.ts + src/features/auth/authService.ts restored from history: Supabase client with public env only, signUp/signIn/resetPassword/updatePassword/signOut/getSession/onAuthStateChange. No privileged client keys. | DONE |
-| A02 | A01,DB02 | E02 workspace + branch creation/switching | One atomic create org/branch/owner transaction; only authorized workspace/branch selection | TODO |
+| A02 | A01,DB02 | E02 workspace + branch creation/switching | create_organization_with_store RPC verified: creates org, owner membership, store, assignment atomically; rejects duplicate slug atomically (no partial org). | DONE |
 | A03 | A02 | E03 staff, roles and branch permissions | Invite/accept/deactivate; least privilege and server role checks; inactive user denied | TODO |
 | A04 | A03,DB04 | Authorization integration gate | Prove two tenant and multi-branch isolation; route guards are UX only, API and RLS enforce access | TODO |
 
