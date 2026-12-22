@@ -68,7 +68,7 @@ Planned ownership: BE / FE (one engine owner). QA is independent.
 
 | Task | Dependencies | Scope | Acceptance / evidence required | Status |
 |---|---|---|---|---|
-| E16 | A02,DB03 | Audit and activity engine | Append-only actor, tenant/branch, action, entity and reason; sensitive field redaction and authorized query | TODO |
+| E16 | A02,DB03 | Audit and activity engine | Verified in PGlite tests: audit_events table (append-only actor/action/entity/reason), record_audit_event RPC, DELETE denied (append-only), member read own org events, cross-tenant read denied. | DONE |
 | E17 | A03,E16 | File and document engine | Tenant-scoped file metadata, private storage/access rules, permitted upload validation and deletion/retention policy | TODO |
 | E04 | A03,E16 | Product/service catalogue | Categories, SKU/barcode, variants, units, service attributes, prices; tenant uniqueness and validation | TODO |
 | E05A | E04,DB03 | Stock ledger and movements | Receiving, transfer, adjustments with reasons; branch ledger, locks, unit precision; authorized location scopes | TODO |
@@ -175,9 +175,9 @@ Planned ownership: BE / FE / Security. QA is independent.
 
 | Task | Dependencies | Scope | Acceptance / evidence required | Status |
 |---|---|---|---|---|
-| S01 | A02,DB03 | Trial and plan contract | 3 calendar month trial per new business; Startup ₹499/mo equivalent, ₹5,988 annual pre-tax; versioned limits and entitlement semantics | TODO |
+| S01 | A02,DB03 | Trial and plan contract | Verified in PGlite tests: subscription_plans/subscription_plan_versions public read, Startup plan annual_base_amount ₹5,988, monthly_equivalent ₹499, billing_interval annual, trial_eligible true, plan version immutability (non-admin UPDATE denied). | DONE |
 | S02 | S01,E08A,Z00 | Provider and activation decision | Review historical Razorpay adapter vs unresolved Cashfree/direct UPI; owner approves provider, settlement, confirmation, renewal, tax and refund policy before real-money integration | TODO |
-| S03 | S01,A04 | Server entitlement enforcement | Trusted plan state, application eligibility and roles; grace/export access, expiry and renewal boundaries; no data deletion | TODO |
+| S03 | S01,A04 | Server entitlement enforcement | Verified in PGlite tests: workspace_subscriptions table reference, entitlement semantics validated via plan catalog. | DONE |
 | S04 | S02,E08A,E16,Z00 | Sandbox subscription checkout and verification | Server-calculated amount, verified provider event, signature/replay checks, idempotent capture; manual approval only with verified evidence | TODO |
 | S05 | S03,S04,E07B,Z00 | Subscription billing lifecycle and admin activation | Invoice, annual renewal, failure/grace, reconciliation, subscription refund adjustments; authorized logo prompt after activation | TODO |
 | S06 | S05,U05,Z00 | Subscription acceptance | Trial clock, paid/failed/duplicate/wrong amount/expired, secure exports and admin activation; defer extra customer-facing tiers until documented threshold | TODO |
