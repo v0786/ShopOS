@@ -129,7 +129,7 @@ Planned ownership: BE / FE. QA is independent.
 
 | Task | Dependencies | Scope | Acceptance / evidence required | Status |
 |---|---|---|---|---|
-| R01 | F02,E04,E05B,Z00 | Restaurant menus, modifiers and recipes | Menu categories, variants/modifiers and approved recipe/unit consumption, availability; inventory contract; agree registry/navigation contract before UI; integrated acceptance waits for U05. | TODO |
+| R01 | F02,E04,E05B,Z00 | Restaurant menus, modifiers and recipes | Menu categories, variants/modifiers and approved recipe/unit consumption, availability; inventory contract; agree registry/navigation contract before UI; integrated acceptance waits for U05. | IN_PROGRESS |
 | R02 | R01,E12,E16,Z00 | Tables, reservations and order state | Seat/table status, create/update orders, takeaway/delivery lifecycle; concurrent table changes safe | TODO |
 | R03 | R02,E18,Z00 | KOT/KDS and kitchen workflow | Unique ticket, routing, kitchen prep state and cancel/reprint semantics; dedupe and status transitions | TODO |
 | R04 | R03,E06B,E07B,E08B,Z00 | Split bills, settlement and stock | Split by items/amount or approved rule; recipe stock depletion, wastage and reversals; reconcile tender/tax | TODO |

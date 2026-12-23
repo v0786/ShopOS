@@ -1,134 +1,188 @@
-// P08 M01 — Mobile & Electronics catalogue adapter over E04/E05.
-//
-// Mobile/electronics domain concepts layered on the shared catalogue (E04) and
-// stock ledger (E05): model variants, accessories, IMEI/serial constraints at
-// approved scope, tracking and warranty. All serial/IMEI tracking is enforced
-// server-side by E05B (create_inventory_unit RPC, per-organization unique
-// indexes); this layer only validates input and exposes typed views.
-import type { ProductResponse } from '../../modules/catalogue/types'
-
-export type MobileUnit = 'piece'
-
-export const MOBILE_UNITS: { id: MobileUnit; label: string; fractional: boolean }[] = [
-  { id: 'piece', label: 'Piece', fractional: false },
-]
-
-export type AccessoryType =
-  | 'charger'
-  | 'cable'
-  | 'earphone'
-  | 'headphone'
-  | 'case'
-  | 'screen-guard'
-  | 'power-bank'
-  | 'other'
-
-export const ACCESSORY_TYPES: { id: AccessoryType; label: string }[] = [
-  { id: 'charger', label: 'Charger' },
-  { id: 'cable', label: 'Cable' },
-  { id: 'earphone', label: 'Earphone' },
-  { id: 'headphone', label: 'Headphone' },
-  { id: 'case', label: 'Case / Cover' },
-  { id: 'screen-guard', label: 'Screen Guard' },
-  { id: 'power-bank', label: 'Power Bank' },
-  { id: 'other', label: 'Other Accessory' },
-]
-
-export interface MobileProduct extends ProductResponse {
-  model: string
-  brand: string
-  variant: string
-  imeiRequired: boolean
-  serialRequired: boolean
-  warrantyMonths: number
-  accessoryType: AccessoryType | null
+export interface MobileScope {
+  organizationId: string
+  storeId: string
 }
+
+export const ACCESSORY_TYPES = [
+  'charger', 'cable', 'earphone', 'headphone', 'case', 'screen-guard', 'power-bank', 'spare-part', 'other',
+] as const
+export type AccessoryType = typeof ACCESSORY_TYPES[number]
+export type Tracking = 'imei' | 'serial' | 'none'
+export type Disposition = 'restock' | 'damaged' | 'write_off'
+export interface MobileProductInput {
+  name: string
+  brand: string
+  model: string
+  variant?: string
+  sku?: string | null
+  barcode?: string | null
+  tracking: Tracking
+  accessoryType?: AccessoryType | null
+  warrantyMonths: number
+  sellingPrice: string
+  gstRate?: string | null
+  hsn?: string
+}
+
+export interface MobileProduct extends MobileProductInput {
+  id: string
+  stockQty: number
+}
+
+export interface MobileUnit {
+  id: string
+  productId: string
+  productName: string
+  imei: string | null
+  serialNumber: string | null
+  status: 'in_stock' | 'sold' | 'returned' | 'written_off'
+  reserved: boolean
+}
+
+export interface MobileHistory {
+  saleId: string
+  saleLineId: string
+  invoiceNumber: string
+  customerId: string | null
+  customerName: string
+  productName: string
+  unitId: string | null
+  imei: string | null
+  serialNumber: string | null
+  soldOn: string
+  warrantyMonths: number
+  expiresOn: string | null
+  quantity: number
+  amount: string
+  returned: boolean
+  creditNoteNumber: string | null
+  paymentStatus: string
+  cash: boolean
+}
+
+export interface MobileInvoice {
+  saleId: string
+  invoiceNumber: string
+  soldOn: string
+  customerName: string
+  paymentStatus: string
+  taxableSubtotal: string
+  taxTotal: string
+  total: string
+  lines: (MobileHistory & { unitPrice: string; taxAmount: string; hsn: string })[]
+}
+
+export interface MobileBoard {
+  products: MobileProduct[]
+  units: MobileUnit[]
+  history: MobileHistory[]
+  suppliers: { id: string; name: string }[]
+  customers: { id: string; name: string; stateCode: string }[]
+  taxEnabled: boolean
+  priceTaxMode: 'inclusive' | 'exclusive'
+  stateCode: string
+  canManage: boolean
+  canPurchase: boolean
+  canSell: boolean
+  canCrm: boolean
+  report: null | {
+    grossSales: string
+    netSales: string
+    netTax: string
+    returnsTotal: string
+    refundsTotal: string
+    stockValue: string
+    supplierDues: string
+  }
+  hasMore: boolean
+}
+
+export interface MobileReceiptLine {
+  productId: string
+  quantity: number
+  unitCost: string
+  imei?: string | null
+  serialNumber?: string | null
+}
+
+export interface MobileSaleLine {
+  productId: string
+  quantity: number
+  unitId?: string | null
+}
+
+export type MobileCommand =
+  | ({ action: 'product' } & MobileProductInput)
+  | { action: 'supplier'; name: string }
+  | { action: 'customer'; name: string; phone?: string }
+  | { action: 'purchase'; supplierId: string; invoiceNumber: string; invoiceDate: string; lines: MobileReceiptLine[] }
+  | { action: 'sale'; customerId?: string | null; lines: MobileSaleLine[]; cash: string; interState?: boolean }
+  | { action: 'confirm'; saleId: string }
+  | { action: 'return'; saleId: string; saleLineId: string; disposition: Disposition; reason: string }
+
+export type MobileResult = { duplicate: boolean } & (
+  | { action: 'product'; productId: string }
+  | { action: 'supplier'; supplierId: string }
+  | { action: 'customer'; customerId: string }
+  | { action: 'purchase'; receiptId: string; purchaseOrderId: string; total: string }
+  | { action: 'sale' | 'confirm'; saleId: string; invoiceNumber: string; total: string; paymentStatus: string }
+  | { action: 'return'; returnId: string; creditNoteNumber: string; refund: string }
+)
+
+export const MOBILE_UNITS = [
+  { id: 'imei', label: 'IMEI', tracking: 'imei' as const },
+  { id: 'serial', label: 'Serial', tracking: 'serial' as const },
+  { id: 'none', label: 'Piece', tracking: 'none' as const },
+] as const
 
 export interface MobileBatch {
   id: string
   productId: string
+  productName: string
   imei: string | null
   serialNumber: string | null
   status: 'in_stock' | 'sold' | 'returned' | 'written_off'
   costBasis: number
 }
 
-export interface MobileStockReceiptLine {
-  productId: string
-  imei: string | null
-  serialNumber: string | null
-  costBasis: number
-}
+export type MobileStockReceiptLine = MobileReceiptLine
 
 export interface MobileStockReceipt {
-  supplierId: string | null
-  lines: MobileStockReceiptLine[]
+  supplierId: string
+  invoiceNumber: string
+  invoiceDate: string
+  lines: MobileReceiptLine[]
 }
 
-/** Validate a mobile serial/IMEI string against E05B constraints. */
-export function validateMobileSerial(serial: string | null): {
-  ok: boolean
-  error?: string
-} {
-  if (!serial) return { ok: true }
-  if (!/^[0-9]{15}$/.test(serial)) {
-    return {
-      ok: false,
-      error: 'IMEI must be exactly 15 digits',
-    }
-  }
+export function isMobileUnit(value: unknown): value is MobileUnit {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as MobileUnit).id === 'string' &&
+    typeof (value as MobileUnit).productId === 'string' &&
+    typeof (value as MobileUnit).status === 'string'
+  )
+}
+
+export function validateMobileSerial(serial: string | null): boolean {
+  if (serial == null) return true
+  const s = String(serial).trim()
+  return s.length >= 1 && s.length <= 100
+}
+
+export function validateMobileUnit(unit: MobileBatch): { ok: true } | { ok: false; error: string } {
+  if (!unit.productId) return { ok: false, error: 'Product is required' }
+  if ((unit.imei == null && unit.serialNumber == null) || (unit.imei !== null && unit.serialNumber !== null))
+    return { ok: false, error: 'Exactly one of IMEI or serial is required' }
+  if (unit.imei !== null && !/^\d{15}$/.test(unit.imei))
+    return { ok: false, error: 'IMEI must be exactly 15 digits' }
   return { ok: true }
 }
 
-/** Validate a tracked mobile unit: exactly one of IMEI/serial required when tracking is on. */
-export function validateMobileUnit({
-  imeiRequired,
-  serialRequired,
-  imei,
-  serialNumber,
-}: {
-  imeiRequired: boolean
-  serialRequired: boolean
-  imei: string | null
-  serialNumber: string | null
-}): { ok: boolean; error?: string } {
-  const needsTracking = imeiRequired || serialRequired
-
-  if (needsTracking && !imei && !serialNumber) {
-    return {
-      ok: false,
-      error: 'IMEI or serial number is required for this device',
-    }
-  }
-
-  const imeiErr = validateMobileSerial(imei)
-  if (!imeiErr.ok) return imeiErr
-
-  // A tracked device should carry exactly one identifier.
-  if (needsTracking && imei && serialNumber) {
-    return {
-      ok: false,
-      error: 'Provide either IMEI or serial number, not both',
-    }
-  }
-
-  return { ok: true }
-}
-
-export function isMobileUnit(unit: string): unit is MobileUnit {
-  return MOBILE_UNITS.some((u) => u.id === unit)
-}
-
-export function defaultMobileProductOverrides(
-  base: ProductResponse,
-): Partial<MobileProduct> {
+export function defaultMobileProductOverrides(): Partial<MobileProductInput> {
   return {
-    model: base.model,
-    brand: base.brand,
-    variant: base.variant,
-    imeiRequired: base.tracksImei,
-    serialRequired: base.tracksSerial,
+    tracking: 'none',
     warrantyMonths: 12,
-    accessoryType: null,
+    sellingPrice: '0',
   }
 }

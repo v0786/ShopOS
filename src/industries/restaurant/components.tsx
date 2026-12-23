@@ -8,15 +8,12 @@ import { Button } from '../../shared/ui'
 import { TextField } from '../../shared/ui/Field'
 import { DataTable } from '../../shared/ui/DataTable'
 import { StatusBadge } from '../../shared/ui/Feedback'
-import { formatINR, formatQty, t } from '../../shared/patterns'
+import { formatINR, t } from '../../shared/patterns'
 import { type Locale } from '../../shared/tokens'
 import {
-  MENU_UNITS,
-  formatMenuQty,
-  type MenuItem,
+  type MenuCategory,
   type MenuItemRow,
   type ModifierGroup,
-  type ModifierOption,
 } from './types'
 
 export interface MenuCatalogueProps {
@@ -28,29 +25,29 @@ export interface MenuCatalogueProps {
 export function MenuCatalogue({ items, locale, onSelect }: MenuCatalogueProps) {
   const columns = [
     { key: 'name', header: t(locale, 'menu.name'), render: (r: MenuItemRow) => r.name },
-    { key: 'category', header: t(locale, 'menu.category'), render: (r) => r.category ?? '—' },
+    { key: 'category', header: t(locale, 'menu.category'), render: (r: MenuItemRow) => r.category ?? '—' },
     {
       key: 'price',
       header: t(locale, 'menu.price'),
       numeric: true,
-      render: (r) => formatINR(r.price / 100, locale),
+      render: (r: MenuItemRow) => formatINR(r.price / 100, locale),
     },
     {
       key: 'prep',
       header: t(locale, 'menu.prepTime'),
       numeric: true,
-      render: (r) => `${r.prepTimeMinutes} min`,
+      render: (r: MenuItemRow) => `${r.prepTimeMinutes} min`,
     },
     {
       key: 'modifiers',
       header: t(locale, 'menu.modifiers'),
       numeric: true,
-      render: (r) => String(r.modifierCount),
+      render: (r: MenuItemRow) => String(r.modifierCount),
     },
     {
       key: 'status',
       header: t(locale, 'menu.status'),
-      render: (r) => (
+      render: (r: MenuItemRow) => (
         <StatusBadge
           tone={r.available ? 'success' : 'warning'}
           label={r.available ? t(locale, 'menu.available') : t(locale, 'menu.unavailable')}
@@ -66,7 +63,7 @@ export function MenuCatalogue({ items, locale, onSelect }: MenuCatalogueProps) {
           {t(locale, 'menu.title')}
         </h2>
         <Button variant="secondary" size="sm" onClick={() => onSelect(items[0])}>
-          {t(locale, 'common.select')}
+          {t(locale, 'common.submit')}
         </Button>
       </div>
       <DataTable
@@ -82,30 +79,12 @@ export function MenuCatalogue({ items, locale, onSelect }: MenuCatalogueProps) {
 }
 
 export interface MenuItemCardProps {
-  item: MenuItem
+  item: MenuItemRow
   locale: Locale
   onAdd: (selection: { itemId: string; modifierSelections: Record<string, string[]> }) => void
 }
 
 export function MenuItemCard({ item, locale, onAdd }: MenuItemCardProps) {
-  const [modifierSelections, setModifierSelections] = useState<Record<string, string[]>>({})
-
-  const toggleOption = (groupId: string, optionId: string) => {
-    const next = { ...modifierSelections }
-    const selected = next[groupId] ?? []
-    if (selected.includes(optionId)) {
-      next[groupId] = selected.filter((id) => id !== optionId)
-    } else {
-      next[groupId] = [...selected, optionId]
-    }
-    setModifierSelections(next)
-  }
-
-  const isSelected = (groupId: string, optionId: string) =>
-    (modifierSelections[groupId] ?? []).includes(optionId)
-
-  const totalDelta = Object.values(modifierSelections).flat().length
-
   return (
     <div className="rounded-lg border border-[var(--udbhav-border,#e7e5e4)] bg-[var(--udbhav-surface,#ffffff)] p-4 shadow-sm">
       <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
@@ -113,17 +92,22 @@ export function MenuItemCard({ item, locale, onAdd }: MenuItemCardProps) {
           <h3 className="text-base font-semibold" style={{ color: 'var(--udbhav-foreground,#1c1917)' }}>
             {item.name}
           </h3>
-          {item.categoryName && (
+          {item.category && (
             <p className="text-xs text-[var(--udbhav-foregroundSecondary,#57534e)] mt-0.5">
-              {item.categoryName}
+              {item.category}
             </p>
           )}
           <p className="text-sm font-medium tabular-nums mt-1" style={{ color: 'var(--udbhav-numeric,#1c1917)' }}>
-            {formatINR(item.defaultSellingPrice / 100, locale)}
+            {formatINR(item.price / 100, locale)}
           </p>
           {item.prepTimeMinutes && (
             <p className="text-xs text-[var(--udbhav-foregroundSecondary,#57534e)] mt-0.5">
               {t(locale, 'menu.prepTimeShort', { minutes: item.prepTimeMinutes })}
+            </p>
+          )}
+          {item.modifierCount > 0 && (
+            <p className="text-xs text-[var(--udbhav-foregroundTertiary,#78716c)] mt-0.5">
+              {item.modifierCount} modifier group{item.modifierCount > 1 ? 's' : ''}
             </p>
           )}
         </div>
@@ -133,63 +117,12 @@ export function MenuItemCard({ item, locale, onAdd }: MenuItemCardProps) {
         />
       </div>
 
-      {item.modifiers.length > 0 ? (
-        <div className="mt-4 space-y-3">
-          <h4 className="text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--udbhav-foregroundSecondary,#57534e)' }}>
-            {t(locale, 'menu.modifiers')}
-          </h4>
-          {item.modifiers.map((group) => (
-            <div key={group.id} className="space-y-2">
-              <div className="flex items-baseline gap-2">
-                <label className="text-sm font-medium" style={{ color: 'var(--udbhav-foreground,#1c1917)' }}>
-                  {group.name}
-                </label>
-                {group.required && (
-                  <span className="text-xs text-[var(--udbhav-error,#dc2626)]" aria-hidden="true">
-                    *
-                  </span>
-                )}
-                <span className="text-xs text-[var(--udbhav-foregroundTertiary,#78716c)]">
-                  ({group.minSelection}–{group.maxSelection})
-                </span>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {group.options.map((opt) => (
-                  <Button
-                    key={opt.id}
-                    variant={isSelected(group.id, opt.id) ? 'primary' : 'ghost'}
-                    size="sm"
-                    disabled={!opt.available}
-                    onClick={() => toggleOption(group.id, opt.id)}
-                  >
-                    {opt.name}
-                    {opt.priceDelta > 0 && (
-                      <span className="ml-1 text-xs text-[var(--udbhav-foregroundTertiary,#78716c)]">
-                        +{formatINR(opt.priceDelta / 100, locale)}
-                      </span>
-                    )}
-                    {!opt.available && <span className="ml-1 text-xs opacity-60">{t(locale, 'menu.unavailable')}</span>}
-                  </Button>
-                ))}
-              </div>
-              {!group.required && group.minSelection === 0 && (
-                <p className="text-xs text-[var(--udbhav-foregroundTertiary,#78716c)]">
-                  {t(locale, 'menu.optional')}
-                </p>
-              )}
-            </div>
-          ))}
-        </div>
-      ) : null}
-
       <div className="mt-4 flex justify-end">
         <Button
           variant="primary"
           size="sm"
           disabled={!item.available}
-          onClick={() =>
-            onAdd({ itemId: item.id, modifierSelections })
-          }
+          onClick={() => onAdd({ itemId: item.id, modifierSelections: {} })}
         >
           {t(locale, 'menu.addToOrder')}
         </Button>

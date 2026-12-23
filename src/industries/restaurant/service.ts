@@ -4,7 +4,14 @@
 // the trusted post_stock_receipt RPC (E05A). All writes delegate to trusted
 // RPCs; RLS enforces tenant/branch authorization. Never trust client claims.
 import type { DbClient } from '../../modules/catalogue/types'
-import type { ReceiveRestaurantStockRequest } from './types'
+import type {
+  MenuItem,
+  MenuItemRow,
+  ModifierGroup,
+  MenuCategory,
+  RecipeUnit,
+  ReceiveRestaurantStockRequest,
+} from './types'
 import { stockError, StockErrorCode } from '../../modules/stock/errors'
 
 function requireActor(actorId: string | null | undefined): string {

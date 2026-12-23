@@ -1,0 +1,36 @@
+// P10 — Clinic industry module public API.
+export type {
+  ClinicRole,
+  ConsentType,
+  VisitStatus,
+  ClinicPatient,
+  ClinicPatientInput,
+  ClinicPatientConsent,
+  ClinicDoctor,
+  ClinicDoctorInput,
+  ClinicVisit,
+  ClinicVisitInput,
+  ClinicPrescription,
+  ClinicPrescriptionInput,
+  ClinicQueueEntry,
+  ClinicDashboardStats,
+} from './types'
+export {
+  listClinicPatients,
+  createClinicPatient,
+  archiveClinicPatient,
+  listPatientConsent,
+  recordPatientConsent,
+  listClinicDoctors,
+  createClinicDoctor,
+  listClinicVisits,
+  createClinicVisit,
+  listClinicPrescriptions,
+  createClinicPrescription,
+  listClinicQueue,
+  getClinicDashboardStats,
+  bookClinicAppointment,
+  rescheduleClinicAppointment,
+  cancelClinicAppointment,
+} from './service'
+export { ClinicRoute } from './route'

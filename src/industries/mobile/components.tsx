@@ -4,17 +4,13 @@
 // mobile/electronics workflows, wired to the shared E04/E05 engines via the
 // mobile service layer.
 import { useState } from 'react'
-import { Button } from '../../shared/ui'
+import { Button, SelectField } from '../../shared/ui'
 import { TextField } from '../../shared/ui/Field'
 import { DataTable } from '../../shared/ui/DataTable'
 import { StatusBadge, NotificationBanner } from '../../shared/ui/Feedback'
-import { formatINR } from '../../shared/i18n/format'
+
 import {
   ACCESSORY_TYPES,
-  MOBILE_UNITS,
-  type MobileBatch,
-  type MobileProduct,
-  type MobileStockReceiptLine,
 } from './types'
 
 export interface MobileProductRow {
@@ -344,10 +340,10 @@ export function MobileSerialStock({
 
 export function MobileWarrantyAlerts({
   products,
-  locale = 'en',
+  _locale = 'en',
 }: {
   products: Array<{ id: string; name: string; warrantyMonths: number; stockQty: number }>
-  locale?: string
+  _locale?: string
 }) {
   const expiring = products.filter((p) => p.warrantyMonths > 0 && p.warrantyMonths <= 12 && p.stockQty > 0)
   if (expiring.length === 0) return null

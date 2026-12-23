@@ -120,3 +120,9 @@ Use **Proposed**, **Accepted**, **Rejected**, or **Superseded**. Include the evi
 ## D-011 — Phase 0 synthetic acceptance (2026-12-23)
 
 The owner approved test cases for GST/non-GST with inclusive/exclusive prices, intra/inter-state split, line-level paise rounding and unique branch invoices. Inventory tests use four-decimal units, weighted-average cost, audited adjustments, no overselling and sellable restocks only. Mixed tenders must allocate exactly, customer credit must be explicit and limited, and refunds cannot exceed confirmed receipts. Reconcile cash by branch. Electronic payment claims remain unverified. Files use private, authorized reads and soft deletion without permanent purge. This decision covers synthetic tests only. Live tax, providers, release and production access retain their own approval gates.
+
+## D-012 — Device warranty and repair lifecycle
+
+- Accepted by the owner on 2026-12-23 for P08. Keep D-007 uniqueness per organization across branches. Record the shop's warranty term when a device is sold and retain the original sale and return history.
+- A repair needs a customer-approved estimate and an assigned technician before work starts or parts are used. Track the handover at delivery. Record approval evidence without collecting unlock credentials.
+- Stock, payment, tax and customer/file access continue to follow D-007 through D-010. An estimate alone never posts a payment. No live provider or production action is included.

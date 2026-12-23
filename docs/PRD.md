@@ -166,7 +166,7 @@ Size/colour variants, barcode support, inventory, returns, and exchanges.
 
 ### 8.8 Pharmacy
 
-Medicine catalogue, batches, expiry, purchases, prescription-related workflows, and regulated sale restrictions. Applicable regulatory requirements must be confirmed before activating regulated workflows.
+Medicine catalogue, batches, expiry, purchases, prescription-related workflows, and regulated sale restrictions. Applicable regulatory requirements must be confirmed before activating regulated workflows. Regulated sale controls (prescription-gated dispensing, restricted medicine flags, batch/expiry snapshots) are server-enforced. Production activation requires owner + qualified pharmacy/legal review; development and testing use synthetic data only.
 
 ### 8.9 Gym / Fitness centre
 
@@ -365,7 +365,7 @@ Resolve these before implementing dependent workflows:
 - Payment, messaging, OTP, hosting, PDF, PWA, and monitoring providers; evaluate Razorpay, Cashfree, and direct UPI against the approved subscription and transaction requirements before selection.
 - Which optional client libraries provide enough value to add, based on the current repository and approved feature work.
 - Industry/module launch order where dependencies or regulatory requirements require reprioritization.
-- Clinic/pharmacy regulatory scope, consent requirements, data retention, and role model.
+- Clinic/pharmacy regulatory scope, consent requirements, data retention, and role model. Pharmacy production activation remains disabled until applicable licensing and compliance requirements are verified; synthetic data only for development and testing.
 - GST invoice/tax behaviors, costing and profit definitions, returns/refund allocation, customer credit rules, and branch-specific tax/invoice policy.
 - Supported printer/scanner hardware and integration method.
 - Offline transaction types, conflict-resolution policies, and synchronization guarantees.

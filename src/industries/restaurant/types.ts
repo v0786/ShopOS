@@ -89,7 +89,7 @@ export function isMenuUnit(unit: string): unit is MenuUnit {
   return MENU_UNITS.some((u) => u.id === unit)
 }
 
-export function defaultMenuItemOverrides(base: ProductResponse): Partial<MenuItem> {
+export function defaultMenuItemOverrides(_base: ProductResponse): Partial<MenuItem> {
   return {
     categoryId: null,
     categoryName: null,

@@ -61,6 +61,7 @@ The [D04 accessibility review](D04.md) covers the dashboard shell, form controls
 - `20261227000005_sales_payments_returns_and_crm.sql`
 - `20261227000006_finance_scheduling_outbox_files_integrations_reports.sql`
 - `20261228000001_platform_admin.sql`
+- `20261229000004_restaurant_menu_schema.sql` (P09 R01: menu_categories, modifier_groups, recipe_units + product menu/branch columns)
 
 **Open owner decisions (safe defaults active until resolved):**
 - Live payment provider route for subscriptions (P13/S02): Razorpay vs Cashfree vs direct UPI.
@@ -94,3 +95,14 @@ The [D04 accessibility review](D04.md) covers the dashboard shell, form controls
 - **Reports**: Expiring batches, low stock alerts, sales reconciliation, collections, supplier ledger (date-range filtered)
 - **Integration**: E08 (returns/refunds), E10 (purchase returns), E14 (reports) via `post_sale_return`, `record_sale_refund`, `post_purchase_return`, `get_finance_reconciliation`, `get_collections_report`, `get_expiring_batches`, `get_low_stock_alerts` RPCs
 - **Navigation**: Added to Sidebar as "Returns & Reports" under Grocery industry
+
+## P09 · Restaurant & Cafe · IN_PROGRESS (2026-12-23)
+
+### R01 — Menus, Modifiers & Recipes
+- **Implemented**: `src/industries/restaurant/` — types, service, components, route; `supabase/migrations/20261229000004_restaurant_menu_schema.sql`
+- **Features**: Menu categories, modifier groups with price deltas, recipe/unit consumption with wastage %, item availability, prep time, ingredient stock receipt with batch/expiry
+- **Integration**: Wired to E04 (catalogue products) and E05 (stock ledger via `post_stock_receipt` RPC); menu category/item FKs on products; RLS default-deny on new tables
+- **Translations**: `menu.*` keys added for en/hi/mr
+- **UI**: MenuCatalogue (DataTable), MenuItemCard (modifier selection), ModifierSelector, MenuCategoryPicker, StockReceiptForm
+- **Integration**: `/restaurant` route wired in `App.tsx` WorkspaceRoute; added to Sidebar navigation under Restaurant industry
+- **Status**: R01 buildable slice complete; integrated acceptance waits for U05 (onboarding/dashboard gate)
