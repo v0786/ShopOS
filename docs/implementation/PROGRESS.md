@@ -1,12 +1,12 @@
 # Development progress
 
-**As of 2026-12-23 — Phase 0 (`Z00`) DONE; `D02` + `D03` shared UI primitives & `en`/`hi`/`mr` patterns DONE.**
+**As of 2026-12-23 — Phase 0 (`Z00`) DONE; `D02`–`D04` design system & `U01`–`U05` dashboard/onboarding DONE.**
 
 | Metric | Verified status |
 |---|---|
-| Repository baseline | Tooling + 18 ordered additive migrations (`20261013000001`–`20261227000006`) + shared engine services (`src/modules/`) + E01–E18 registry (`src/modules/registry.ts`) + D01–D03 design system (`src/shared/`). |
+| Repository baseline | Tooling + 18 ordered additive migrations (`20261013000001`–`20261227000006`) + shared engine services (`src/modules/`) + E01–E18 registry (`src/modules/registry.ts`) + D01–D04 design system (`src/shared/`) + U01–U05 app shell/dashboard/onboarding (`src/app/`). |
 | Phase 0 shared-backend gate Z00 | **DONE** — verified on combined migration chain (`6f3c111`). |
-| Delivery parent tasks marked DONE | **41/90** (Phase 0 + `D01`, `D02`, `D03`; plus `Z00` gate; `F01` historical docs excluded). |
+| Delivery parent tasks marked DONE | **44/90** (Phase 0 + `D01`–`D04`, `U01`–`U05`; plus `Z00` gate; `F01` historical docs excluded). |
 | Historical documentary completion | F01 — catalogue intake; excluded from delivery progress. |
 | Reuse evidence (F06) | Recorded in `docs/REUSE-ASSESSMENT.md` §10 (`ffa36d9` / `a477675`). No external code or new dependencies added. |
 | Tests/build/deployment | `npm run typecheck`, `npm run lint`, `npm run build` (`11/11` test files, `168/168` tests — see current build output). Static secret scan clean. No production deployment or live provider writes. |
@@ -50,7 +50,5 @@
 - External notifications (E13) and integrations (E18) remain `sandbox` / `disabled`.
 
 **Next eligible work (post-Z00, parallel by dependency):**
-- P02 (`D04` shared dashboard/POS/form accessibility review)
-- P06 (`U01` app shell & module registry integration — now unblocked by `D02`)
-- P07–P11 adapters (`G01` Grocery, `M01` Mobile, `R01` Restaurant, `C01` Clinic privacy gate, `L01` Salon)
+- P07–P11 industry adapters (`G01` Grocery, `M01` Mobile, `R01` Restaurant, `C01` Clinic privacy gate, `L01` Salon)
 - P12 (`SA01` Super Admin authority), P13 (`S02` provider decision), P14 (`I01`–`I03` print/PWA drafts)
