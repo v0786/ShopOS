@@ -49,3 +49,10 @@ Primary Codex owns the files in the active [task record](../tasks.md). A review 
 ### Shared checkout coordination · 08:21 UTC
 
 Codex is integrating the previously uncommitted Phase 0 migrations with the ten newer commits through `ef3a091`. The 20261223 draft SQL has been moved to new 20261227 versions so it extends the published schema in order. Do not commit or push the intermediate index. Prior local-only test results do not cover the combined schema. Existing frontend work in `src/design-system/` is separate and reserved to its current author. QA review `/root/finance_qa` identified payment confirmation, customer branch filtering, credit and replay cases for revalidation.
+
+## Closure — 2026-12-23 · P06 (`U04`–`U05`) dashboard and onboarding
+
+- **Frontend (`af573314`)**: Delivered `src/app/` onboarding/dashboard shell updates (`App.tsx`, `providers/workspace-provider.tsx`, `routes/dashboard.tsx`, `routes/onboarding.tsx`, `shell/Sidebar.tsx`, `accessibility.test.tsx`).
+- **Backend (`3917f107`)**: Verified `supabase/migrations/20261229000001_workspace_dashboard.sql` and `src/modules/workspace/index.ts`, documented P06 contracts in `docs/agent-system/CONTRACTS.md` (including canonical `'Active products'` label), and expanded `src/modules/workspace/workspace.test.ts` (11/11 pass).
+- **Independent QA (`0e692286`)**: Returned `PASS` on targeted workspace/platform tests (4/4 files, 31/31 tests, 0 skipped) and clean isolated P06 tree (`npm run typecheck` PASS, `npm run lint` PASS with 0 errors / 5 warnings, `VITEST_MAX_WORKERS=1 npm run build` PASS with 17/17 files, 212/212 tests, 0 skipped).
+- **Status**: `U04` and `U05` marked `DONE`; ready to commit/push P06 on `main` while preserving unrelated untracked/concurrent P14 files.

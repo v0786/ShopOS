@@ -1,6 +1,6 @@
 # ShopOS dependency-driven execution board
 
-**2026-12-23 · 50/90 delivery tasks marked DONE.** Phase 0 shared backend gate Z00 passed (`6f3c111`). Count includes U01–U03 and excludes the F01 historical catalogue. P02 Design system (D01–D04) and P12 Super Admin (SA01–SA04) are complete. See [progress](implementation/PROGRESS.md) for scope and verification.
+**2026-12-23 · 52/90 delivery tasks marked DONE.** Phase 0 shared backend gate Z00 passed (`6f3c111`). Count includes U01–U05 and excludes the F01 historical catalogue. P02 Design system (D01–D04), P06 Dashboard and onboarding (U01–U05), and P12 Super Admin (SA01–SA04) are complete. See [progress](implementation/PROGRESS.md) for scope and verification.
 
 Canonical roadmap: [implementation-plan.md](implementation-plan.md). [Phase playbooks](phases/README.md). Phase 0 shared backend gate Z00 before post-foundation implementations. Reuse: [implementation/REUSE-EXECUTION.md](implementation/REUSE-EXECUTION.md). Acceptance: [implementation/ACCEPTANCE.md](implementation/ACCEPTANCE.md). Existing task IDs F01, D01, DB01, Q01, A01, U01 are retained; broad Pxx-01 and O01 are superseded by the detailed rows below (onboarding is U03).
 
@@ -98,8 +98,8 @@ Planned ownership: FE / BE. QA is independent.
 | U01 | F03,D02,Z00 | App shell and route/module registry | `src/app/` (App, router, Shell/Sidebar/Header, login/dashboard routes) wired to shared UI primitives and Supabase Auth; responsive sidebar + mobile nav, theme toggle, lazy module routes; permission-aware module filtering. | DONE |
 | U02 | U01,A02,Z00 | Workspace/branch context and settings | `src/app/providers/workspace-provider.tsx` — authorized store switching, invalid selection fallback, localStorage persistence, workspace-changed cache invalidation events. Integrated into App shell. | DONE |
 | U03 | U02,A03,D03,S01,Z00 | Industry configuration and onboarding | `src/app/routes/onboarding.tsx` — industry selection, module enablement, business details + GST settings, atomic workspace provisioning via create_organization_with_store (E02). Integrated into app shell at /onboarding. | DONE |
-| U04 | U02,D03,E14,Z00 | Configurable dashboards and global search | Industry widgets, branch/report filters, permission-scoped quick actions and search; no data leaks | TODO |
-| U05 | U03,U04,S01,A04,Z00 | Onboarding/dashboard integrated gate | New business selects supported industry, activates dependent modules, sees relevant menu; no duplicate dashboards; trial shown correctly | TODO |
+| U04 | U02,D03,E14,Z00 | Configurable dashboards and global search | `supabase/migrations/20261229000001_workspace_dashboard.sql` (`workspace_dashboard`, `workspace_modules`), `src/modules/workspace/index.ts`, `src/app/routes/dashboard.tsx`; branch/IST-day filters (`1`/`7`/`30`), role & live entitlement scoping, literal `strpos` search, clinic CRM privacy; `workspace.test.ts` (11/11), `workspace.integration.test.tsx` (6/6), `accessibility.test.tsx` (4/4). | DONE |
+| U05 | U03,U04,S01,A04,Z00 | Onboarding/dashboard integrated gate | `provision_workspace` & `list_workspaces` (`20261229000001_workspace_dashboard.sql`), `src/app/routes/onboarding.tsx`, `src/app/providers/workspace-provider.tsx`; 5-industry module dependencies, atomic GST/slug rollback, 3-month E15 trial, stale hint/forged right rejection; isolated clean P06 `typecheck`, `lint` (0 errors, 5 warnings), `build` (17/17 files, 212/212 tests). | DONE |
 
 ## P07 — Grocery and Kirana
 

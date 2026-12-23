@@ -13,7 +13,7 @@ import { LoginRoute } from './routes/login'
 import { DashboardRoute } from './routes/dashboard'
 import { OnboardingRoute } from './routes/onboarding'
 import { authService } from '../features/auth/authService'
-import { WorkspaceProvider } from './providers/workspace-provider'
+import { WorkspaceProvider, useWorkspace } from './providers/workspace-provider'
 
 const DEFAULT_LOCALE: Locale = 'en'
 
@@ -98,33 +98,37 @@ function AppRoutes() {
     )
   }
 
+  if (!session || !userId) return <LoginRoute locale={locale} />
+  const shell = {
+    session, locale, theme, toggleTheme,
+    platformAdmin: status === 'allowed',
+    onSignOut: () => void authService.signOut(),
+  }
+  // Platform access does not require membership of a business.
+  if (pathname === '/platform') {
+    return (
+      <Shell {...shell}>
+        {status === 'allowed'
+          ? <PlatformRoute key={userId} locale={locale} onDenied={denyAccess} />
+          : <StatePanel locale={locale} kind={status === 'denied' ? 'permissionDenied' : status ?? 'loading'} onRetry={() => { setAccess(undefined); setCheck(n => n + 1) }} />}
+      </Shell>
+    )
+  }
+
   return (
-    <WorkspaceProvider
-      initialOrganization={null}
-      initialStore={null}
-      initialRole={null}
-      initialStores={[]}
-    >
-      <Shell
-        session={session}
-        platformAdmin={status === 'allowed'}
-        locale={locale}
-        theme={theme}
-        toggleTheme={toggleTheme}
-        onSignOut={() => void authService.signOut()}
-      >
-        {pathname === '/onboarding' ? (
-          <OnboardingRoute locale={locale} />
-        ) : session && pathname === '/platform' ? (
-          status === 'allowed'
-            ? <PlatformRoute key={userId} locale={locale} onDenied={denyAccess} />
-            : <StatePanel locale={locale} kind={status === 'denied' ? 'permissionDenied' : status ?? 'loading'} onRetry={() => { setAccess(undefined); setCheck(n => n + 1) }} />
-        ) : session ? (
-          <DashboardRoute session={session} locale={locale} />
-        ) : (
-          <LoginRoute locale={locale} />
-        )}
+    <WorkspaceProvider key={userId} userId={userId} locale={locale}>
+      <Shell {...shell}>
+        <WorkspaceRoute locale={locale} />
       </Shell>
     </WorkspaceProvider>
   )
+}
+
+function WorkspaceRoute({ locale }: { locale: Locale }) {
+  const context = useWorkspace()
+  const pathname = usePathname()
+  if (!context?.workspace || pathname === '/onboarding') {
+    return <OnboardingRoute locale={locale} />
+  }
+  return <DashboardRoute locale={locale} />
 }

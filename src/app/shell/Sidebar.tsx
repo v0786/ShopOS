@@ -1,8 +1,9 @@
 // Responsive navigation sidebar. Desktop: fixed sidebar. Mobile: overlay drawer.
 // Permission-aware: module entries are filtered by workspace entitlement.
-import { useEffect, useState, useMemo } from 'react'
+import { ALL_MODULES } from '../../modules/workspace'
+import { useWorkspace } from '../providers/workspace-provider'
 import { platformLabels } from '../../modules/platform/labels'
-import { useNavigate } from '../router'
+import { useNavigate, usePathname } from '../router'
 import { Button } from '../../shared/ui'
 import { t } from '../../shared/i18n/translations'
 import { type Locale } from '../../shared/tokens'
@@ -24,41 +25,15 @@ export function Sidebar({
   onSignOut,
   locale,
 }: SidebarProps) {
-  const [entitlements, setEntitlements] = useState<Record<string, boolean>>({})
   const navigate = useNavigate()
-
-  const navItems: { id: string; label: string; path: string; entitlement: string }[] = [
-    { id: 'dashboard', label: t(locale, 'common.dashboard'), path: '/dashboard', entitlement: 'reports' },
-    { id: 'catalogue', label: 'Catalogue', path: '/catalogue', entitlement: 'inventory' },
-    { id: 'stock', label: 'Stock', path: '/stock', entitlement: 'inventory' },
-    { id: 'sales', label: 'Sales', path: '/sales', entitlement: 'sales' },
-    { id: 'purchases', label: 'Purchases', path: '/purchases', entitlement: 'inventory' },
-    { id: 'crm', label: 'CRM', path: '/crm', entitlement: 'crm' },
-    { id: 'finance', label: 'Finance', path: '/finance', entitlement: 'reports' },
-    { id: 'appointments', label: 'Appointments', path: '/appointments', entitlement: 'inventory' },
-    { id: 'setup', label: 'Setup', path: '/onboarding', entitlement: 'reports' },
+  const pathname = usePathname()
+  const workspace = useWorkspace()?.workspace
+  const visibleItems = [
+    { id: 'dashboard', label: t(locale, 'common.dashboard'), path: '/dashboard' },
+    ...ALL_MODULES.filter(item => workspace?.access.has_access && workspace.modules.includes(item.id))
+      .map(item => ({ ...item, path: '/dashboard/' + item.id })),
+    ...(workspace ? [{ id: 'setup', label: 'Add business', path: '/onboarding' }] : []),
   ]
-
-  const visibleItems = useMemo(() => {
-    return navItems.filter((item) => {
-      const key = item.entitlement
-      return key == null || entitlements[key] === true
-    })
-  }, [entitlements, navItems])
-
-  // In a real integration this would call has_workspace_entitlement via the
-  // workspace provider. Here we seed from data-attributes or default to true
-  // so the shell renders without a live backend during development.
-  useEffect(() => {
-    const stored = sessionStorage.getItem('shopos.entitlements')
-    if (stored) {
-      try {
-        setEntitlements(JSON.parse(stored))
-      } catch {
-        // ignore
-      }
-    }
-  }, [])
 
   const handleItemClick = (path: string) => {
     onClose()
@@ -130,8 +105,9 @@ export function Sidebar({
           {visibleItems.map((item) => (
             <button
               key={item.id}
+              aria-current={pathname === item.path ? 'page' : undefined}
               onClick={() => handleItemClick(item.path)}
-              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-medium text-left transition-colors hover:bg-[var(--udbhav-surfaceHover,#f5f5f4)] hover:text-[var(--udbhav-primary,#15803d)]"
+              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-medium text-left aria-[current=page]:underline transition-colors hover:bg-[var(--udbhav-surfaceHover,#f5f5f4)] hover:text-[var(--udbhav-primary,#15803d)]"
             >
               {item.label}
             </button>
