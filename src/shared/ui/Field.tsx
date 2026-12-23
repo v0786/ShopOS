@@ -1,0 +1,139 @@
+import { forwardRef, useId, type InputHTMLAttributes, type SelectHTMLAttributes } from 'react'
+
+export interface TextFieldProps extends InputHTMLAttributes<HTMLInputElement> {
+  label: string
+  hint?: string
+  error?: string
+  numeric?: boolean
+}
+
+export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function TextField(
+  { label, hint, error, id, numeric = false, className = '', required, style, ...rest },
+  ref,
+) {
+  const generatedId = useId()
+  const inputId = id ?? generatedId
+  const descId = error ? `${inputId}-error` : hint ? `${inputId}-hint` : undefined
+
+  return (
+    <div className="flex flex-col gap-1">
+      <label
+        htmlFor={inputId}
+        className="text-sm font-medium"
+        style={{ color: 'var(--udbhav-foreground, #1c1917)' }}
+      >
+        {label}
+        {required && (
+          <span aria-hidden="true" className="ml-0.5 text-red-700">
+            *
+          </span>
+        )}
+      </label>
+      <input
+        ref={ref}
+        id={inputId}
+        required={required}
+        aria-invalid={Boolean(error) || undefined}
+        aria-describedby={descId}
+        className={[
+          'min-h-11 w-full rounded-md px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2',
+          numeric ? 'tabular-nums text-right' : '',
+          className,
+        ]
+          .filter(Boolean)
+          .join(' ')}
+        style={{
+          backgroundColor: 'var(--udbhav-surface, #ffffff)',
+          color: 'var(--udbhav-foreground, #1c1917)',
+          border: `1px solid ${error ? 'var(--udbhav-error, #dc2626)' : 'var(--udbhav-border, #e7e5e4)'}`,
+          outlineColor: 'var(--udbhav-borderFocus, #22c55e)',
+          ...style,
+        }}
+        {...rest}
+      />
+      {error ? (
+        <p id={descId} role="alert" className="text-xs font-medium text-red-700">
+          {error}
+        </p>
+      ) : hint ? (
+        <p id={descId} className="text-xs" style={{ color: 'var(--udbhav-foregroundSecondary, #57534e)' }}>
+          {hint}
+        </p>
+      ) : null}
+    </div>
+  )
+})
+
+export interface SelectOption {
+  value: string
+  label: string
+  disabled?: boolean
+}
+
+export interface SelectFieldProps extends SelectHTMLAttributes<HTMLSelectElement> {
+  label: string
+  options: readonly SelectOption[]
+  hint?: string
+  error?: string
+}
+
+export const SelectField = forwardRef<HTMLSelectElement, SelectFieldProps>(
+  function SelectField({ label, options, hint, error, id, className = '', required, style, ...rest }, ref) {
+    const generatedId = useId()
+    const selectId = id ?? generatedId
+    const descId = error ? `${selectId}-error` : hint ? `${selectId}-hint` : undefined
+
+    return (
+      <div className="flex flex-col gap-1">
+        <label
+          htmlFor={selectId}
+          className="text-sm font-medium"
+          style={{ color: 'var(--udbhav-foreground, #1c1917)' }}
+        >
+          {label}
+          {required && (
+            <span aria-hidden="true" className="ml-0.5 text-red-700">
+              *
+            </span>
+          )}
+        </label>
+        <select
+          ref={ref}
+          id={selectId}
+          required={required}
+          aria-invalid={Boolean(error) || undefined}
+          aria-describedby={descId}
+          className={[
+            'min-h-11 w-full rounded-md px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2',
+            className,
+          ]
+            .filter(Boolean)
+            .join(' ')}
+          style={{
+            backgroundColor: 'var(--udbhav-surface, #ffffff)',
+            color: 'var(--udbhav-foreground, #1c1917)',
+            border: `1px solid ${error ? 'var(--udbhav-error, #dc2626)' : 'var(--udbhav-border, #e7e5e4)'}`,
+            outlineColor: 'var(--udbhav-borderFocus, #22c55e)',
+            ...style,
+          }}
+          {...rest}
+        >
+          {options.map((opt) => (
+            <option key={opt.value} value={opt.value} disabled={opt.disabled}>
+              {opt.label}
+            </option>
+          ))}
+        </select>
+        {error ? (
+          <p id={descId} role="alert" className="text-xs font-medium text-red-700">
+            {error}
+          </p>
+        ) : hint ? (
+          <p id={descId} className="text-xs" style={{ color: 'var(--udbhav-foregroundSecondary, #57534e)' }}>
+            {hint}
+          </p>
+        ) : null}
+      </div>
+    )
+  },
+)

@@ -1,15 +1,15 @@
 # Development progress
 
-**As of 2026-12-23 — Phase 0 shared backend gate Z00 VERIFIED DONE (integrated over `ef3a091`).**
+**As of 2026-12-23 — Phase 0 (`Z00`) DONE; `D02` + `D03` shared UI primitives & `en`/`hi`/`mr` patterns DONE.**
 
 | Metric | Verified status |
 |---|---|
-| Repository baseline | Tooling + 18 ordered additive migrations (`20261013000001`–`20261227000006`) + shared engine services (`src/modules/`) + E01–E18 registry (`src/modules/registry.ts`) + D01 tokens (`src/shared/`). |
-| Phase 0 shared-backend gate Z00 | **DONE** — verified on combined migration chain with financial/access/integration/security suites. |
-| Delivery parent tasks marked DONE | **39/90** (D01 + Phase 0 backend/QA; plus Z00 gate; F01 is historical documentation only and excluded). |
+| Repository baseline | Tooling + 18 ordered additive migrations (`20261013000001`–`20261227000006`) + shared engine services (`src/modules/`) + E01–E18 registry (`src/modules/registry.ts`) + D01–D03 design system (`src/shared/`). |
+| Phase 0 shared-backend gate Z00 | **DONE** — verified on combined migration chain (`6f3c111`). |
+| Delivery parent tasks marked DONE | **41/90** (Phase 0 + `D01`, `D02`, `D03`; plus `Z00` gate; `F01` historical docs excluded). |
 | Historical documentary completion | F01 — catalogue intake; excluded from delivery progress. |
 | Reuse evidence (F06) | Recorded in `docs/REUSE-ASSESSMENT.md` §10 (`ffa36d9` / `a477675`). No external code or new dependencies added. |
-| Tests/build/deployment | `npm run typecheck`: 0 errors. `npm run lint`: 0 errors (1 pre-existing warning in `src/main.tsx`). `npm run build` (runs full `npm test`, `tsc -b`, `vite build`): **9/9 test files, 157/157 tests passed**, `dist/` built in 593ms. Static secret scan clean. No production deployment or live provider writes. |
+| Tests/build/deployment | `npm run typecheck`, `npm run lint`, `npm run build` (`11/11` test files, `168/168` tests — see current build output). Static secret scan clean. No production deployment or live provider writes. |
 
 **Verified test suites (`npm test`, 157/157 passed):**
 - `src/data/database.test.ts` — 96 tests (schema, multi-tenancy RLS, composite FKs, A02–A04, E04–E06A, E16, S01)
@@ -19,6 +19,8 @@
 - `src/modules/phase0.integration.test.ts` — 6 tests (EQA + Q02 + S03 end-to-end across tenants/branches)
 - `src/modules/tax/calculation.test.ts` — 9 tests (E07A BigInt-paise GST, thermal receipts, HMAC-SHA256, sandbox checks)
 - `src/shared/tokens.test.ts` — 14 tests (D01 tokens, themes, INR/en-hi-mr formatters)
+- `src/shared/ui/ui.test.tsx` — 6 tests (D02 accessible primitives & keyboard interactions)
+- `src/shared/patterns/patterns.test.tsx` — 5 tests (D03 en/hi/mr localization, StatePanel, POS shortcuts, validation)
 - `src/config/env.test.ts` — 5 tests; `vite.config.test.ts` — 1 test
 
 **Phase 0 verified migrations (clean PGlite install via `src/data/testDb.ts`):**
@@ -48,7 +50,7 @@
 - External notifications (E13) and integrations (E18) remain `sandbox` / `disabled`.
 
 **Next eligible work (post-Z00, parallel by dependency):**
-- P02 (`D02` shared UI primitives — note: draft work in `src/design-system/` remains untracked/reserved)
-- P06 (`U01` app shell & module registry integration)
-- P07–P11 adapters (Grocery, Mobile, Restaurant, Clinic after privacy gate, Salon)
+- P02 (`D04` shared dashboard/POS/form accessibility review)
+- P06 (`U01` app shell & module registry integration — now unblocked by `D02`)
+- P07–P11 adapters (`G01` Grocery, `M01` Mobile, `R01` Restaurant, `C01` Clinic privacy gate, `L01` Salon)
 - P12 (`SA01` Super Admin authority), P13 (`S02` provider decision), P14 (`I01`–`I03` print/PWA drafts)

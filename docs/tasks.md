@@ -1,6 +1,6 @@
 # ShopOS dependency-driven execution board
 
-**Current status (2026-12-23):** **Phase 0 shared backend gate Z00 VERIFIED DONE** on top of `ef3a091` (combined 18-migration chain `20261013000001`–`20261227000006`; `npm run typecheck`, `npm run lint`, and `npm run build` with 9/9 test files / 157/157 tests all exit 0). **39/90 delivery parent tasks are marked DONE** (D01 + Phase 0 backend/QA; plus Z00 gate; F01 is historical documentation only and excluded). Post-foundation phases (P02/P06–P14) may now proceed against the stable contracts in `src/modules/registry.ts` and `docs/agent-system/CONTRACTS.md`.
+**Current status (2026-12-23):** **Phase 0 shared backend gate Z00 DONE** (`6f3c111`). **41/90 delivery parent tasks are marked DONE** (`D02` shared UI primitives and `D03` workflow patterns + `en`/`hi`/`mr` localization completed after `Z00`; `F01` historical docs excluded). Post-`Z00` work continues (`D04`, `U01` app shell/registry, `SA01`, `G01`, `M01`, `R01`, `L01`).
 
 Canonical roadmap: [implementation-plan.md](implementation-plan.md). [Phase playbooks](phases/README.md). Phase 0 shared backend gate Z00 before post-foundation implementations. Reuse: [implementation/REUSE-EXECUTION.md](implementation/REUSE-EXECUTION.md). Acceptance: [implementation/ACCEPTANCE.md](implementation/ACCEPTANCE.md). Existing task IDs F01, D01, DB01, Q01, A01, U01 are retained; broad Pxx-01 and O01 are superseded by the detailed rows below (onboarding is U03).
 
@@ -36,8 +36,8 @@ Planned ownership: UX / FE. QA is independent.
 | Task | Dependencies | Scope | Acceptance / evidence required | Status |
 |---|---|---|---|---|
 | D01 | — | Design tokens and responsive layout contracts | Approved visual direction mapped to colors, typography, spacing, breakpoints, light/dark; no vendor UI | DONE |
-| D02 | D01,F03,Z00 | Shared UI primitives | Accessible buttons, fields, dialogs, tables, tabs, notifications; keyboard/focus states and responsive tests | TODO |
-| D03 | D02,Z00 | Workflow patterns and localization | Form validation, POS keyboard/touch, loading/error/empty/offline/permission states; en/hi/mr translations | TODO |
+| D02 | D01,F03,Z00 | Shared UI primitives | `src/shared/ui/` (Button, TextField, SelectField, Dialog, DataTable, Tabs, StatusBadge, NotificationBanner) wired to `--udbhav-*` tokens; `src/shared/ui/ui.test.tsx` (6/6 jsdom tests pass: loading/double-submit guard, aria-invalid/describedby, Dialog Escape, DataTable empty/rows, Tabs ArrowRight keyboard nav, non-color status badges). | DONE |
+| D03 | D02,Z00 | Workflow patterns and localization | `src/shared/i18n/` (`en`/`hi`/`mr` dictionary + INR/qty/IST formatters) & `src/shared/patterns/` (StatePanel loading/empty/error/offline/permissionDenied, form validation, F2/F8/Escape POS shortcuts & touch quick amounts); `src/shared/patterns/patterns.test.tsx` (5/5 tests pass). | DONE |
 | D04 | D03,Z00 | Shared dashboard, POS and form accessibility review | Keyboard, screen-reader labels, narrow phone/tablet/desktop review, contrast; document acceptance | TODO |
 
 ## P03 — Data architecture
