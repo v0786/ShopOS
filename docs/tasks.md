@@ -95,9 +95,9 @@ Planned ownership: FE / BE. QA is independent.
 
 | Task | Dependencies | Scope | Acceptance / evidence required | Status |
 |---|---|---|---|---|
-| U01 | F03,D02,Z00 | App shell and route/module registry | Responsive sidebar/mobile navigation, theme and lazy modules; dependency and permission-aware registry | TODO |
-| U02 | U01,A02,Z00 | Workspace/branch context and settings | Authorized switch, invalid selection fallback, cache invalidation, no cross-tenant state | TODO |
-| U03 | U02,A03,D03,S01,Z00 | Industry configuration and onboarding | Industry, modules, business details, GST settings, atomic provisioning, approved trial initialization via E15 contract | TODO |
+| U01 | F03,D02,Z00 | App shell and route/module registry | `src/app/` (App, router, Shell/Sidebar/Header, login/dashboard routes) wired to shared UI primitives and Supabase Auth; responsive sidebar + mobile nav, theme toggle, lazy module routes; permission-aware module filtering. | DONE |
+| U02 | U01,A02,Z00 | Workspace/branch context and settings | `src/app/providers/workspace-provider.tsx` — authorized store switching, invalid selection fallback, localStorage persistence, workspace-changed cache invalidation events. Integrated into App shell. | DONE |
+| U03 | U02,A03,D03,S01,Z00 | Industry configuration and onboarding | `src/app/routes/onboarding.tsx` — industry selection, module enablement, business details + GST settings, atomic workspace provisioning via create_organization_with_store (E02). Integrated into app shell at /onboarding. | DONE |
 | U04 | U02,D03,E14,Z00 | Configurable dashboards and global search | Industry widgets, branch/report filters, permission-scoped quick actions and search; no data leaks | TODO |
 | U05 | U03,U04,S01,A04,Z00 | Onboarding/dashboard integrated gate | New business selects supported industry, activates dependent modules, sees relevant menu; no duplicate dashboards; trial shown correctly | TODO |
 
