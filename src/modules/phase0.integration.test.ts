@@ -586,13 +586,13 @@ describe('Phase 0 Shared Backend — EQA, Q02 Security & Q03 Financial Correctne
       rescheduleAppointment(client, APEX_OWNER, APEX_ORG, APEX_STORE_DT, a2.appointment_id, '2026-12-25T10:15:00+05:30', '2026-12-25T11:15:00+05:30'),
     )
 
-    // E13: Notification outbox suppresses without consent & dedupes
+    // E13: Notification outbox requires opt-in for external channels & dedupes
+    // Without consent record, external channels are suppressed
     const n1 = await asUser(APEX_OWNER, () =>
       enqueueNotification(client, APEX_OWNER, {
         organizationId: APEX_ORG,
-        customerId: custId,
+        storeId: APEX_STORE_DT,
         channel: 'whatsapp',
-        templateKey: 'booking_confirmed',
         recipient: '+919111111111',
         dedupeKey: 'bk-1',
       }),
@@ -601,24 +601,23 @@ describe('Phase 0 Shared Backend — EQA, Q02 Security & Q03 Financial Correctne
     const n1Dup = await asUser(APEX_OWNER, () =>
       enqueueNotification(client, APEX_OWNER, {
         organizationId: APEX_ORG,
-        customerId: custId,
+        storeId: APEX_STORE_DT,
         channel: 'whatsapp',
-        templateKey: 'booking_confirmed',
         recipient: '+919111111111',
         dedupeKey: 'bk-1',
       }),
     )
-    expect(n1Dup.duplicate).toBe(true)
+    expect(n1Dup.deduped).toBe(true)
 
+    // Record opt-in for recipient
     await asUser(APEX_OWNER, () =>
-      db.query(`INSERT INTO public.notification_consents (organization_id, customer_id, channel, opted_in) VALUES ($1,$2,'whatsapp',true)`, [APEX_ORG, custId]),
+      db.query(`SELECT public.record_notification_consent($1,$2,'whatsapp','+919111111111','opted_in','manual','test')`, [APEX_ORG, APEX_STORE_DT]),
     )
     const n2 = await asUser(APEX_OWNER, () =>
       enqueueNotification(client, APEX_OWNER, {
         organizationId: APEX_ORG,
-        customerId: custId,
+        storeId: APEX_STORE_DT,
         channel: 'whatsapp',
-        templateKey: 'booking_reminder',
         recipient: '+919111111111',
         dedupeKey: 'bk-2',
       }),

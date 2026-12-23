@@ -399,7 +399,7 @@ CREATE TABLE IF NOT EXISTS public.supplier_ledger_entries (
   source_type text NOT NULL,
   source_id uuid NOT NULL,
   -- Positive increases what we owe supplier; negative reduces payable
-  amount_delta numeric(14,2) NOT NULL CHECK (amount_delta <> 0),
+  amount numeric(14,2) NOT NULL CHECK (amount <> 0),
   notes text NOT NULL DEFAULT '',
   idempotency_key uuid,
   actor_id uuid NOT NULL REFERENCES auth.users(id),
@@ -631,11 +631,11 @@ BEGIN
 
   INSERT INTO public.supplier_ledger_entries (
     organization_id, store_id, supplier_id, entry_type, source_type, source_id,
-    amount_delta, notes, idempotency_key, actor_id
+    amount, currency_code, note, created_by
   ) VALUES (
-    p_organization_id, p_store_id, v_po.supplier_id, 'purchase_payable', 'stock_receipt', v_receipt_id,
-    v_total, 'PO ' || v_po.po_number || ' received (' || trim(p_invoice_number) || ')',
-    p_idempotency_key, v_actor
+    p_organization_id, p_store_id, v_po.supplier_id, 'purchase_receipt', 'stock_receipt', v_receipt_id,
+    v_total, 'INR', 'PO ' || v_po.po_number || ' received (' || trim(p_invoice_number) || ')',
+    v_actor
   );
 
   UPDATE public.purchase_orders
@@ -726,7 +726,7 @@ BEGIN
     v_total := v_total + v_line_total;
 
     INSERT INTO public.purchase_return_lines (
-      organization_id, store_id, purchase_return_id, product_id, quantity, unit_cost, line_total
+      organization_id, store_id, return_id, product_id, quantity, unit_cost, line_amount
     ) VALUES (
       p_organization_id, p_store_id, v_ret_id, v_product_id, v_qty, v_cost, v_line_total
     );
@@ -748,10 +748,10 @@ BEGIN
 
   INSERT INTO public.supplier_ledger_entries (
     organization_id, store_id, supplier_id, entry_type, source_type, source_id,
-    amount_delta, notes, idempotency_key, actor_id
+    amount, currency_code, note, created_by
   ) VALUES (
     p_organization_id, p_store_id, p_supplier_id, 'purchase_return', 'purchase_return', v_ret_id,
-    -v_total, 'Purchase return ' || v_ret_number, p_idempotency_key, v_actor
+    -v_total, 'INR', 'Purchase return ' || v_ret_number, v_actor
   );
 
   PERFORM public.append_audit_event(
@@ -791,20 +791,13 @@ BEGIN
 
   INSERT INTO public.supplier_ledger_entries (
     organization_id, store_id, supplier_id, entry_type, source_type, source_id,
-    amount_delta, notes, idempotency_key, actor_id
+    amount, currency_code, note, created_by
   ) VALUES (
-    p_organization_id, p_store_id, p_supplier_id, 'payment_out', 'supplier_payment',
-    gen_random_uuid(), -p_amount, trim(COALESCE(p_notes, 'Supplier payment')),
-    p_idempotency_key, v_actor
+    p_organization_id, p_store_id, p_supplier_id, 'payment', 'supplier_payment',
+    gen_random_uuid(), -p_amount, 'INR', trim(COALESCE(p_notes, 'Supplier payment')),
+    v_actor
   )
-  ON CONFLICT (organization_id, store_id, idempotency_key) DO NOTHING
   RETURNING id INTO v_entry_id;
-
-  IF v_entry_id IS NULL THEN
-    SELECT id INTO v_entry_id FROM public.supplier_ledger_entries
-    WHERE organization_id = p_organization_id AND store_id = p_store_id AND idempotency_key = p_idempotency_key;
-    RETURN jsonb_build_object('entry_id', v_entry_id, 'duplicate', true);
-  END IF;
 
   PERFORM public.append_audit_event(
     p_organization_id, p_store_id, 'supplier_payment', v_entry_id, 'recorded',
