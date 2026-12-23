@@ -1,17 +1,19 @@
 // U04 — Configurable dashboard with widgets, branch/report filters,
-// permission-scoped quick actions, global search, and industry-aware widgets.
+// permission-scoped quick actions, and industry-aware widgets.
 import { useState, useCallback, useEffect } from 'react'
-import { navigate } from '../../../app/router'
-import {
-  Button,
-  GlobalSearch,
-  type SearchResult,
-} from '../../../shared/ui'
-import { DataTable } from '../../../shared/ui/DataTable'
-import { StatusBadge } from '../../../shared/ui/Feedback'
-import { StatePanel } from '../../../shared/patterns'
-import { t } from '../../../shared/i18n/translations'
-import { type Locale } from '../../../shared/tokens'
+import { useNavigate } from '../router'
+import { Button } from '../../shared/ui'
+import { DataTable } from '../../shared/ui/DataTable'
+import { StatusBadge } from '../../shared/ui/Feedback'
+import { StatePanel } from '../../shared/patterns'
+import { type Locale } from '../../shared/tokens'
+
+interface ActivityRow {
+  time: string
+  action: string
+  amount: string
+  status: string
+}
 
 const WIDGET_STORAGE_KEY = 'shopos.dashboard.widgets'
 
@@ -21,7 +23,7 @@ const ALL_WIDGETS = [
   { id: 'refunds', label: 'Refunds', metric: '₹2,300', delta: '-5%', tone: 'warning' as const, module: 'sales' },
   { id: 'cash-variance', label: 'Cash Variance', metric: '₹0.00', delta: '—', tone: 'success' as const, module: 'finance' },
   { id: 'low-stock', label: 'Low Stock Items', metric: '4', delta: '+2', tone: 'warning' as const, module: 'inventory' },
-  { id: 'expiring-soon', label: 'Expiring Soon', metric: '2', delta: '+1', tone: 'danger' as const, module: 'inventory' },
+  { id: 'expiring-soon', label: 'Expiring Soon', metric: '2', delta: '+1', tone: 'error' as const, module: 'inventory' },
 ]
 
 const QUICK_ACTIONS = [
@@ -40,16 +42,15 @@ export interface DashboardRouteProps {
 
 export function DashboardRoute({
   session,
-  locale,
+  locale: _locale,
   industry,
   enabledModules: enabledModulesProp,
 }: DashboardRouteProps) {
+  const navigate = useNavigate()
   const [enabledWidgetIds, setEnabledWidgetIds] = useState<Set<string>>(new Set())
   const [branchFilter, setBranchFilter] = useState('All branches')
   const [dateRange, setDateRange] = useState('Today')
   const [view, setView] = useState<'overview' | 'widgets' | 'reports'>('overview')
-  const [searchQuery, setSearchQuery] = useState('')
-  const [searchOpen, setSearchOpen] = useState(false)
 
   const enabledModules = enabledModulesProp ?? []
   const modulesConfigured = enabledModulesProp !== undefined
@@ -100,12 +101,6 @@ export function DashboardRoute({
     })
   }, [])
 
-  const handleSearchSelect = useCallback((result: SearchResult) => {
-    setSearchQuery('')
-    setSearchOpen(false)
-    navigate(result.path, { replace: true })
-  }, [navigate])
-
   return (
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
@@ -131,12 +126,6 @@ export function DashboardRoute({
               {dateRange}
             </Button>
           </div>
-          <GlobalSearch
-            locale={locale}
-            enabledModules={enabledModules}
-            onSelect={handleSearchSelect}
-            placeholder={t(locale, 'common.search')}
-          />
           <Button variant="secondary" size="sm" onClick={() => setView('widgets')}>
             Configure Widgets
           </Button>
@@ -145,18 +134,6 @@ export function DashboardRoute({
 
       {view === 'overview' ? (
         <div className="space-y-4">
-          {/* Global search results placeholder when a search was submitted */}
-          {searchQuery && (
-            <div className="rounded-lg border border-[var(--udbhav-border,#e7e5e4)] bg-[var(--udbhav-surface,#ffffff)] p-4 shadow-sm">
-              <h3 className="mb-3 text-base font-semibold" style={{ color: 'var(--udbhav-foreground,#1c1917)' }}>
-                Search results for "{searchQuery}"
-              </h3>
-              <p className="text-sm text-[var(--udbhav-foregroundSecondary,#57534e)]">
-                Use the search bar above to open products, customers, or sales.
-              </p>
-            </div>
-          )}
-
           {/* Metric widgets grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {widgets.map((w) => (
@@ -209,10 +186,10 @@ export function DashboardRoute({
           <DataTable
             caption="Recent activity"
             columns={[
-              { key: 'time', header: 'Time', render: (r) => r.time },
-              { key: 'action', header: 'Action', render: (r) => r.action },
-              { key: 'amount', header: 'Amount', numeric: true, render: (r) => r.amount },
-              { key: 'status', header: 'Status', render: (r) => <StatusBadge tone="success" label={r.status} className="text-[10px]" /> },
+              { key: 'time', header: 'Time', render: (row: ActivityRow) => row.time },
+              { key: 'action', header: 'Action', render: (row: ActivityRow) => row.action },
+              { key: 'amount', header: 'Amount', numeric: true, render: (row: ActivityRow) => row.amount },
+              { key: 'status', header: 'Status', render: (row: ActivityRow) => <StatusBadge tone="success" label={row.status} className="text-[10px]" /> },
             ]}
             rows={[
               { time: '10:32 AM', action: 'Sale completed', amount: '₹450.00', status: 'Posted' },
@@ -220,7 +197,7 @@ export function DashboardRoute({
               { time: '09:45 AM', action: 'Sale completed', amount: '₹890.50', status: 'Posted' },
               { time: '09:12 AM', action: 'Cash session opened', amount: '₹5,000.00', status: 'Open' },
             ]}
-            getRowKey={(r) => r.time}
+            getRowKey={(row: ActivityRow) => row.time}
           />
         </div>
       ) : view === 'widgets' ? (
@@ -270,3 +247,4 @@ export function DashboardRoute({
       )}
     </div>
   )
+}

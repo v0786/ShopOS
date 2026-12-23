@@ -1,5 +1,5 @@
 // Top header bar: workspace switcher, theme toggle, user profile, sign out.
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { StatusBadge } from '../../shared/ui/Feedback'
 import { t } from '../../shared/i18n/translations'
 import { type Locale } from '../../shared/tokens'
@@ -11,7 +11,7 @@ export interface HeaderProps {
   toggleTheme: () => void
   onSignOut: () => void
   onMenuToggle: () => void
-  menuButtonRef: React.RefObject<HTMLButtonElement>
+  menuButtonRef: React.RefObject<HTMLButtonElement | null>
 }
 
 export function Header({

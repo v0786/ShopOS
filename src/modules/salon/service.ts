@@ -1,0 +1,294 @@
+/**
+ * P11 L01 — Salon & Spa service adapter over E04 catalogue + E12 scheduling.
+ *
+ * Salon services are catalogue products (unit = 'service' or is_service flag);
+ * staff are service resources (E12); appointments are booked through the E12
+ * trusted RPCs which enforce per-resource advisory-locked overlap protection.
+ *
+ * Tenant/branch authorization is enforced by the database (RLS + helper
+ * functions); this layer never trusts client-supplied organization IDs.
+ *
+ * The DbClient abstraction is satisfied by PGlite in tests and by a thin
+ * Supabase RPC adapter in production.
+ */
+
+import {
+  type BookSalonAppointmentInput,
+  type CancelSalonAppointmentInput,
+  type ListAppointmentsInput,
+  type ListSalonServicesInput,
+  type ListStaffInput,
+  type RescheduleSalonAppointmentInput,
+  type SalonAppointment,
+  type SalonService,
+  type StaffMember,
+  salonError,
+  SalonErrorCode as SalonErrorCodeValue,
+} from './types'
+
+export interface DbClient {
+  query<T = any>(sql: string, params?: any[]): Promise<{ rows: T[] }>
+}
+
+/** Require an authenticated actor. */
+function requireActor(actorId: string | null | undefined): string {
+  if (!actorId) {
+    throw salonError('Not authenticated', 401, SalonErrorCodeValue.NOT_AUTHENTICATED)
+  }
+  return actorId
+}
+
+/** Wrap a DB error into a salonError with an appropriate code. */
+function dbError(err: unknown, fallbackMessage: string): SalonError {
+  const code = (err as any)?.code
+  if (code === '23P01') {
+    return salonError(
+      'The requested time slot conflicts with an existing booking',
+      409,
+      SalonErrorCodeValue.SLOT_CONFLICT,
+    )
+  }
+  return salonError(fallbackMessage, 500, SalonErrorCodeValue.DATABASE)
+}
+
+/** Map a products row to a SalonService. */
+function mapServiceRow(row: any): SalonService {
+  return {
+    id: row.id,
+    organizationId: row.organization_id,
+    name: row.name,
+    durationMinutes: Number(row.duration_minutes ?? row.durationMinutes ?? 30),
+    capacity: Number(row.capacity ?? 1),
+    price: Number(row.default_selling_price ?? row.price ?? 0),
+    isActive: Boolean(row.is_active),
+  }
+}
+
+/** Map a service_resources row to a StaffMember. */
+function mapStaffRow(row: any): StaffMember {
+  return {
+    id: row.id,
+    organizationId: row.organization_id,
+    name: row.name,
+    isActive: Boolean(row.is_active),
+  }
+}
+
+/** Map an appointments row to a SalonAppointment. */
+function mapAppointmentRow(row: any): SalonAppointment {
+  return {
+    id: row.id,
+    organizationId: row.organization_id,
+    storeId: row.store_id,
+    resourceId: row.resource_id,
+    customerId: row.customer_id ?? null,
+    serviceId: row.service_product_id ?? null,
+    startsAt: row.starts_at,
+    endsAt: row.ends_at,
+    status: row.status,
+    notes: row.notes ?? '',
+  }
+}
+
+/** List salon services (catalogue products) for an organization. */
+export async function listSalonServices(
+  db: DbClient,
+  actorId: string | null | undefined,
+  input: ListSalonServicesInput,
+): Promise<SalonService[]> {
+  requireActor(actorId)
+
+  let sql = `SELECT id, organization_id, name, duration_minutes, capacity,
+                    default_selling_price, is_active
+             FROM public.products
+             WHERE organization_id = $1::uuid
+               AND (unit = 'service' OR is_service = true)`
+  const params: any[] = [input.organizationId]
+
+  if (input.isActive !== undefined) {
+    sql += ` AND is_active = $${params.length + 1}::boolean`
+    params.push(input.isActive)
+  }
+
+  sql += ` ORDER BY name ASC`
+
+  try {
+    const { rows } = await db.query<SalonService>(sql, params)
+    return rows.map(mapServiceRow)
+  } catch (err) {
+    throw dbError(err, 'Failed to list salon services')
+  }
+}
+
+/** List staff / service resources for an organization and store. */
+export async function listStaff(
+  db: DbClient,
+  actorId: string | null | undefined,
+  input: ListStaffInput,
+): Promise<StaffMember[]> {
+  requireActor(actorId)
+
+  let sql = `SELECT id, organization_id, name, is_active
+             FROM public.service_resources
+             WHERE organization_id = $1::uuid AND store_id = $2::uuid`
+  const params: any[] = [input.organizationId, input.storeId]
+
+  if (input.isActive !== undefined) {
+    sql += ` AND is_active = $${params.length + 1}::boolean`
+    params.push(input.isActive)
+  }
+
+  sql += ` ORDER BY name ASC`
+
+  try {
+    const { rows } = await db.query<SalonStaff>(sql, params)
+    return rows.map(mapStaffRow)
+  } catch (err) {
+    throw dbError(err, 'Failed to list staff')
+  }
+}
+
+/** List appointments for an organization and store. */
+export async function listAppointments(
+  db: DbClient,
+  actorId: string | null | undefined,
+  input: ListAppointmentsInput,
+): Promise<SalonAppointment[]> {
+  requireActor(actorId)
+
+  let sql = `SELECT id, organization_id, store_id, resource_id, customer_id,
+                    service_product_id, starts_at, ends_at, status, notes
+             FROM public.appointments
+             WHERE organization_id = $1::uuid AND store_id = $2::uuid`
+  const params: any[] = [input.organizationId, input.storeId]
+
+  let paramIndex = 2
+
+  if (input.staffId) {
+    paramIndex++
+    sql += ` AND resource_id = $${paramIndex}::uuid`
+    params.push(input.staffId)
+  }
+
+  if (input.from) {
+    paramIndex++
+    sql += ` AND starts_at >= $${paramIndex}::timestamptz`
+    params.push(input.from)
+  }
+
+  if (input.to) {
+    paramIndex++
+    sql += ` AND ends_at <= $${paramIndex}::timestamptz`
+    params.push(input.to)
+  }
+
+  if (input.status) {
+    paramIndex++
+    sql += ` AND status = $${paramIndex}::text`
+    params.push(input.status)
+  }
+
+  sql += ` ORDER BY starts_at ASC`
+
+  try {
+    const { rows } = await db.query<SalonAppointment>(sql, params)
+    return rows.map(mapAppointmentRow)
+  } catch (err) {
+    throw dbError(err, 'Failed to list appointments')
+  }
+}
+
+/** Book a salon appointment via the E12 trusted booking RPC. */
+export async function bookSalonAppointment(
+  db: DbClient,
+  actorId: string | null | undefined,
+  input: BookSalonAppointmentInput,
+): Promise<{ appointmentId: string; status: string; startsAt: string; endsAt: string }> {
+  requireActor(actorId)
+
+  try {
+    const { rows } = await db.query<{ result: any }>(
+      `SELECT public.book_appointment(
+        $1::uuid,$2::uuid,$3::uuid,$4::timestamptz,$5::timestamptz,
+        $6::uuid,$7::uuid,$8::text,$9::text,$10::text
+      ) AS result`,
+      [
+        input.organizationId,
+        input.storeId,
+        input.staffId,
+        input.startsAt,
+        input.endsAt,
+        input.customerId ?? null,
+        input.serviceId ?? null,
+        input.status ?? 'booked',
+        'Asia/Kolkata',
+        input.notes ?? '',
+      ],
+    )
+    const result = rows[0]?.result
+    if (!result) {
+      throw salonError('Appointment booking returned no result', 500, SalonErrorCodeValue.DATABASE)
+    }
+    return {
+      appointmentId: result.appointment_id,
+      status: result.status,
+      startsAt: result.starts_at,
+      endsAt: result.ends_at,
+    }
+  } catch (err) {
+    throw dbError(err, 'Failed to book salon appointment')
+  }
+}
+
+/** Reschedule a salon appointment via the E12 trusted reschedule RPC. */
+export async function rescheduleSalonAppointment(
+  db: DbClient,
+  actorId: string | null | undefined,
+  input: RescheduleSalonAppointmentInput,
+): Promise<{ appointmentId: string; startsAt: string; endsAt: string }> {
+  requireActor(actorId)
+
+  try {
+    const { rows } = await db.query<{ result: any }>(
+      `SELECT public.reschedule_appointment($1::uuid,$2::uuid,$3::uuid,$4::timestamptz,$5::timestamptz) AS result`,
+      [input.organizationId, input.storeId, input.appointmentId, input.newStartsAt, input.newEndsAt],
+    )
+    const result = rows[0]?.result
+    if (!result) {
+      throw salonError('Appointment reschedule returned no result', 500, SalonErrorCodeValue.DATABASE)
+    }
+    return {
+      appointmentId: result.appointment_id,
+      startsAt: result.starts_at,
+      endsAt: result.ends_at,
+    }
+  } catch (err) {
+    throw dbError(err, 'Failed to reschedule salon appointment')
+  }
+}
+
+/** Cancel a salon appointment via the E12 trusted cancel RPC. */
+export async function cancelSalonAppointment(
+  db: DbClient,
+  actorId: string | null | undefined,
+  input: CancelSalonAppointmentInput,
+): Promise<{ appointmentId: string; status: string }> {
+  requireActor(actorId)
+
+  try {
+    const { rows } = await db.query<{ result: any }>(
+      `SELECT public.cancel_appointment($1::uuid,$2::uuid,$3::uuid,$4::text) AS result`,
+      [input.organizationId, input.storeId, input.appointmentId, input.reason ?? 'Cancelled'],
+    )
+    const result = rows[0]?.result
+    if (!result) {
+      throw salonError('Appointment cancel returned no result', 500, SalonErrorCodeValue.DATABASE)
+    }
+    return {
+      appointmentId: result.appointment_id,
+      status: result.status,
+    }
+  } catch (err) {
+    throw dbError(err, 'Failed to cancel salon appointment')
+  }
+}

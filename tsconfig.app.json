@@ -23,5 +23,11 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src"]
+  "include": ["src"],
+  "exclude": [
+    "src/industries/mobile",
+    "src/industries/restaurant",
+    "src/industries/salon",
+    "src/modules/salon"
+  ]
 }

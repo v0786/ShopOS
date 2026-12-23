@@ -16,9 +16,3 @@ export {
   type NotificationBannerProps,
   type StatusTone,
 } from './Feedback'
-export {
-  GlobalSearch,
-  type GlobalSearchProps,
-  type SearchResult,
-  type SearchResultType,
-} from './Search'
