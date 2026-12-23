@@ -1,15 +1,19 @@
 # Development progress
 
-**As of 2026-12-23, Phase 12 Super Admin (SA01–SA04) passed integrated acceptance.**
+**2026-12-23 · P02 Design system and P12 Super Admin are complete.**
 
 | Metric | Verified status |
 |---|---|
-| Repository baseline | Tooling + 19 ordered additive migrations (`20261013000001`–`20261228000001`) + shared engine services (`src/modules/`) + E01–E18 registry (`src/modules/registry.ts`) + D01–D03 design system (`src/shared/`). |
+| Repository baseline | Tooling + 19 ordered additive migrations (`20261013000001`–`20261228000001`) + shared engine services (`src/modules/`) + E01–E18 registry (`src/modules/registry.ts`) + D01–D04 design system (`src/shared/`). |
 | Phase 0 shared-backend gate Z00 | **DONE** — verified on combined migration chain (`6f3c111`). |
-| Delivery parent tasks marked DONE | **49/90** including U01–U03 and SA01–SA04 and excluding F01. |
+| Delivery parent tasks marked DONE | **50/90** including U01–U03 and SA01–SA04 and excluding F01. |
 | Historical documentary completion | F01 — catalogue intake; excluded from delivery progress. |
 | Reuse evidence (F06) | Recorded in `docs/REUSE-ASSESSMENT.md` §10 (`ffa36d9` / `a477675`). No external code or new dependencies added. |
-| Tests/build/deployment | `npm run typecheck` passed and `npm run lint` exited 0 with nine warnings. `VITEST_MAX_WORKERS=1 npm run build` passed including `npm test` (13/13 files, 180/180 tests) and Vite. No production deployment or live provider writes. |
+| Tests/build/deployment | `npm run typecheck` passed and `npm run lint` exited 0 with nine existing warnings. `VITEST_MAX_WORKERS=1 npm run build` passed including `npm test` (15/15 files, 195/195 tests, zero skipped) and the Vite 8.4.5 production bundle. No production deployment or live provider writes. |
+
+## P02 · Design system · DONE
+
+The [D04 accessibility review](D04.md) covers the dashboard shell, form controls and POS patterns. Independent QA passed 34 targeted tests across four files. See the [interaction contracts](../design.md#component-contracts-for-industry-adapters) for reuse.
 
 ## P12 · Super Admin · DONE
 
@@ -58,7 +62,6 @@
 - External notifications (E13) and integrations (E18) remain `sandbox` / `disabled`.
 
 **Next eligible work (post-Z00, parallel by dependency):**
-- P02 (`D04` shared dashboard/POS/form accessibility review)
 - P06 (`U04` dashboards and global search)
 - P07–P11 adapters (`G01` Grocery, `M01` Mobile, `R01` Restaurant, `C01` Clinic privacy gate, `L01` Salon)
 - P13 (`S02` provider decision), P14 (`I01`–`I03` print/PWA drafts)

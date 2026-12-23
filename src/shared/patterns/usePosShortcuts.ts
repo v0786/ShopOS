@@ -11,6 +11,8 @@ export function usePosShortcuts(handlers: PosShortcutHandlers, enabled = true) {
   useEffect(() => {
     if (!enabled) return
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.repeat || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
+      if (document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]')) return
       if (e.key === 'F2' && handlers.onFocusSearch) {
         e.preventDefault()
         handlers.onFocusSearch()

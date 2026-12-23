@@ -1,6 +1,6 @@
 # ShopOS dependency-driven execution board
 
-**2026-12-23 · 49/90 delivery tasks marked DONE.** Phase 0 shared backend gate Z00 passed (`6f3c111`). Count includes U01–U03 and excludes the F01 historical catalogue. P12 Super Admin (SA01–SA04) passed integrated acceptance. See [progress](implementation/PROGRESS.md) for scope and verification.
+**2026-12-23 · 50/90 delivery tasks marked DONE.** Phase 0 shared backend gate Z00 passed (`6f3c111`). Count includes U01–U03 and excludes the F01 historical catalogue. P02 Design system (D01–D04) and P12 Super Admin (SA01–SA04) are complete. See [progress](implementation/PROGRESS.md) for scope and verification.
 
 Canonical roadmap: [implementation-plan.md](implementation-plan.md). [Phase playbooks](phases/README.md). Phase 0 shared backend gate Z00 before post-foundation implementations. Reuse: [implementation/REUSE-EXECUTION.md](implementation/REUSE-EXECUTION.md). Acceptance: [implementation/ACCEPTANCE.md](implementation/ACCEPTANCE.md). Existing task IDs F01, D01, DB01, Q01, A01, U01 are retained; broad Pxx-01 and O01 are superseded by the detailed rows below (onboarding is U03).
 
@@ -36,9 +36,9 @@ Planned ownership: UX / FE. QA is independent.
 | Task | Dependencies | Scope | Acceptance / evidence required | Status |
 |---|---|---|---|---|
 | D01 | — | Design tokens and responsive layout contracts | Approved visual direction mapped to colors, typography, spacing, breakpoints, light/dark; no vendor UI | DONE |
-| D02 | D01,F03,Z00 | Shared UI primitives | `src/shared/ui/` (Button, TextField, SelectField, Dialog, DataTable, Tabs, StatusBadge, NotificationBanner) wired to `--udbhav-*` tokens; `src/shared/ui/ui.test.tsx` (6/6 jsdom tests pass: loading/double-submit guard, aria-invalid/describedby, Dialog Escape, DataTable empty/rows, Tabs ArrowRight keyboard nav, non-color status badges). | DONE |
-| D03 | D02,Z00 | Workflow patterns and localization | `src/shared/i18n/` (`en`/`hi`/`mr` dictionary + INR/qty/IST formatters) & `src/shared/patterns/` (StatePanel loading/empty/error/offline/permissionDenied, form validation, F2/F8/Escape POS shortcuts & touch quick amounts); `src/shared/patterns/patterns.test.tsx` (5/5 tests pass). | DONE |
-| D04 | D03,Z00 | Shared dashboard, POS and form accessibility review | Keyboard, screen-reader labels, narrow phone/tablet/desktop review, contrast; document acceptance | TODO |
+| D02 | D01,F03,Z00 | Shared UI primitives | `src/shared/ui/` (Button, TextField, SelectField, Dialog, DataTable, Tabs, StatusBadge, NotificationBanner) wired to `--udbhav-*` tokens; `src/shared/ui/ui.test.tsx` (8/8 jsdom tests pass: loading/double-submit guard, aria-invalid/describedby, Dialog Escape, DataTable empty/rows, Tabs ArrowRight keyboard nav, non-color status badges). | DONE |
+| D03 | D02,Z00 | Workflow patterns and localization | `src/shared/i18n/` (`en`/`hi`/`mr` dictionary + INR/qty/IST formatters) & `src/shared/patterns/` (StatePanel loading/empty/error/offline/permissionDenied, form validation, F2/F8/Escape POS shortcuts & touch quick amounts); `src/shared/patterns/patterns.test.tsx` (6/6 tests pass). | DONE |
+| D04 | D03,Z00 | Shared dashboard, POS and form accessibility review | [D04 review](implementation/D04.md) covers keyboard, accessible names, phone/tablet/desktop layouts and light/dark contrast. | DONE |
 
 ## P03 — Data architecture
 

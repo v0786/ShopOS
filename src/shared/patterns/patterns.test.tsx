@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { Dialog } from '../ui'
 import '@testing-library/jest-dom/vitest'
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, fireEvent, cleanup } from '@testing-library/react'
@@ -83,4 +84,34 @@ describe('D03 — Workflow patterns and en/hi/mr localization', () => {
     expect(onCheckout).toHaveBeenCalledTimes(1)
     expect(onCancel).toHaveBeenCalledTimes(1)
   })
+})
+
+it('D04: suppresses background POS shortcuts in dialogs and repeated or modified checkout keys', () => {
+  const onCheckout = vi.fn()
+  const onCancel = vi.fn()
+  const onClose = vi.fn()
+  function Counter({ open }: { open: boolean }) {
+    usePosShortcuts({ onCheckout, onCancel })
+    return <>
+      <button>Refund</button>
+      <Dialog open={open} title="Confirm refund" onClose={onClose}>Continue?</Dialog>
+    </>
+  }
+  const { rerender } = render(<Counter open={false} />)
+  const trigger = screen.getByRole('button')
+  trigger.focus()
+  rerender(<Counter open />)
+  const close = screen.getByRole('button', { name: 'Close dialog' })
+  close.focus()
+  fireEvent.keyDown(close, { key: 'F8' })
+  fireEvent.keyDown(close, { key: 'Escape' })
+  expect(onClose).toHaveBeenCalledTimes(1)
+  expect(onCancel).not.toHaveBeenCalled()
+  rerender(<Counter open={false} />)
+  expect(trigger).toHaveFocus()
+  fireEvent.keyDown(trigger, { key: 'F8', repeat: true })
+  fireEvent.keyDown(trigger, { key: 'F8', ctrlKey: true })
+  expect(onCheckout).not.toHaveBeenCalled()
+  fireEvent.keyDown(trigger, { key: 'F8' })
+  expect(onCheckout).toHaveBeenCalledTimes(1)
 })

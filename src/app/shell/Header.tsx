@@ -1,9 +1,13 @@
 // Top header bar: workspace switcher, theme toggle, user profile, sign out.
-import { useState } from 'react'
+import { useState, useRef, type Ref } from 'react'
 import { StatusBadge } from '../../shared/ui/Feedback'
 import { t } from '../../shared/i18n/translations'
+import type { Locale } from '../../shared/tokens'
 
 export interface HeaderProps {
+  locale?: Locale
+  menuOpen?: boolean
+  menuRef?: Ref<HTMLButtonElement>
   userName: string
   theme: 'light' | 'dark'
   toggleTheme: () => void
@@ -12,6 +16,9 @@ export interface HeaderProps {
 }
 
 export function Header({
+  locale = 'en',
+  menuOpen = false,
+  menuRef,
   userName,
   theme,
   toggleTheme,
@@ -20,13 +27,19 @@ export function Header({
 }: HeaderProps) {
   const [userMenuOpen, setUserMenuOpen] = useState(false)
 
+  const userButton = useRef<HTMLButtonElement>(null)
+
   return (
     <header
+      inert={menuOpen}
       className="flex-shrink-0 flex items-center justify-between px-4 py-3 border-b border-[var(--udbhav-border,#e7e5e4)] bg-[var(--udbhav-surface,#ffffff)]"
     >
       <div className="flex items-center gap-3">
         <button
-          onClick={onMenuToggle}
+          ref={menuRef}
+          aria-expanded={menuOpen}
+          aria-controls="shell-sidebar"
+          onClick={() => { setUserMenuOpen(false); onMenuToggle() }}
           aria-label="Toggle navigation"
           className="sm:hidden min-h-9 min-w-9 rounded-md p-2 text-[var(--udbhav-foreground,#1c1917)] hover:bg-[var(--udbhav-surfaceHover,#f5f5f4)]"
         >
@@ -36,7 +49,7 @@ export function Header({
           ShopOS
         </span>
       </div>
-      <div className="flex items-center gap-3">
+      <div className="flex min-w-0 items-center gap-3">
         <button
           onClick={toggleTheme}
           aria-label={theme === 'light' ? 'Switch to dark theme' : 'Switch to light theme'}
@@ -44,14 +57,29 @@ export function Header({
         >
           {theme === 'light' ? '🌙' : '☀️'}
         </button>
-        <div className="relative">
+        <div
+          className="relative min-w-0"
+          onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget)) setUserMenuOpen(false)
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape' && userMenuOpen) {
+              event.preventDefault()
+              event.stopPropagation()
+              setUserMenuOpen(false)
+              userButton.current?.focus()
+            }
+          }}
+        >
           <button
             onClick={() => setUserMenuOpen((o) => !o)}
-            aria-label="User menu"
-            className="flex items-center gap-2 min-h-9 rounded-md px-2 text-sm font-medium text-[var(--udbhav-foreground,#1c1917)] hover:bg-[var(--udbhav-surfaceHover,#f5f5f4)] focus-visible:outline-2 focus-visible:outline-offset-2"
+            ref={userButton}
+            aria-expanded={userMenuOpen}
+            className="flex items-center gap-2 max-w-full min-h-9 rounded-md px-2 text-sm font-medium text-[var(--udbhav-foreground,#1c1917)] hover:bg-[var(--udbhav-surfaceHover,#f5f5f4)] focus-visible:outline-2 focus-visible:outline-offset-2"
           >
-            <StatusBadge tone="success" label="Online" className="h-5 w-5 px-1 text-[10px]" />
-            <span>{userName}</span>
+            <StatusBadge tone="success" label="Online" className="shrink-0" />
+            {" "}<span className="truncate">{userName}</span>{" "}
+            <span className="sr-only">User menu</span>
           </button>
           {userMenuOpen && (
             <div className="absolute right-0 mt-2 w-48 rounded-md border border-[var(--udbhav-border,#e7e5e4)] bg-[var(--udbhav-surface,#ffffff)] shadow-lg py-2 z-30">
@@ -59,7 +87,7 @@ export function Header({
                 onClick={onSignOut}
                 className="w-full flex items-center gap-3 px-4 py-2 text-sm text-left text-[var(--udbhav-error,#dc2626)] hover:bg-[var(--udbhav-errorBackground,#fef2f2)]"
               >
-                {t('en', 'common.close')}
+                {t(locale, 'common.signOut')}
               </button>
             </div>
           )}

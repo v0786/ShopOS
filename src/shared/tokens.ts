@@ -185,8 +185,8 @@ export const green = {
 
 // Status colors — always paired with non-color cues (icon + label)
 export const status = {
-  success: { light: '#16a34a', dark: '#4ade80' },
-  warning: { light: '#ca8a04', dark: '#fcd34d' },
+  success: { light: '#15803d', dark: '#4ade80' },
+  warning: { light: '#854d0e', dark: '#fcd34d' },
   error: { light: '#dc2626', dark: '#f87171' },
   info: { light: '#2563eb', dark: '#60a5fa' },
 } as const
@@ -201,11 +201,12 @@ export const light = {
   // Foreground / text
   foreground: '#1c1917',
   foregroundSecondary: '#57534e',
-  foregroundTertiary: '#78716c',
+  foregroundTertiary: '#68615c',
 
   // Borders
   border: '#e7e5e4',
-  borderFocus: '#22c55e',
+  controlBorder: '#78716c',
+  borderFocus: '#15803d',
 
   // Interactive
   primary: '#15803d',
@@ -222,14 +223,15 @@ export const light = {
 
   // Status (light theme uses darker accessible variants)
   success: '#15803d',
-  warning: '#ca8a04',
+  warning: '#854d0e',
   error: '#dc2626',
+  errorText: '#b91c1c',
   info: '#2563eb',
 
   // Subtle status backgrounds
   successBackground: '#f0fdf4',
   warningBackground: '#fbfbdc',
-  errorBackground: '#fef2f2',
+  errorBackground: '#fffafa',
   infoBackground: '#eff6ff',
 
   // Green accent base
@@ -257,10 +259,11 @@ export const dark = {
   // Foreground / text
   foreground: '#fafafa',
   foregroundSecondary: '#a8a29e',
-  foregroundTertiary: '#78716c',
+  foregroundTertiary: '#a8a29e',
 
   // Borders
   border: '#44403c',
+  controlBorder: '#a8a29e',
   borderFocus: '#4ade80',
 
   // Interactive
@@ -280,13 +283,14 @@ export const dark = {
   success: '#4ade80',
   warning: '#fcd34d',
   error: '#f87171',
+  errorText: '#f87171',
   info: '#60a5fa',
 
   // Subtle status backgrounds
-  successBackground: '#14532d',
-  warningBackground: '#453a00',
+  successBackground: '#052e16',
+  warningBackground: '#332800',
   errorBackground: '#450a0a',
-  infoBackground: '#1e3a8a',
+  infoBackground: '#172554',
 
   // Green accent base
   green: '#4ade80',
@@ -341,7 +345,7 @@ export const layout = {
   touchTarget: '44px',
 
   // Focus ring
-  focusRing: '2px solid #22c55e',
+  focusRing: '2px solid #15803d',
   focusRingDark: '2px solid #4ade80',
 } as const
 

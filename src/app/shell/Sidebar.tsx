@@ -28,7 +28,7 @@ export function Sidebar({
   const navigate = useNavigate()
 
   const navItems: { id: string; label: string; path: string; entitlement: string }[] = [
-    { id: 'dashboard', label: t(locale, 'common.search'), path: '/dashboard', entitlement: 'reports' },
+    { id: 'dashboard', label: t(locale, 'common.dashboard'), path: '/dashboard', entitlement: 'reports' },
     { id: 'catalogue', label: 'Catalogue', path: '/catalogue', entitlement: 'inventory' },
     { id: 'stock', label: 'Stock', path: '/stock', entitlement: 'inventory' },
     { id: 'sales', label: 'Sales', path: '/sales', entitlement: 'sales' },
@@ -76,18 +76,48 @@ export function Sidebar({
       )}
       {/* Sidebar panel */}
       <aside
+        id="shell-sidebar"
+        role={open ? 'dialog' : undefined}
+        aria-modal={open || undefined}
+        onKeyDown={(event) => {
+          if (!open) return
+          if (event.key === 'Escape') {
+            event.preventDefault()
+            event.stopPropagation()
+            onClose()
+          }
+          if (event.key !== 'Tab') return
+          const buttons = event.currentTarget.querySelectorAll<HTMLButtonElement>('button:enabled')
+          const first = buttons[0]
+          const last = buttons[buttons.length - 1]
+          if (event.target === (event.shiftKey ? first : last)) {
+            event.preventDefault()
+            ;(event.shiftKey ? last : first).focus()
+          }
+        }}
         className={[
-          'fixed left-0 top-0 h-full z-50 flex flex-col w-64 bg-[var(--udbhav-surface,#ffffff)] border-r border-[var(--udbhav-border,#e7e5e4)]',
-          open ? 'translate-x-0' : '-translate-x-full',
-          'transition-transform duration-300 sm:translate-x-0 sm:static sm:border-r sm:border-[var(--udbhav-border,#e7e5e4)]',
+          'fixed left-0 top-0 h-full z-50 flex-col w-64 max-w-full shrink-0 bg-[var(--udbhav-surface,#ffffff)] border-r border-[var(--udbhav-border,#e7e5e4)]',
+          open ? 'flex' : 'hidden sm:flex',
+          'sm:static sm:border-r sm:border-[var(--udbhav-border,#e7e5e4)]',
         ].join(' ')}
         aria-label="Main navigation"
       >
         <div className="flex-shrink-0 p-5 border-b border-[var(--udbhav-border,#e7e5e4)]">
+          {open && (
+            <button
+              autoFocus
+              type="button"
+              className="float-right min-h-11 min-w-11"
+              onClick={onClose}
+              aria-label={t(locale, 'common.close')}
+            >
+              ×
+            </button>
+          )}
           <h2 className="text-sm font-semibold" style={{ color: 'var(--udbhav-primary,#15803d)' }}>
             ShopOS
           </h2>
-          <p className="text-xs text-[var(--udbhav-foregroundSecondary,#57534e)] mt-0.5">
+          <p className="truncate text-xs text-[var(--udbhav-foregroundSecondary,#57534e)] mt-0.5">
             {userName}
           </p>
         </div>
@@ -115,7 +145,7 @@ export function Sidebar({
             onClick={onSignOut}
             className="text-[var(--udbhav-foregroundSecondary,#57534e)]"
           >
-            {t(locale, 'common.close') ?? 'Sign out'}
+            {t(locale, 'common.signOut')}
           </Button>
         </div>
       </aside>

@@ -4,7 +4,7 @@
 // details + GST settings, then provision the organization + store
 // atomically via create_organization_with_store (E02) and initialize
 // the approved trial via the E15 entitlement contract.
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useEffect, useRef } from 'react'
 import { useNavigate } from '../router'
 import { Button } from '../../shared/ui'
 import { TextField } from '../../shared/ui/Field'
@@ -48,6 +48,9 @@ export function OnboardingRoute({ locale }: OnboardingRouteProps) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const navigate = useNavigate()
+
+  const heading = useRef<HTMLHeadingElement>(null)
+  useEffect(() => { heading.current?.focus() }, [step, loading])
 
   const defaultModules = INDUSTRIES.find((i) => i.id === industry)?.modules ?? []
 
@@ -103,9 +106,9 @@ export function OnboardingRoute({ locale }: OnboardingRouteProps) {
       <div className="flex items-center justify-center min-h-screen bg-[var(--udbhav-backgroundSecondary,#fafafa)] p-4">
         <div className="rounded-lg border border-[var(--udbhav-border,#e7e5e4)] bg-[var(--udbhav-surface,#ffffff)] p-6 shadow-md text-center">
           <StatusBadge tone="success" label="Workspace provisioned" />
-          <h2 className="mt-4 text-base font-semibold" style={{ color: 'var(--udbhav-foreground,#1c1917)' }}>
+          <h1 ref={heading} tabIndex={-1} className="mt-4 text-base font-semibold" style={{ color: 'var(--udbhav-foreground,#1c1917)' }}>
             {businessName} is ready
-          </h2>
+          </h1>
           <p className="text-sm text-[var(--udbhav-foregroundSecondary,#57534e)] mt-1">
             Trial activated via E15 entitlement contract. Modules: {selectedModules.join(', ')}.
           </p>
@@ -127,13 +130,14 @@ export function OnboardingRoute({ locale }: OnboardingRouteProps) {
         <form onSubmit={handleSubmit} className="space-y-5">
           {step === 'industry' && (
             <>
-              <h2 className="text-xl font-semibold" style={{ color: 'var(--udbhav-foreground,#1c1917)' }}>
+              <h1 ref={heading} tabIndex={-1} className="text-xl font-semibold" style={{ color: 'var(--udbhav-foreground,#1c1917)' }}>
                 Select your industry
-              </h2>
+              </h1>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {INDUSTRIES.map((ind) => (
                   <Button
                     key={ind.id}
+                    aria-pressed={industry === ind.id}
                     variant={industry === ind.id ? 'primary' : 'ghost'}
                     size="sm"
                     fullWidth
@@ -143,14 +147,14 @@ export function OnboardingRoute({ locale }: OnboardingRouteProps) {
                   </Button>
                 ))}
               </div>
-              {error && <p className="text-xs text-[var(--udbhav-error,#dc2626)]">{error}</p>}
+              {error && <p role="alert" className="text-xs text-[var(--udbhav-error,#dc2626)]">{error}</p>}
             </>
           )}
           {step === 'modules' && (
             <>
-              <h2 className="text-xl font-semibold" style={{ color: 'var(--udbhav-foreground,#1c1917)' }}>
+              <h1 ref={heading} tabIndex={-1} className="text-xl font-semibold" style={{ color: 'var(--udbhav-foreground,#1c1917)' }}>
                 Enable modules
-              </h2>
+              </h1>
               <p className="text-sm text-[var(--udbhav-foregroundSecondary,#57534e)]">
                 Select the modules your business needs. These map to shared engines (E04–E18).
               </p>
@@ -174,14 +178,14 @@ export function OnboardingRoute({ locale }: OnboardingRouteProps) {
                   </label>
                 ))}
               </div>
-              {error && <p className="text-xs text-[var(--udbhav-error,#dc2626)]">{error}</p>}
+              {error && <p role="alert" className="text-xs text-[var(--udbhav-error,#dc2626)]">{error}</p>}
             </>
           )}
           {step === 'details' && (
             <>
-              <h2 className="text-xl font-semibold" style={{ color: 'var(--udbhav-foreground,#1c1917)' }}>
+              <h1 ref={heading} tabIndex={-1} className="text-xl font-semibold" style={{ color: 'var(--udbhav-foreground,#1c1917)' }}>
                 Business details
-              </h2>
+              </h1>
               <TextField
                 label="Business name"
                 required
@@ -212,14 +216,14 @@ export function OnboardingRoute({ locale }: OnboardingRouteProps) {
                   Enable GST / tax calculations
                 </label>
               </div>
-              {error && <p className="text-xs text-[var(--udbhav-error,#dc2626)]">{error}</p>}
+              {error && <p role="alert" className="text-xs text-[var(--udbhav-error,#dc2626)]">{error}</p>}
             </>
           )}
           {step === 'review' && (
             <>
-              <h2 className="text-xl font-semibold" style={{ color: 'var(--udbhav-foreground,#1c1917)' }}>
+              <h1 ref={heading} tabIndex={-1} className="text-xl font-semibold" style={{ color: 'var(--udbhav-foreground,#1c1917)' }}>
                 Review & provision
-              </h2>
+              </h1>
               <DataTableReview
                 rows={[
                   { label: 'Industry', value: INDUSTRIES.find((i) => i.id === industry)?.label ?? industry },
@@ -230,10 +234,10 @@ export function OnboardingRoute({ locale }: OnboardingRouteProps) {
                   { label: 'GSTIN', value: gstin || '—' },
                 ]}
               />
-              {error && <p className="text-xs text-[var(--udbhav-error,#dc2626)]">{error}</p>}
+              {error && <p role="alert" className="text-xs text-[var(--udbhav-error,#dc2626)]">{error}</p>}
             </>
           )}
-          <div className="flex justify-between pt-4">
+          <div className="flex flex-wrap gap-2 justify-between pt-4">
             {step !== 'industry' && (
               <Button variant="ghost" size="sm" onClick={back} disabled={isLoading}>
                 Back

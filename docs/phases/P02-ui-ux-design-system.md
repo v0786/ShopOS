@@ -1,7 +1,7 @@
 # P02 — Design system
 
-**Status:** planned; no implementation claimed by this document.  
-**Planned owner roles:** UX / FE; orchestrator assigns actual available agents, independent QA verifies.  
+**Status** · D01–D04 complete. See [accessibility evidence](../implementation/D04.md) and [component contracts](../design.md#component-contracts-for-industry-adapters).
+Frontend and shared component owners implemented the changes. Independent QA verified the shared controls.
 **Start condition:** D01 design contract may be planned during P00; component implementation after Z00 and tooling.
 
 ## 1. Purpose and boundary

@@ -43,6 +43,9 @@ export function DataTable<T>({
 
   return (
     <div
+      role="region"
+      aria-label={caption}
+      tabIndex={0}
       className="w-full overflow-x-auto rounded-md"
       style={{
         backgroundColor: 'var(--udbhav-surface, #ffffff)',
@@ -79,8 +82,16 @@ export function DataTable<T>({
           {rows.map((row) => (
             <tr
               key={getRowKey(row)}
+              tabIndex={onRowClick ? 0 : undefined}
               onClick={onRowClick ? () => onRowClick(row) : undefined}
-              className={onRowClick ? 'cursor-pointer hover:opacity-90' : undefined}
+              onKeyDown={(event) => {
+                if (!onRowClick || event.target !== event.currentTarget || event.repeat) return
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault()
+                  onRowClick(row)
+                }
+              }}
+              className={onRowClick ? 'cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2' : undefined}
               style={{ borderBottom: '1px solid var(--udbhav-border, #e7e5e4)' }}
             >
               {columns.map((col) => (

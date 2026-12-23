@@ -35,11 +35,11 @@ export function LoginRoute({ locale }: LoginRouteProps) {
   }
 
   return (
-    <div className="flex items-center justify-center min-h-screen bg-[var(--udbhav-backgroundSecondary,#fafafa)] p-4 sm:p-8">
+    <div className="flex items-center justify-center min-h-full bg-[var(--udbhav-backgroundSecondary,#fafafa)] p-4 sm:p-8">
       <div className="w-full max-w-md rounded-lg border border-[var(--udbhav-border,#e7e5e4)] bg-[var(--udbhav-surface,#ffffff)] p-6 shadow-md">
-        <h2 className="mb-4 text-center text-base font-semibold" style={{ color: 'var(--udbhav-foreground,#1c1917)' }}>
+        <h1 className="mb-4 text-center text-base font-semibold" style={{ color: 'var(--udbhav-foreground,#1c1917)' }}>
           Sign in
-        </h2>
+        </h1>
         {error && (
           <NotificationBanner tone="error" title={t(locale, 'state.error')} message={error} />
         )}
@@ -47,6 +47,7 @@ export function LoginRoute({ locale }: LoginRouteProps) {
           <TextField
             label="Email"
             type="email"
+            autoComplete="username"
             required
             value={email}
             onChange={(e) => setEmail(e.currentTarget.value)}
@@ -54,6 +55,7 @@ export function LoginRoute({ locale }: LoginRouteProps) {
           <TextField
             label="Password"
             type="password"
+            autoComplete="current-password"
             required
             value={password}
             onChange={(e) => setPassword(e.currentTarget.value)}

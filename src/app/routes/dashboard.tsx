@@ -35,12 +35,12 @@ export function DashboardRoute({ session }: DashboardRouteProps) {
         </p>
       </div>
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="flex gap-2">
-          <Button variant="primary" size="sm" onClick={() => setActiveTab('overview')}>
+      <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+        <div className="flex flex-wrap gap-2">
+          <Button variant={activeTab === 'overview' ? 'primary' : 'ghost'} size="sm" aria-pressed={activeTab === 'overview'} onClick={() => setActiveTab('overview')}>
             Overview
           </Button>
-          <Button variant="ghost" size="sm" onClick={() => setActiveTab('quick')}>
+          <Button variant={activeTab === 'quick' ? 'primary' : 'ghost'} size="sm" aria-pressed={activeTab === 'quick'} onClick={() => setActiveTab('quick')}>
             Quick actions
           </Button>
         </div>
