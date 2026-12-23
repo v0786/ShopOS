@@ -316,7 +316,23 @@ BEGIN
       'is_intra_state', v_is_intra_state
     ),
     v_actor
-  );
+  )
+  ON CONFLICT (organization_id, store_id, invoice_number) DO UPDATE
+  SET sale_id = EXCLUDED.sale_id,
+      invoice_series = EXCLUDED.invoice_series,
+      customer_name_snapshot = EXCLUDED.customer_name_snapshot,
+      customer_phone_snapshot = EXCLUDED.customer_phone_snapshot,
+      customer_gstin_snapshot = EXCLUDED.customer_gstin_snapshot,
+      customer_state_code_snapshot = EXCLUDED.customer_state_code_snapshot,
+      taxable_subtotal = EXCLUDED.taxable_subtotal,
+      discount_total = EXCLUDED.discount_total,
+      cgst_total = EXCLUDED.cgst_total,
+      sgst_total = EXCLUDED.sgst_total,
+      igst_total = EXCLUDED.igst_total,
+      tax_total = EXCLUDED.tax_total,
+      total = EXCLUDED.total,
+      tax_snapshot = EXCLUDED.tax_snapshot,
+      posted_by = EXCLUDED.posted_by;
 
   -- Audit event for the posted sale
   PERFORM public.record_audit_event(

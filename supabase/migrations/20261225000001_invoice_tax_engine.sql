@@ -148,6 +148,7 @@ DECLARE
   v_fy text;
   v_seq integer;
   v_number text;
+  v_reservation_sale uuid;
 BEGIN
   IF auth.uid() IS NULL THEN
     RAISE EXCEPTION 'Not authenticated' USING ERRCODE = '28000';
@@ -182,6 +183,31 @@ BEGIN
     AND financial_year = v_fy;
 
   v_number := v_series || '-' || lpad(v_seq::text, 4, '0');
+
+  -- Stateful increment: reserve the number by writing a snapshot row when a sale
+  -- already exists for this branch. The sale posting RPC (post_sale) overwrites
+  -- this reservation with the complete posted invoice via ON CONFLICT DO UPDATE.
+  -- If no sale exists yet (first sale on the branch), the number is a pure peek.
+  SELECT id INTO v_reservation_sale
+  FROM public.sales
+  WHERE organization_id = p_organization_id
+    AND store_id = p_store_id
+  ORDER BY created_at DESC
+  LIMIT 1;
+
+  IF v_reservation_sale IS NOT NULL THEN
+    INSERT INTO public.sale_invoices (
+      organization_id, store_id, sale_id, invoice_number, financial_year,
+      invoice_series, customer_name_snapshot, customer_phone_snapshot,
+      customer_gstin_snapshot, customer_state_code_snapshot,
+      taxable_subtotal, discount_total, cgst_total, sgst_total, igst_total,
+      tax_total, total, tax_snapshot, posted_by
+    ) VALUES (
+      p_organization_id, p_store_id, v_reservation_sale, v_number, v_fy,
+      v_series, '', '', '', '',
+      0, 0, 0, 0, 0, 0, 0, '{}'::jsonb, auth.uid()
+    );
+  END IF;
 
   RETURN v_number;
 END;
