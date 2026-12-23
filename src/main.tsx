@@ -1,9 +1,8 @@
-// Minimal scaffold entry for tooling verification.
-// Industry frontends and the dashboard shell are implemented after Z00.
+// App entry — replaces the minimal scaffold after Z00.
+// The full app shell (theme, auth, router, navigation) lives in src/app/App.tsx.
 import React from 'react'
 import { createRoot } from 'react-dom/client'
-
-const App = () => <div data-testid="shopos-scaffold">ShopOS scaffold</div>
+import { App } from './app/App'
 
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
