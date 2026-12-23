@@ -1,7 +1,7 @@
 // App entry: theme, auth session, locale, and the app shell.
 import React, { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { RouterProvider } from './router'
+import { RouterProvider, usePathname } from './router'
 import { applyTheme, type ColorTheme } from '../shared/theme'
 import { type Locale } from '../shared/tokens'
 import { t } from '../shared/i18n/translations'
@@ -9,6 +9,7 @@ import { StatePanel } from '../shared/patterns'
 import { Shell } from './shell/Shell'
 import { LoginRoute } from './routes/login'
 import { DashboardRoute } from './routes/dashboard'
+import { OnboardingRoute } from './routes/onboarding'
 import { authService } from '../features/auth/authService'
 import { WorkspaceProvider } from './providers/workspace-provider'
 
@@ -28,6 +29,7 @@ export function App() {
   const [locale] = useState<Locale>(DEFAULT_LOCALE)
   const [ready, setReady] = useState(false)
   const [session, setSession] = useState<{ user: any; token: string } | null>(null)
+  const pathname = usePathname()
 
   useEffect(() => {
     const tTheme = applyStoredTheme()
@@ -89,7 +91,13 @@ export function App() {
           toggleTheme={toggleTheme}
           onSignOut={() => void authService.signOut()}
         >
-          {session ? <DashboardRoute session={session} locale={locale} /> : <LoginRoute locale={locale} />}
+          {pathname === '/onboarding' ? (
+            <OnboardingRoute locale={locale} />
+          ) : session ? (
+            <DashboardRoute session={session} locale={locale} />
+          ) : (
+            <LoginRoute locale={locale} />
+          )}
         </Shell>
       </RouterProvider>
     </WorkspaceProvider>

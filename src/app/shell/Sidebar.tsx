@@ -33,6 +33,7 @@ export function Sidebar({
     { id: 'crm', label: 'CRM', path: '/crm', entitlement: 'crm' },
     { id: 'finance', label: 'Finance', path: '/finance', entitlement: 'reports' },
     { id: 'appointments', label: 'Appointments', path: '/appointments', entitlement: 'inventory' },
+    { id: 'setup', label: 'Setup', path: '/onboarding', entitlement: 'reports' },
   ]
 
   const visibleItems = useMemo(() => {
