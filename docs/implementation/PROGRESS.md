@@ -1,26 +1,54 @@
 # Development progress
 
-**As of 2026-12-23 — Phase 0 shared backend in progress.**
+**As of 2026-12-23 — Phase 0 shared backend gate Z00 VERIFIED DONE (integrated over `ef3a091`).**
 
 | Metric | Verified status |
 |---|---|
-| Repository baseline | Documentation-only + tooling scaffold (commits 5af695d, d12f2d9). Tooling verified: typecheck, lint, test, build all exit 0. |
-| Workstreams with integrated exit evidence | 0/16 |
-| Phase 0 shared-backend gate Z00 | TODO on task board; Phase 0 development in progress; not cleared |
-| Delivery parent tasks marked DONE | 16/90 by task-board status, excluding F01; not independently re-tested during this documentation refresh. |
-| Historical documentary completion | F01 — catalogue intake; excluded from delivery progress |
-| Current active implementations | Tooling (F03), DB foundation (DB01–DB04), PGlite harness + 23 tests (F04), auth service (A01), atomic org provisioning RPC (A02) |
-| New source reuse approved or integrated in this code | None (REUSE-ASSESSMENT.md approved as planning document only; per-source license/security verification before any integration) |
-| Tests/build/deployment | 23 database integration tests pass via PGlite (cross-tenant RLS, composite FK, atomic org provisioning). Full `npm run typecheck`/`lint`/`test`/`build` pass. No production deployment. |
+| Repository baseline | Tooling + 18 ordered additive migrations (`20261013000001`–`20261227000006`) + shared engine services (`src/modules/`) + E01–E18 registry (`src/modules/registry.ts`) + D01 tokens (`src/shared/`). |
+| Phase 0 shared-backend gate Z00 | **DONE** — verified on combined migration chain with financial/access/integration/security suites. |
+| Delivery parent tasks marked DONE | **39/90** (D01 + Phase 0 backend/QA; plus Z00 gate; F01 is historical documentation only and excluded). |
+| Historical documentary completion | F01 — catalogue intake; excluded from delivery progress. |
+| Reuse evidence (F06) | Recorded in `docs/REUSE-ASSESSMENT.md` §10 (`ffa36d9` / `a477675`). No external code or new dependencies added. |
+| Tests/build/deployment | `npm run typecheck`: 0 errors. `npm run lint`: 0 errors (1 pre-existing warning in `src/main.tsx`). `npm run build` (runs full `npm test`, `tsc -b`, `vite build`): **9/9 test files, 157/157 tests passed**, `dist/` built in 593ms. Static secret scan clean. No production deployment or live provider writes. |
 
-Task-board recorded DONE: F01 (historical docs, excluded), F02, F03, F04, F05, DB01, DB02, DB03, DB04, A01, A02, A03, A04, E16, S01, S03 and Q01. The individual acceptance evidence is recorded on the task board. Before Z00, independently validate actual backend behavior and all remaining gate prerequisites; a plan-catalog test alone is not sufficient to prove effective server entitlement enforcement.
+**Verified test suites (`npm test`, 157/157 passed):**
+- `src/data/database.test.ts` — 96 tests (schema, multi-tenancy RLS, composite FKs, A02–A04, E04–E06A, E16, S01)
+- `src/data/files.test.ts` — 10 tests (E17 tenant-scoped private file metadata & archive soft-delete)
+- `src/data/crm.test.ts` — 8 tests (E09 branch-scoped CRM, credit limit policy, append-only ledger)
+- `src/data/financial.test.ts` — 8 tests (Q03 precision, concurrency lock, idempotency, atomic rollback, proportional return refunds, over-refund/access guards)
+- `src/modules/phase0.integration.test.ts` — 6 tests (EQA + Q02 + S03 end-to-end across tenants/branches)
+- `src/modules/tax/calculation.test.ts` — 9 tests (E07A BigInt-paise GST, thermal receipts, HMAC-SHA256, sandbox checks)
+- `src/shared/tokens.test.ts` — 14 tests (D01 tokens, themes, INR/en-hi-mr formatters)
+- `src/config/env.test.ts` — 5 tests; `vite.config.test.ts` — 1 test
 
-Current active implementations: None (idle between slices).
+**Phase 0 verified migrations (clean PGlite install via `src/data/testDb.ts`):**
+- `20261013000001_phase1_foundation_and_multitenancy.sql`
+- `20261209000001_business_trials.sql`
+- `20261210000002_business_records_and_inventory.sql`
+- `20261211000001_saas_plan_catalog.sql`
+- `20261215000002_three_month_business_trials.sql`
+- `20261223000001_shared_transaction_audit_infrastructure.sql`
+- `20261224000001_stock_ledger_and_movements_rpcs.sql`
+- `20261224000002_inventory_policies_and_reconciliation.sql`
+- `20261225000001_invoice_tax_engine.sql`
+- `20261226000001_cart_and_sale_contract.sql`
+- `20261226000002_crm_customer_ledger_primitives.sql`
+- `20261226000003_file_document_engine.sql`
+- `20261227000001_secure_audit.sql`
+- `20261227000002_entitlements_and_tax_settings.sql`
+- `20261227000003_stock_ledger_posting_rpc.sql`
+- `20261227000004_inventory_stock_and_purchasing.sql`
+- `20261227000005_sales_payments_returns_and_crm.sql`
+- `20261227000006_finance_scheduling_outbox_files_integrations_reports.sql`
 
-Next eligible Phase 0 work: select unfinished tasks from the current task board after checking actual dependencies, ownership and evidence (including F06, E17, E04, E09 and E12 where prerequisites hold). Continue toward EQA/Q02/Q03 and Z00. Do not repeat tasks already marked DONE unless evidence or regression review requires corrective work.
+**Open owner decisions (safe defaults active until resolved):**
+- Live payment provider route for subscriptions (P13/S02): Razorpay vs Cashfree vs direct UPI.
+- Clinic regulatory/privacy scope (P10/C01) before activating clinical workflows.
+- Default production tax/credit/negative-stock flags remain safe (`tax_enabled = false`, `credit_policy_enabled = false`, `allow_negative_stock = false`).
+- External notifications (E13) and integrations (E18) remain `sandbox` / `disabled`.
 
-Phase 0 remains the owner-directed hard backend gate. New industry and post-foundation builds wait for Z00 plus F02 approval and relevant task contracts. See [Phase 0](../phases/P00-shared-backend.md) and [phase index](../phases/README.md).
-
-Use [../tasks.md](../tasks.md) as single task board, [../implementation-plan.md](../implementation-plan.md) as canonical roadmap, [REUSE-EXECUTION.md](REUSE-EXECUTION.md) for source decisions, and [ACCEPTANCE.md](ACCEPTANCE.md) for evidence. Track DONE delivery parent tasks / current documented delivery parent task count; do not double count child tasks. Report application readiness separately; a planning task is not a working feature.
-
-Update this file at each verified integration checkpoint with actual commit, test commands/counts, completed tasks, remaining blockers, security/release status and next eligible tasks.
+**Next eligible work (post-Z00, parallel by dependency):**
+- P02 (`D02` shared UI primitives — note: draft work in `src/design-system/` remains untracked/reserved)
+- P06 (`U01` app shell & module registry integration)
+- P07–P11 adapters (Grocery, Mobile, Restaurant, Clinic after privacy gate, Salon)
+- P12 (`SA01` Super Admin authority), P13 (`S02` provider decision), P14 (`I01`–`I03` print/PWA drafts)

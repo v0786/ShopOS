@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { describe, it, expect, beforeAll, afterAll, aroundEach } from 'vitest'
 import type { PGlite, Transaction } from '@electric-sql/pglite'
 import { createTestDb, queryAsUser as request } from './testDb'
@@ -6,14 +7,16 @@ import { createTestDb, queryAsUser as request } from './testDb'
 // Two-tenant synthetic matrix (see Q01-test-strategy.md section 4).
 // Depends on E05B/E07A/E06A/E08A/E06B/E08B engines for sale/refund tests.
 // Scenarios Q03.1–Q03.4 run against the E05A stock ledger (complete).
-// Scenarios Q03.5–Q03.7 are documented as blocked until sale/tender/return engines exist.
+// Q03.5–Q03.7 exercise trusted posting, proportional refunds and isolation.
 
 const APEX_OWNER = '00000000-0000-0000-0000-000000000001'
 
+const STAR_OWNER = '00000000-0000-0000-0000-000000000006'
+const APEX_STAFF = '00000000-0000-0000-0000-000000000003'
 const APEX_ORG = '10000000-0000-0000-0000-000000000001'
 const APEX_STORE_DT = '12000000-0000-0000-0000-000000000001'
 
-describe('Q03 — Financial/inventory correctness suite (stock ledger, E05A)', () => {
+describe('Q03 — Financial/inventory correctness suite (stock, sales and refunds)', () => {
   let cluster: PGlite
   let db: Transaction
 
@@ -246,66 +249,186 @@ describe('Q03 — Financial/inventory correctness suite (stock ledger, E05A)', (
       expect(audits[0].reason).toBe('Stock receipt posted')
     })
   })
-})
 
-// ============================================================================
-// Q03.5–Q03.7 BLOCKED — require sale/tender/return engines (E06B/E08A/E08B/E07A)
-// These scenarios are specified here with exact commands and expected results so
-// they can be implemented as soon as the dependent engines exist. They are NOT
-// claimed as executed.
-// ============================================================================
-describe('Q03.5 — Failed mid-transaction (full rollback) — BLOCKED pending E06B/E08A', () => {
-  it.skip('posts an atomic sale; if any leg fails, no partial sale + stock + ledger remains', async () => {
-    /*
-     * Scenario:
-     *   - Tenant Apex, store Downtown, actor = owner.
-     *   - Product with 2.0000 kg in stock.
-     *   - Sale of 3.0000 kg (insufficient stock) via trusted sale-posting RPC.
-     * Expected:
-     *   - RPC raises an error (insufficient stock).
-     *   - No sales row inserted.
-     *   - No sale_lines row inserted.
-     *   - No store_inventory change.
-     *   - No stock_movements row of type 'sale'.
-     *   - No audit event for the sale.
-     *   - store_inventory.quantity_on_hand remains 2.0000.
-     * Command (to be implemented against E06B):
-     *   SELECT public.post_sale(org, store, customer_id, idempotency_key,
-     *       invoice_number, payment_method, lines: [{product_id, quantity:'3.0000', unit_price,...}])
-     *   assert error code; assert all tables unchanged.
-     */
+  // Two products at ₹400/kg. A 1.5 kg + 1 kg sale totals ₹1,000 before any returns.
+  async function prepareCounter() {
+    const [a, b] = await queryAsUser<{ id: string }>(APEX_OWNER, `
+      INSERT INTO public.products (organization_id, sku, name, unit, unit_code,
+        quantity_decimal_places, is_taxable, gst_rate, default_selling_price, default_purchase_price)
+      VALUES ($1, 'Q03-A', 'Bulk A', 'kg', 'kg', 4, false, 0, 400, 100),
+             ($1, 'Q03-B', 'Bulk B', 'kg', 'kg', 4, false, 0, 400, 100)
+      RETURNING id
+    `, [APEX_ORG])
+    const receipt = [a, b].map(({ id }) => ({ product_id: id, quantity: '2.0000', unit_cost: '100.00' }))
+    await queryAsUser(APEX_OWNER, `
+      SELECT public.post_stock_receipt($1, $2, 'Supplier', 'Q03-IN', '2026-01-15',
+        'manual', $3, 'q03-stock', $4::jsonb)
+    `, [APEX_ORG, APEX_STORE_DT, randomUUID(), JSON.stringify(receipt)])
+
+    async function sell(tenders: { method: 'cash' | 'upi'; amount: number }[], quantityA = 1.5) {
+      const lines = [{ product_id: a.id, quantity: quantityA }, { product_id: b.id, quantity: 1 }]
+      const [sale] = await queryAsUser<{ result: { sale_id: string; total: number } }>(APEX_OWNER, `
+        SELECT public.post_sale($1, $2, NULL, $3, 'q03-sale', $4::jsonb, $5::jsonb, false, NULL) AS result
+      `, [APEX_ORG, APEX_STORE_DT, randomUUID(), JSON.stringify(lines), JSON.stringify(tenders)])
+      return sale.result
+    }
+    return { a, b, sell }
+  }
+
+  async function postedSale(mixed: boolean) {
+    const { a, b, sell } = await prepareCounter()
+    const sale = await sell(mixed
+      ? [{ method: 'cash', amount: 600 }, { method: 'upi', amount: 400 }]
+      : [{ method: 'cash', amount: 1000 }])
+    expect(sale.total).toBe(1000)
+    const saleId = sale.sale_id
+    const [line] = await queryAsUser<{ a_id: string; b_id: string; cash_id: string }>(APEX_OWNER, `
+      SELECT a.id AS a_id, b.id AS b_id, p.id AS cash_id
+      FROM public.sale_lines a
+      JOIN public.sale_lines b ON b.sale_id = a.sale_id
+      JOIN public.sale_payments p ON p.sale_id = a.sale_id AND p.payment_method = 'cash'
+      WHERE a.sale_id = $1 AND a.product_id = $2 AND b.product_id = $3
+    `, [saleId, a.id, b.id])
+    await queryAsUser(APEX_OWNER, 'SELECT public.reconcile_sale_payment($1, $2, $3, $4)',
+      [APEX_ORG, APEX_STORE_DT, line.cash_id, 'Cash received'])
+
+    async function returnStock(lineId: string, quantity: number) {
+      const lines = [{ sale_line_id: lineId, quantity, disposition: 'restock' }]
+      const [row] = await queryAsUser<{ result: { sale_return_id: string; return_total: number } }>(APEX_OWNER, `
+        SELECT public.post_sale_return($1, $2, $3, 'Resellable', $4, 'q03-return', $5::jsonb) AS result
+      `, [APEX_ORG, APEX_STORE_DT, saleId, randomUUID(), JSON.stringify(lines)])
+      return row.result.sale_return_id
+    }
+    return { saleId, ...line, returnStock }
+  }
+
+  async function refund(returnId: string, key = randomUUID(), actor = APEX_OWNER) {
+    const [row] = await queryAsUser<{ result: { amount: number; duplicate: boolean } }>(actor, `
+      SELECT public.refund_sale_return($1, $2, $3, $4, 'Returned goods') AS result
+    `, [APEX_ORG, APEX_STORE_DT, returnId, key])
+    return row.result
+  }
+
+  function refundPayment(saleId: string, paymentId: string, amount: number, method: 'cash' | 'upi') {
+    return queryAsUser(APEX_OWNER, `
+      SELECT public.record_sale_refund($1, $2, $3, $4, $5, $6, '', 'Returned goods', $7, 'q03-refund', NULL)
+    `, [APEX_ORG, APEX_STORE_DT, saleId, paymentId, amount, method, randomUUID()])
+  }
+
+  describe('Q03.5 — Atomic sale rollback', () => {
+    it('rejects insufficient stock and uncovered balances, then rolls back all rows after a late failure', async () => {
+      const { sell } = await prepareCounter()
+      await expect(sell([{ method: 'cash', amount: 1600 }], 3)).rejects.toMatchObject({ code: '23514' })
+      await expect(sell([{ method: 'cash', amount: 999 }])).rejects.toMatchObject({ code: '22023' })
+
+      // This trigger exists only in the test transaction. It fires after the stock and payment writes.
+      await db.exec(`
+        CREATE FUNCTION pg_temp.fail_sale_audit() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+          IF EXISTS (SELECT 1 FROM public.sale_payments WHERE sale_id = NEW.entity_id)
+             AND EXISTS (SELECT 1 FROM public.stock_movements WHERE source_id = NEW.entity_id AND movement_type = 'sale') THEN
+            RAISE EXCEPTION 'Q03 injected sale audit failure';
+          END IF;
+          RETURN NEW;
+        END $$;
+        CREATE TRIGGER q03_fail_sale_audit BEFORE INSERT ON public.audit_events
+          FOR EACH ROW WHEN (NEW.entity_type = 'sale') EXECUTE FUNCTION pg_temp.fail_sale_audit();
+      `)
+      await expect(sell([{ method: 'cash', amount: 1000 }])).rejects.toThrow('Q03 injected sale audit failure')
+
+      const { rows } = await db.query(`
+        SELECT (SELECT count(*)::int FROM public.sales) AS sales,
+               (SELECT count(*)::int FROM public.sale_lines) AS lines,
+               (SELECT count(*)::int FROM public.sale_payments) AS payments,
+               (SELECT count(*)::int FROM public.sale_invoices) AS invoices,
+               (SELECT count(*)::int FROM public.customer_ledger_entries) AS ledger,
+               (SELECT count(*)::int FROM public.stock_movements WHERE movement_type = 'sale') AS movements,
+               (SELECT count(*)::int FROM public.audit_events WHERE entity_type = 'sale') AS audits,
+               (SELECT count(*)::int FROM public.store_inventory WHERE quantity_on_hand = 2) AS unchanged
+      `)
+      expect(rows).toEqual([{ sales: 0, lines: 0, payments: 0, invoices: 0, ledger: 0, movements: 0, audits: 0, unchanged: 2 }])
+    })
   })
-})
 
-describe('Q03.6 — Partial refund (links original lines, previous returns, tender allocation) — BLOCKED pending E08B/E06B/E08A', () => {
-  it.skip('refunds part of a sale and allocates refund across original tenders proportionally', async () => {
-    /*
-     * Scenario:
-     *   - Original sale ₹1,000: cash ₹600 + UPI ₹400, two lines (A ₹600, B ₹400).
-     *   - Previous return: 0.5000 kg of line A refunded ₹200 (cash ₹120, UPI ₹80).
-     *   - New partial refund: 0.2500 kg of line A = ₹100.
-     * Expected:
-     *   - refund_amount ≤ remaining refundable amount (₹100 ≤ ₹400 remaining on line A).
-     *   - sale_returns row links original sale_id + original sale_line_id.
-     *   - refund allocated: cash ₹60 + UPI ₹40 (proportional to original tender 60/40).
-     *   - sale_payments status updated; payment_status moves toward 'partially_refunded'.
-     *   - stock_movements 'return' movement with actor, reason, source_type='sale_return'.
-     *   - No new sale created; original invoice immutable.
-     */
+  describe('Q03.6 — Partial returns and proportional tender refunds', () => {
+    it('requires verified UPI and allocates successive ₹200 and ₹100 returns 60:40 exactly once', async () => {
+      const { saleId, a_id, returnStock } = await postedSale(true)
+      const [upi] = await queryAsUser<{ id: string }>(APEX_OWNER, `
+        SELECT id FROM public.sale_payments WHERE sale_id = $1 AND payment_method = 'upi'
+      `, [saleId])
+      await expect(queryAsUser(APEX_OWNER, 'SELECT public.reconcile_sale_payment($1, $2, $3, $4)',
+        [APEX_ORG, APEX_STORE_DT, upi.id, 'Unverified UTR'])).rejects.toMatchObject({ code: '42501' })
+      await expect(refundPayment(saleId, upi.id, 100, 'upi')).rejects.toMatchObject({ code: '23514' })
+
+      // Synthetic settlement fixture only. The browser has no authority to confirm electronic payments.
+      await db.query("UPDATE public.sale_payments SET status = 'confirmed', confirmed_at = now() WHERE id = $1", [upi.id])
+      const invoice = () => queryAsUser(APEX_OWNER, 'SELECT * FROM public.sale_invoices WHERE sale_id = $1', [saleId])
+      const original = await invoice()
+      expect(original).toHaveLength(1)
+      expect(Number(original[0].total)).toBe(1000)
+
+      const first = await returnStock(a_id, 0.5)
+      const key = randomUUID()
+      expect(await refund(first, key)).toMatchObject({ amount: 200, duplicate: false })
+      expect(await refund(first, key)).toMatchObject({ amount: 200, duplicate: true })
+      const second = await returnStock(a_id, 0.25)
+      expect(await refund(second)).toMatchObject({ amount: 100, duplicate: false })
+
+      const allocations = await queryAsUser(APEX_OWNER, `
+        SELECT r.id AS return_id, p.payment_method, f.refund_method, f.amount::text
+        FROM public.sale_refunds f
+        JOIN public.sale_payments p ON p.id = f.payment_id AND p.sale_id = f.sale_id
+        JOIN public.sale_returns r ON r.id = f.sale_return_id AND r.sale_id = f.sale_id
+        JOIN public.sale_return_lines l ON l.sale_return_id = r.id
+        WHERE f.sale_id = $1 AND l.sale_line_id = $2
+        ORDER BY r.return_total DESC, p.payment_method
+      `, [saleId, a_id])
+      expect(allocations).toEqual([
+        { return_id: first, payment_method: 'cash', refund_method: 'cash', amount: '120.00' },
+        { return_id: first, payment_method: 'upi', refund_method: 'upi', amount: '80.00' },
+        { return_id: second, payment_method: 'cash', refund_method: 'cash', amount: '60.00' },
+        { return_id: second, payment_method: 'upi', refund_method: 'upi', amount: '40.00' },
+      ])
+      const moves = await queryAsUser(APEX_OWNER, `
+        SELECT source_id, quantity_delta::text, actor_id FROM public.stock_movements
+        WHERE movement_type = 'return' AND source_type = 'sale_return' AND length(trim(reason)) > 0
+        ORDER BY quantity_delta DESC
+      `)
+      expect(moves).toEqual([
+        { source_id: first, quantity_delta: '0.5000', actor_id: APEX_OWNER },
+        { source_id: second, quantity_delta: '0.2500', actor_id: APEX_OWNER },
+      ])
+      expect(await invoice()).toEqual(original)
+      expect(await queryAsUser(APEX_OWNER, 'SELECT payment_status FROM public.sales')).toEqual([{ payment_status: 'partially_refunded' }])
+    })
   })
-})
 
-describe('Q03.7 — No double refund (refund ≤ remaining refundable) — BLOCKED pending E08B', () => {
-  it.skip('rejects any refund whose total exceeds the remaining refundable amount', async () => {
-    /*
-     * Scenario:
-     *   - Original sale ₹1,000 (cash). Already refunded ₹700 in two partial returns.
-     *   - Attempt a third refund of ₹400 (would total ₹1,100 > ₹1,000).
-     * Expected:
-     *   - RPC raises an error; refund amount exceeds remaining refundable (₹300).
-     *   - No new sale_returns row; no stock movement; no payment status change.
-     *   - Cumulative refunded stays ₹700 ≤ ₹1,000.
-     *   - Two-tenant matrix: actor from Tenant B cannot refund Tenant A's sale (RLS).
-     */
+  describe('Q03.7 — No double refund or unauthorized reversal', () => {
+    it('guards the remaining ₹300 after two refunds and rejects cross-tenant, staff and expired access', async () => {
+      const { saleId, a_id, b_id, cash_id, returnStock } = await postedSale(false)
+      const first = await returnStock(a_id, 1)
+      const key = randomUUID()
+      await expect(refund(first, key, STAR_OWNER)).rejects.toMatchObject({ code: '42501' })
+      await expect(refund(first, key, APEX_STAFF)).rejects.toMatchObject({ code: '42501' })
+      expect(await refund(first, key)).toMatchObject({ amount: 400, duplicate: false })
+      await expect(refund(first, key, STAR_OWNER)).rejects.toMatchObject({ code: '42501' })
+      await expect(refund(first)).rejects.toMatchObject({ code: '23514' })
+      const second = await returnStock(b_id, 0.75)
+      expect(await refund(second)).toMatchObject({ amount: 300, duplicate: false })
+      await expect(refundPayment(saleId, cash_id, 400, 'cash')).rejects.toMatchObject({ code: '23514' })
+      await expect(returnStock(a_id, 1)).rejects.toMatchObject({ code: '23514' })
+
+      await db.query("UPDATE public.organization_subscriptions SET trial_ends_at = now() - interval '1 day' WHERE organization_id = $1", [APEX_ORG])
+      await expect(refund(second)).rejects.toMatchObject({ code: '42501' })
+      const { rows } = await db.query(`
+        SELECT payment_status,
+               (SELECT sum(amount)::text FROM public.sale_refunds) AS refunded,
+               (SELECT count(*)::int FROM public.sale_returns) AS returns,
+               (SELECT count(*)::int FROM public.stock_movements WHERE movement_type = 'return') AS restocks,
+               (SELECT status FROM public.sale_payments WHERE sale_id = $1) AS payment
+        FROM public.sales WHERE id = $1
+      `, [saleId])
+      expect(rows).toEqual([{ payment_status: 'partially_refunded', refunded: '700.00', returns: 2, restocks: 2, payment: 'confirmed' }])
+    })
   })
 })

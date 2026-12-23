@@ -105,3 +105,18 @@ Use **Proposed**, **Accepted**, **Rejected**, or **Superseded**. Include the evi
 ## New decision template
 
 ### D-00X — [Short title]
+
+
+- **Status:** Proposed / Accepted / Rejected / Superseded
+- **Date:**
+- **Context / problem:**
+- **Options considered:**
+- **Decision and rationale:**
+- **Affected roles/modules/files/data:**
+- **Risks and compatibility:**
+- **Approver:**
+- **Follow-up owner and task:**
+
+## D-011 — Phase 0 synthetic acceptance (2026-12-23)
+
+The owner approved test cases for GST/non-GST with inclusive/exclusive prices, intra/inter-state split, line-level paise rounding and unique branch invoices. Inventory tests use four-decimal units, weighted-average cost, audited adjustments, no overselling and sellable restocks only. Mixed tenders must allocate exactly, customer credit must be explicit and limited, and refunds cannot exceed confirmed receipts. Reconcile cash by branch. Electronic payment claims remain unverified. Files use private, authorized reads and soft deletion without permanent purge. This decision covers synthetic tests only. Live tax, providers, release and production access retain their own approval gates.

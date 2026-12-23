@@ -277,3 +277,20 @@ Reference clones are stored at `/data/user/0/ai.antigem/files/usr/tmp/opencode/s
 4. **Proceed with the approved implementation plan** (P01 foundation/tooling, P02 UI/UX, P03 database architecture, P04 auth & tenancy, P05 shared engines, P06 dashboard/registry/onboarding) once this assessment is approved, using the reuse boundaries above. Industry modules (P07 Grocery & Kirana, P08 Mobile & Electronics, P09 Restaurant & Cafe, P10 Clinic, P11 Salon & Spa) follow only after their P05/P06 contracts are stable.
 
 **This completes the repository reuse assessment and capability mapping report. No application implementation has started. Awaiting approval before beginning the approved implementation plan.**
+
+---
+
+## 10. F06 — Historical ShopOS source & reuse evidence (2026-12-23)
+
+Inspected pinned repository history commits prior to the docs-only baseline (`b0c9a7a~1` = `ffa36d9`, feature snapshot `a477675`). All inspected files are **first-party ShopOS code** (no external third-party code copied; no copyleft dependencies).
+
+| Pinned ref & path | Engine / scope | Decision | Adaptations & security fixes applied |
+|---|---|---|---|
+| `ffa36d9:supabase/migrations/20261215000003_phase4_inventory_and_sales_rpcs.sql` | E05A / E06B | **Adapt pattern** | Preserved advisory-locked idempotency with `request_hash` mismatch rejection, `auth.uid()` actor derivation, deterministic product-order locking, and `has_workspace_entitlement` check; upgraded quantities to `numeric(14,4)` and added batch/expiry + `append_audit_event`. |
+| `ffa36d9:supabase/migrations/20261221000002_fractional_inventory_and_transfers.sql` | E05A / E05B | **Adapt pattern** | Reused `measurement_units` table design and decimal-safe weighted-average costing invariant; omitted legacy `integer` RPCs in favor of one unified `numeric(14,4)` ledger. |
+| `ffa36d9:supabase/migrations/20261221000011_shared_sale_refund_ledger.sql` | E08B | **Adapt pattern** | Reused immutable `sale_refunds` append-only table, `prevent_sale_refund_mutation` trigger, per-payment advisory lock, and cumulative refund <= payment guard; extended to support optional `sale_return_id` linkage and `append_audit_event`. |
+| `ffa36d9:src/features/billing/tax.ts` | E07A | **Rewrite & harden** | Preserved GST/non-GST, `inclusive`/`exclusive`, CGST/SGST odd-paise split (`sgst = tax - cgst`), and IGST structure; replaced floating-point `Math.round((v + EPSILON) * 100) / 100` with exact scaled **BigInt paise** arithmetic and fractional `numeric(14,4)` quantity support in `src/modules/tax/calculation.ts`. |
+| `ffa36d9:supabase/functions/*` (Razorpay Edge Functions) | E15 (P13) | **Defer to P13** | Not imported in Phase 0; live payment provider selection (Razorpay vs Cashfree vs direct UPI) requires explicit owner approval in S02. |
+
+**External dependencies added in Phase 0:** None. Existing pinned packages in `package.json` (`@supabase/supabase-js`, `@electric-sql/pglite`, `vitest`, `typescript`, `oxlint`) are sufficient for Phase 0 shared backend verification.
+

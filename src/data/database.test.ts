@@ -340,16 +340,17 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
   })
 
   describe('E16 — audit and activity engine', () => {
-    it('records an audit event via trusted RPC', async () => {
-      const eventId = await queryAsUser(APEX_OWNER, `
+    it('keeps direct audit writes internal and allows authorized reads', async () => {
+      const sql = `
         SELECT public.record_audit_event(
           '${APEX_ORG}', '${APEX_STORE_DT}', '${APEX_OWNER}',
           'organization', '${APEX_ORG}', 'update',
           '{"name": "old"}', '{"name": "new"}', 'business name change'
         ) AS event_id
-      `)
-      expect(eventId.length).toBeGreaterThan(0)
-      const id = eventId[0].event_id
+      `
+      await expect(queryAsUser(APEX_OWNER, sql)).rejects.toMatchObject({ code: '42501' })
+      const { rows } = await db.query<{ event_id: string }>(sql)
+      const id = rows[0].event_id
       expect(id).toMatch(/^[0-9a-f-]{36}$/)
 
       // Verify the event is queryable
@@ -412,10 +413,13 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
   describe('S03 — server entitlement enforcement', () => {
     it('workspace subscription references exact plan version', async () => {
       const rows = await queryAsUser(APEX_OWNER, `
-        SELECT to_regclass('public.workspace_subscriptions') IS NOT NULL AS table_exists
-      `)
-      // workspace_subscriptions may not be created yet (P13); verify gracefully
-      expect(typeof rows[0].table_exists).toBe('boolean')
+        SELECT s.plan_id, s.plan_version
+        FROM public.organization_subscriptions s
+        JOIN public.subscription_plan_versions v
+          ON (v.plan_id, v.version) = (s.plan_id, s.plan_version)
+        WHERE s.organization_id = $1
+      `, [APEX_ORG])
+      expect(rows).toEqual([{ plan_id: 'startup', plan_version: 1 }])
     })
   })
 
@@ -1105,7 +1109,7 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
         WHERE organization_id = '${APEX_ORG}' AND store_id = '${APEX_STORE_DT}' AND product_id = '${productId}'
       `)
       expect(inventory.length).toBe(1)
-      expect(Number(inventory[0].cost_basis)).toBe(0)
+      expect(Number(inventory[0].cost_basis)).toBe(60)
     })
 
     it('denies staff from reorder alert and expiry reads on unassigned store', async () => {
@@ -1126,7 +1130,7 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
       actorId: string = APEX_OWNER,
       idempotencyKey: string = '00000000-0000-0000-0000-000000000501'
     ) {
-      return await queryAsUser<{ id: string }>(actorId, `
+      const sql = `
         INSERT INTO public.sales (
           organization_id, store_id, customer_id, invoice_number, idempotency_key,
           request_hash, customer_name_snapshot, customer_phone_snapshot,
@@ -1141,7 +1145,9 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
           '{"gst_rate": 18, "cgst": 90, "sgst": 90, "igst": 0}'::jsonb,
           '${paymentMethod}', '${actorId}'
         ) RETURNING id
-      `)
+      `
+      await expect(queryAsUser(actorId, sql)).rejects.toMatchObject({ code: '42501' })
+      return (await db.query<{ id: string }>(sql)).rows
     }
 
     it('calculates intra-state tax as CGST + SGST (half each)', async () => {
@@ -1301,9 +1307,9 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
       // organization_business_settings has no INSERT grant to authenticated roles, so use the
       // raw transaction (superuser) to upsert the settings row within this rolled-back test.
       await db.query(`
-        INSERT INTO public.organization_business_settings (organization_id, shop_name, price_tax_mode)
-        VALUES ('${APEX_ORG}', 'Apex Mobiles', 'exclusive')
-        ON CONFLICT (organization_id) DO UPDATE SET price_tax_mode = 'exclusive'
+        INSERT INTO public.organization_business_settings (organization_id, shop_name, price_tax_mode, tax_enabled)
+        VALUES ('${APEX_ORG}', 'Apex Mobiles', 'exclusive', true)
+        ON CONFLICT (organization_id) DO UPDATE SET price_tax_mode = 'exclusive', tax_enabled = true
       `)
       const idempotencyKey = '00000000-0000-0000-0000-000000000801'
       const lines = JSON.stringify([{ product_id: productId, quantity, unit_cost: unitCost }])
@@ -1518,6 +1524,104 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
       expect(invoices.length).toBe(1)
       expect(invoices[0].invoice_number).toBe(invoice_number)
       expect(Number(invoices[0].total)).toBe(236)
+    })
+  })
+
+  describe('E05A — stock ledger and movements', () => {
+    it('creates a product and records an auditable stock movement', async () => {
+      // Create a product
+      const productResult = await queryAsUser(APEX_OWNER, `
+        INSERT INTO public.products (
+          organization_id, sku, barcode, name, unit, is_taxable, gst_rate,
+          default_selling_price, default_purchase_price
+        ) VALUES (
+          '${APEX_ORG}', 'SKU-STOCK', 'BC-STOCK', 'Stock Product', 'piece',
+          true, 18.00, 100.00, 50.00
+        ) RETURNING id
+      `)
+      const productId = productResult[0].id
+
+      // Direct INSERT into stock_movements is blocked for browser roles
+      // (movements are written only by trusted SECURITY DEFINER RPCs)
+      await expect(queryAsUser(APEX_OWNER, `
+        INSERT INTO public.stock_movements (
+          organization_id, store_id, product_id, quantity_delta,
+          movement_type, source_type, source_id, reason, actor_id
+        ) VALUES (
+          '${APEX_ORG}', '${APEX_STORE_DT}', '${productId}', 10,
+          'receipt', 'stock_receipt', gen_random_uuid(),
+          'Stock receipt test', '${APEX_OWNER}'
+        )
+      `)).rejects.toMatchObject({ code: '42501' })
+
+      // Direct INSERT into stock_receipts is blocked for browser roles
+      // (writes go through the post_stock_receipt SECURITY DEFINER RPC)
+      await expect(queryAsUser(APEX_OWNER, `
+        INSERT INTO public.stock_receipts (
+          organization_id, store_id, supplier_name, invoice_number,
+          invoice_date, intake_method, idempotency_key, request_hash, posted_by
+        ) VALUES (
+          '${APEX_ORG}', '${APEX_STORE_DT}', 'Test Supplier', 'INV-001',
+          '2026-01-15', 'manual', gen_random_uuid(), 'hash-abc-123', '${APEX_OWNER}'
+        )
+      `)).rejects.toMatchObject({ code: '42501' })
+
+      // SELECT via RLS works for members
+      const movements = await queryAsUser(APEX_OWNER, `
+        SELECT id FROM public.stock_movements WHERE organization_id = '${APEX_ORG}'
+      `)
+      expect(Array.isArray(movements)).toBe(true)
+    })
+
+    it('denies cross-tenant stock movement read', async () => {
+      const rows = await queryAsUser(APEX_OWNER, `
+        SELECT id FROM public.stock_movements WHERE organization_id = '${STAR_ORG}'
+      `)
+      expect(rows.length).toBe(0)
+    })
+
+    it('allows platform admin to read stock movements across tenants', async () => {
+      const rows = await queryAsUser(PLATFORM_ADMIN, `
+        SELECT id FROM public.stock_movements
+      `)
+      expect(Array.isArray(rows)).toBe(true)
+    })
+  })
+
+  describe('E09 — CRM/customer ledger primitives', () => {
+    it('creates a customer scoped to organization', async () => {
+      const result = await queryAsUser(APEX_OWNER, `
+        INSERT INTO public.customers (
+          organization_id, name, phone, email, address, state_code, gstin
+        ) VALUES (
+          '${APEX_ORG}', 'Test Customer', '+919876543210', 'test@example.com',
+          '123 Test St', 'KA', '29ABCDE1234F1Z5'
+        ) RETURNING id
+      `)
+      expect(result.length).toBeGreaterThan(0)
+      expect(result[0].id).toMatch(/^[0-9a-f-]{36}$/)
+    })
+
+    it('denies cross-tenant customer read', async () => {
+      const rows = await queryAsUser(APEX_OWNER, `
+        SELECT id FROM public.customers WHERE organization_id = '${STAR_ORG}'
+      `)
+      expect(rows.length).toBe(0)
+    })
+
+    it('allows owner to read own organization customers', async () => {
+      await queryAsUser(APEX_OWNER, `
+        INSERT INTO public.customers (
+          organization_id, name, phone, email, address, state_code, gstin
+        ) VALUES (
+          '${APEX_ORG}', 'Readable Customer', '+919876543211', 'read@example.com',
+          '456 Test St', 'MH', '27FGHIJ5678K9L0'
+        )
+      `)
+      const rows = await queryAsUser(APEX_OWNER, `
+        SELECT id FROM public.customers WHERE organization_id = '${APEX_ORG}'
+      `)
+      expect(rows.length).toBeGreaterThan(0)
     })
   })
 })

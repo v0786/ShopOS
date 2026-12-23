@@ -36,6 +36,15 @@ export async function queryAsUser<T = Record<string, unknown>>(
   if ('transaction' in db) {
     return db.transaction(tx => queryAsUser<T>(tx, userId, sql, params))
   }
+  return withTestIdentity(db, userId, async () => (await db.query<T>(sql, params)).rows)
+}
+
+/** Service adapters can issue multiple queries as a single isolated test identity. */
+export async function withTestIdentity<T>(
+  db: Transaction,
+  userId: string | null,
+  run: () => Promise<T>,
+): Promise<T> {
   await db.exec('SAVEPOINT request_identity')
   try {
     const { rows: [previous] } = await db.query<{ role: string, sub: string, claims: string }>(`
@@ -49,14 +58,14 @@ export async function queryAsUser<T = Record<string, unknown>>(
       SELECT set_config('request.jwt.claim.sub', $1, true),
              set_config('request.jwt.claims', $2, true)
     `, [userId ?? '', JSON.stringify(claims)])
-    const { rows } = await db.query<T>(sql, params)
+    const result = await run()
     await db.query(`
       SELECT set_config('role', $1, true),
              set_config('request.jwt.claim.sub', $2, true),
              set_config('request.jwt.claims', $3, true)
     `, [previous.role, previous.sub, previous.claims])
     await db.exec('RELEASE SAVEPOINT request_identity')
-    return rows
+    return result
   } catch (error) {
     await db.exec('ROLLBACK TO SAVEPOINT request_identity; RELEASE SAVEPOINT request_identity')
     throw error
