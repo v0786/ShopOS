@@ -57,7 +57,7 @@ CREATE OR REPLACE FUNCTION public.create_inventory_unit(
   p_expiry_date date,
   p_cost_basis numeric(14,4)
 )
-RETURNS public.inventory_units
+RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
@@ -97,7 +97,19 @@ BEGIN
   )
   RETURNING * INTO v_unit;
 
-  RETURN v_unit;
+  RETURN jsonb_build_object(
+    'id', v_unit.id,
+    'organization_id', v_unit.organization_id,
+    'store_id', v_unit.store_id,
+    'product_id', v_unit.product_id,
+    'imei', v_unit.imei,
+    'serial_number', v_unit.serial_number,
+    'batch_number', v_unit.batch_number,
+    'expiry_date', v_unit.expiry_date,
+    'cost_basis', v_unit.cost_basis,
+    'status', v_unit.status,
+    'reserved', v_unit.reserved
+  );
 END;
 $$;
 
