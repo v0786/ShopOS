@@ -1,17 +1,25 @@
 # Development progress
 
-**As of 2026-12-23 — Phase 0 (`Z00`) DONE; `D02` + `D03` shared UI primitives & `en`/`hi`/`mr` patterns DONE.**
+**As of 2026-12-23, Phase 12 Super Admin (SA01–SA04) passed integrated acceptance.**
 
 | Metric | Verified status |
 |---|---|
-| Repository baseline | Tooling + 18 ordered additive migrations (`20261013000001`–`20261227000006`) + shared engine services (`src/modules/`) + E01–E18 registry (`src/modules/registry.ts`) + D01–D03 design system (`src/shared/`). |
+| Repository baseline | Tooling + 19 ordered additive migrations (`20261013000001`–`20261228000001`) + shared engine services (`src/modules/`) + E01–E18 registry (`src/modules/registry.ts`) + D01–D03 design system (`src/shared/`). |
 | Phase 0 shared-backend gate Z00 | **DONE** — verified on combined migration chain (`6f3c111`). |
-| Delivery parent tasks marked DONE | **41/90** (Phase 0 + `D01`, `D02`, `D03`; plus `Z00` gate; `F01` historical docs excluded). |
+| Delivery parent tasks marked DONE | **49/90** including U01–U03 and SA01–SA04 and excluding F01. |
 | Historical documentary completion | F01 — catalogue intake; excluded from delivery progress. |
 | Reuse evidence (F06) | Recorded in `docs/REUSE-ASSESSMENT.md` §10 (`ffa36d9` / `a477675`). No external code or new dependencies added. |
-| Tests/build/deployment | `npm run typecheck`, `npm run lint`, `npm run build` (`11/11` test files, `168/168` tests — see current build output). Static secret scan clean. No production deployment or live provider writes. |
+| Tests/build/deployment | `npm run typecheck` passed and `npm run lint` exited 0 with nine warnings. `VITEST_MAX_WORKERS=1 npm run build` passed including `npm test` (13/13 files, 180/180 tests) and Vite. No production deployment or live provider writes. |
 
-**Verified test suites (`npm test`, 157/157 passed):**
+## P12 · Super Admin · DONE
+
+- Backend owns `20261228000001_platform_admin.sql` and [RPC contracts](../agent-system/CONTRACTS.md). Platform authority grants scoped summaries and audited controls. Raw tenant reads and direct subscription activation are denied. Activation evidence covers the recorded plan version, effective trial or paid status, dates and pending review count. Provider confirmation remains P13.
+- Frontend owns `src/app/` and `src/modules/platform/`. The `/platform` route supports search, paging, active member and store counts, workspace suspension and permitted inventory, sales, report and integration controls. Changes require a reason.
+- Independent QA ran `npm test -- src/data/platform.test.ts src/data/database.test.ts src/modules/phase0.integration.test.ts` on isolated PGlite with the 18 tracked migrations at `27d3a26` plus P12. 112/112 passed before final module allowlist refinement. Checks include denial for anonymous, owner and business admin roles, direct payment mutation denial, audit rollback, data preservation, trial and paid expiry, and disabled access.
+- Final checks used a clean copy of the tracked baseline plus P12 on Android. The suite verifies that disabling inventory prevents legacy unit creation and catalogue changes, then permits creation after restoration. The jsdom tests exercise the app and typed service against PGlite through a test RPC adapter, including owner denial, retry, search and a reasoned workspace suspension.
+- Separate local blocker on this device. `npm test -- src/data/notifications.test.ts` fails before tests at a stray `AS` after `COMMIT` in untracked `20261226000007_notifications_communication.sql` line 682. Four local-only migrations and the notification test remain untouched and outside the tracked build.
+
+**Earlier test suites through D03:**
 - `src/data/database.test.ts` — 96 tests (schema, multi-tenancy RLS, composite FKs, A02–A04, E04–E06A, E16, S01)
 - `src/data/files.test.ts` — 10 tests (E17 tenant-scoped private file metadata & archive soft-delete)
 - `src/data/crm.test.ts` — 8 tests (E09 branch-scoped CRM, credit limit policy, append-only ledger)
@@ -51,6 +59,6 @@
 
 **Next eligible work (post-Z00, parallel by dependency):**
 - P02 (`D04` shared dashboard/POS/form accessibility review)
-- P06 (`U01` app shell & module registry integration — now unblocked by `D02`)
+- P06 (`U04` dashboards and global search)
 - P07–P11 adapters (`G01` Grocery, `M01` Mobile, `R01` Restaurant, `C01` Clinic privacy gate, `L01` Salon)
-- P12 (`SA01` Super Admin authority), P13 (`S02` provider decision), P14 (`I01`–`I03` print/PWA drafts)
+- P13 (`S02` provider decision), P14 (`I01`–`I03` print/PWA drafts)

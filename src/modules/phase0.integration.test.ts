@@ -67,35 +67,28 @@ describe('Phase 0 Shared Backend — EQA, Q02 Security & Q03 Financial Correctne
     expect(await asUser(APEX_OWNER, () => hasWorkspaceEntitlement(client, APEX_OWNER, APEX_ORG, 'sales'))).toBe(true)
     expect(await asUser(APEX_OWNER, () => hasWorkspaceEntitlement(client, APEX_OWNER, APEX_ORG, 'inventory'))).toBe(true)
 
-    // Tenant owner CANNOT self-activate a paid subscription
-    const selfActivate = await asUser(APEX_OWNER, async () => {
-      const res = await db.query(
+    // Neither tenant owners nor platform support can assert payment evidence.
+    for (const user of [APEX_OWNER, PLATFORM_ADMIN]) {
+      await expect(asUser(user, () => db.query(
         `UPDATE public.organization_subscriptions SET status = 'active', paid_through = now() + interval '1 year' WHERE organization_id = $1 RETURNING organization_id`,
         [APEX_ORG],
-      )
-      return res.rows.length
-    })
-    expect(selfActivate).toBe(0)
+      ))).rejects.toMatchObject({ code: '42501' })
+    }
 
-    // Platform admin sets trial expired -> entitlement denied!
-    await asUser(PLATFORM_ADMIN, async () => {
-      await db.query(
-        `UPDATE public.organization_subscriptions SET status = 'trialing', trial_ends_at = now() - interval '1 day' WHERE organization_id = $1`,
-        [APEX_ORG],
-      )
-    })
+    // Model trusted clock and settlement changes in the isolated fixture.
+    await db.query(
+      `UPDATE public.organization_subscriptions SET status = 'trialing', trial_ends_at = now() - interval '1 day' WHERE organization_id = $1`,
+      [APEX_ORG],
+    )
     const expired = await asUser(APEX_OWNER, () => getOrganizationAccessState(client, APEX_OWNER, APEX_ORG))
     expect(expired.status).toBe('expired')
     expect(expired.has_access).toBe(false)
     expect(await asUser(APEX_OWNER, () => hasWorkspaceEntitlement(client, APEX_OWNER, APEX_ORG, 'sales'))).toBe(false)
 
-    // Platform admin activates paid subscription -> allowed again
-    await asUser(PLATFORM_ADMIN, async () => {
-      await db.query(
-        `UPDATE public.organization_subscriptions SET status = 'active', paid_through = now() + interval '1 year' WHERE organization_id = $1`,
-        [APEX_ORG],
-      )
-    })
+    await db.query(
+      `UPDATE public.organization_subscriptions SET status = 'active', paid_through = now() + interval '1 year' WHERE organization_id = $1`,
+      [APEX_ORG],
+    )
     expect(await asUser(APEX_OWNER, () => hasWorkspaceEntitlement(client, APEX_OWNER, APEX_ORG, 'sales'))).toBe(true)
 
     // Cross-tenant access state query denied

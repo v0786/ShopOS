@@ -1,12 +1,14 @@
 // Responsive navigation sidebar. Desktop: fixed sidebar. Mobile: overlay drawer.
 // Permission-aware: module entries are filtered by workspace entitlement.
 import { useEffect, useState, useMemo } from 'react'
+import { platformLabels } from '../../modules/platform/labels'
 import { useNavigate } from '../router'
 import { Button } from '../../shared/ui'
 import { t } from '../../shared/i18n/translations'
 import { type Locale } from '../../shared/tokens'
 
 export interface SidebarProps {
+  platformAdmin?: boolean
   open: boolean
   onClose: () => void
   userName: string
@@ -16,6 +18,7 @@ export interface SidebarProps {
 
 export function Sidebar({
   open,
+  platformAdmin,
   onClose,
   userName,
   onSignOut,
@@ -89,6 +92,11 @@ export function Sidebar({
           </p>
         </div>
         <nav className="flex-1 overflow-y-auto p-3 space-y-1">
+          {platformAdmin && (
+            <Button variant="secondary" fullWidth onClick={() => handleItemClick('/platform')}>
+              {platformLabels(locale).title}
+            </Button>
+          )}
           {visibleItems.map((item) => (
             <button
               key={item.id}
