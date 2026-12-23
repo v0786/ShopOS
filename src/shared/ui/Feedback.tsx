@@ -94,7 +94,8 @@ export function NotificationBanner({
           type="button"
           aria-label="Dismiss notification"
           onClick={onDismiss}
-          className="min-h-8 min-w-8 rounded px-2 text-xs cursor-pointer"
+          className="min-h-9 min-w-9 rounded px-2 text-xs cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2"
+          style={{ outlineColor: 'var(--udbhav-borderFocus, #22c55e)' }}
         >
           ×
         </button>

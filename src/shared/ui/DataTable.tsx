@@ -29,6 +29,7 @@ export function DataTable<T>({
     return (
       <div
         role="status"
+        aria-live="polite"
         className="rounded-md p-6 text-center text-sm"
         style={{
           backgroundColor: 'var(--udbhav-backgroundSecondary, #fafafa)',
@@ -80,8 +81,14 @@ export function DataTable<T>({
             <tr
               key={getRowKey(row)}
               onClick={onRowClick ? () => onRowClick(row) : undefined}
-              className={onRowClick ? 'cursor-pointer hover:opacity-90' : undefined}
-              style={{ borderBottom: '1px solid var(--udbhav-border, #e7e5e4)' }}
+              onKeyDown={onRowClick ? (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onRowClick(row); } } : undefined}
+              tabIndex={onRowClick ? 0 : undefined}
+              role={onRowClick ? 'button' : undefined}
+              className={onRowClick ? 'cursor-pointer hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2' : undefined}
+              style={{
+                borderBottom: '1px solid var(--udbhav-border, #e7e5e4)',
+                outlineColor: 'var(--udbhav-borderFocus, #22c55e)',
+              }}
             >
               {columns.map((col) => (
                 <td

@@ -21,6 +21,7 @@ export function PosQuickAmounts({
           size="md"
           className="tabular-nums"
           onClick={() => onSelect(amt)}
+          title="Quick tender: F2=search, F8=checkout, Esc=cancel"
         >
           {currencySymbol}
           {amt}

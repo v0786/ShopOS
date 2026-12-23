@@ -47,6 +47,7 @@ export function Tabs({ ariaLabel, items, activeId, onChange }: TabsProps) {
       <div
         role="tablist"
         aria-label={ariaLabel}
+        aria-orientation="horizontal"
         className="flex flex-wrap gap-1 border-b pb-1"
         style={{ borderColor: 'var(--udbhav-border, #e7e5e4)' }}
       >
@@ -86,7 +87,9 @@ export function Tabs({ ariaLabel, items, activeId, onChange }: TabsProps) {
           id={`${baseId}-panel-${activeItem.id}`}
           role="tabpanel"
           aria-labelledby={`${baseId}-tab-${activeItem.id}`}
-          className="pt-3"
+          tabIndex={0}
+          className="pt-3 focus-visible:outline-2 focus-visible:outline-offset-2"
+          style={{ outlineColor: 'var(--udbhav-borderFocus, #22c55e)' }}
         >
           {activeItem.content}
         </div>

@@ -84,6 +84,7 @@ export function StatePanel({
   return (
     <div
       role="status"
+      aria-live="polite"
       className="flex flex-col items-center gap-3 rounded-md p-6 text-center text-sm"
       style={{
         backgroundColor: 'var(--udbhav-backgroundSecondary, #fafafa)',

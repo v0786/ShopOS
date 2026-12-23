@@ -1,6 +1,6 @@
 // Responsive navigation sidebar. Desktop: fixed sidebar. Mobile: overlay drawer.
 // Permission-aware: module entries are filtered by workspace entitlement.
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import { useNavigate, usePathname } from '../router'
 import { Button } from '../../shared/ui'
 import { t } from '../../shared/i18n/translations'
@@ -14,6 +14,19 @@ export interface SidebarProps {
   locale: Locale
 }
 
+// Memoized nav items to avoid recreation on every render
+const NAV_ITEMS_BASE = [
+  { id: 'dashboard', labelKey: 'common.search', path: '/dashboard', entitlement: 'reports' },
+  { id: 'catalogue', label: 'Catalogue', path: '/catalogue', entitlement: 'inventory' },
+  { id: 'stock', label: 'Stock', path: '/stock', entitlement: 'inventory' },
+  { id: 'sales', label: 'Sales', path: '/sales', entitlement: 'sales' },
+  { id: 'purchases', label: 'Purchases', path: '/purchases', entitlement: 'inventory' },
+  { id: 'crm', label: 'CRM', path: '/crm', entitlement: 'crm' },
+  { id: 'finance', label: 'Finance', path: '/finance', entitlement: 'reports' },
+  { id: 'appointments', label: 'Appointments', path: '/appointments', entitlement: 'inventory' },
+  { id: 'setup', label: 'Setup', path: '/onboarding', entitlement: 'reports' },
+] as const
+
 export const Sidebar = forwardRef<HTMLDivElement, SidebarProps>(
   function Sidebar(
     { open, onClose, userName, onSignOut, locale }: SidebarProps,
@@ -24,21 +37,17 @@ export const Sidebar = forwardRef<HTMLDivElement, SidebarProps>(
     const pathname = usePathname()
     const previousFocusRef = useRef<HTMLElement | null>(null)
     const localRef = useRef<HTMLDivElement>(null)
+    const navItemRefs = useRef<Array<HTMLButtonElement | null>>([])
 
     // Expose the local ref to the parent
     useImperativeHandle(forwardedRef, () => localRef.current as HTMLDivElement)
 
-    const navItems: { id: string; label: string; path: string; entitlement: string }[] = [
-      { id: 'dashboard', label: t(locale, 'common.search'), path: '/dashboard', entitlement: 'reports' },
-      { id: 'catalogue', label: 'Catalogue', path: '/catalogue', entitlement: 'inventory' },
-      { id: 'stock', label: 'Stock', path: '/stock', entitlement: 'inventory' },
-      { id: 'sales', label: 'Sales', path: '/sales', entitlement: 'sales' },
-      { id: 'purchases', label: 'Purchases', path: '/purchases', entitlement: 'inventory' },
-      { id: 'crm', label: 'CRM', path: '/crm', entitlement: 'crm' },
-      { id: 'finance', label: 'Finance', path: '/finance', entitlement: 'reports' },
-      { id: 'appointments', label: 'Appointments', path: '/appointments', entitlement: 'inventory' },
-      { id: 'setup', label: 'Setup', path: '/onboarding', entitlement: 'reports' },
-    ]
+    const navItems = useMemo(() => {
+      return NAV_ITEMS_BASE.map((item) => ({
+        ...item,
+        label: 'labelKey' in item ? t(locale, item.labelKey) : item.label,
+      }))
+    }, [locale])
 
     const visibleItems = useMemo(() => {
       return navItems.filter((item) => {
@@ -60,6 +69,30 @@ export const Sidebar = forwardRef<HTMLDivElement, SidebarProps>(
         }
       }
     }, [])
+
+    // Focus trap for mobile drawer: cycle focus within sidebar when open
+    useEffect(() => {
+      if (!open) return
+      const handleKey = (e: globalThis.KeyboardEvent) => {
+        if (e.key === 'Tab') {
+          const focusable = localRef.current?.querySelectorAll<HTMLElement>(
+            'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+          )
+          if (!focusable || focusable.length === 0) return
+          const first = focusable[0]
+          const last = focusable[focusable.length - 1]
+          if (e.shiftKey && document.activeElement === first) {
+            e.preventDefault()
+            last.focus()
+          } else if (!e.shiftKey && document.activeElement === last) {
+            e.preventDefault()
+            first.focus()
+          }
+        }
+      }
+      window.addEventListener('keydown', handleKey)
+      return () => window.removeEventListener('keydown', handleKey)
+    }, [open])
 
     // When the drawer opens, stash focus and trap it inside the sidebar. On close,
     // return focus to the element that opened the drawer (the header menu button).
@@ -85,7 +118,7 @@ export const Sidebar = forwardRef<HTMLDivElement, SidebarProps>(
     }
 
     const handleCloseKey = useCallback(
-      (e: KeyboardEvent<HTMLDivElement>) => {
+      (e: React.KeyboardEvent) => {
         if (e.key === 'Escape') {
           e.stopPropagation()
           onClose()
@@ -132,9 +165,10 @@ export const Sidebar = forwardRef<HTMLDivElement, SidebarProps>(
             </p>
           </div>
           <nav className="flex-1 overflow-y-auto p-3 space-y-1">
-            {visibleItems.map((item) => (
+            {visibleItems.map((item, idx) => (
               <button
                 key={item.id}
+                ref={(el) => { navItemRefs.current[idx] = el }}
                 onClick={() => handleItemClick(item.path)}
                 aria-current={pathname === item.path ? 'page' : undefined}
                 className="min-h-11 w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-medium text-left transition-colors hover:bg-[var(--udbhav-surfaceHover,#f5f5f4)] hover:text-[var(--udbhav-primary,#15803d)] focus-visible:outline-2 focus-visible:outline-offset-2"

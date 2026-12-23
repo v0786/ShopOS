@@ -89,6 +89,20 @@ export function OnboardingRoute({ locale }: OnboardingRouteProps) {
         tax_enabled: taxEnabled,
       })
       if (rpcError) throw rpcError
+      
+      // Persist onboarding completion data for dashboard integration (survives page reload via replace: true)
+      if (typeof localStorage !== 'undefined') {
+        try {
+          localStorage.setItem('shopos.onboarding-complete', JSON.stringify({
+            industry,
+            enabledModules: selectedModules,
+            timestamp: Date.now(),
+          }))
+        } catch {
+          // ignore storage errors
+        }
+      }
+      
       setStep('done')
     } catch (err: any) {
       setError(err?.message ?? t(locale, 'state.error'))

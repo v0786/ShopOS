@@ -90,6 +90,7 @@ export function Shell({ session, locale, theme, toggleTheme, onSignOut, children
           className="flex-1 flex flex-col overflow-hidden relative"
           onClick={handleClose}
           aria-hidden={sidebarOpen || undefined}
+          inert={sidebarOpen || undefined}
         >
           <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
             {children}

@@ -84,7 +84,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
           className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent"
         />
       )}
-      <span>{loading && loadingText ? loadingText : children}</span>
+      <span aria-live={loading ? 'polite' : undefined}>{loading && loadingText ? loadingText : children}</span>
     </button>
   )
 })

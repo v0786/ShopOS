@@ -1,11 +1,12 @@
 // U04 — Configurable dashboard with widgets, branch/report filters,
 // permission-scoped quick actions, and industry-aware widgets.
-import { useState, useCallback, useEffect } from 'react'
+import { useState, useCallback, useEffect, useRef } from 'react'
 import { useNavigate } from '../router'
 import { Button } from '../../shared/ui'
 import { DataTable } from '../../shared/ui/DataTable'
 import { StatusBadge } from '../../shared/ui/Feedback'
 import { StatePanel } from '../../shared/patterns'
+import { usePosShortcuts } from '../../shared/patterns/usePosShortcuts'
 import { type Locale } from '../../shared/tokens'
 
 interface ActivityRow {
@@ -51,6 +52,14 @@ export function DashboardRoute({
   const [branchFilter, setBranchFilter] = useState('All branches')
   const [dateRange, setDateRange] = useState('Today')
   const [view, setView] = useState<'overview' | 'widgets' | 'reports'>('overview')
+  const searchInputRef = useRef<HTMLInputElement>(null)
+
+  // POS keyboard shortcuts: F2 = focus search, F8 = checkout, Escape = cancel/close
+  usePosShortcuts({
+    onFocusSearch: () => searchInputRef.current?.focus(),
+    onCheckout: () => navigate('/sales', { replace: true }),
+    onCancel: () => { if (view !== 'overview') setView('overview'); },
+  })
 
   const enabledModules = enabledModulesProp ?? []
   const modulesConfigured = enabledModulesProp !== undefined
@@ -114,15 +123,42 @@ export function DashboardRoute({
           </p>
         </div>
         <div className="flex gap-2 sm:flex-wrap">
+          <label htmlFor="dashboard-search" className="sr-only">Search products</label>
+          <input
+            ref={searchInputRef}
+            id="dashboard-search"
+            type="search"
+            placeholder="Search products (F2)"
+            className="min-h-11 w-full sm:w-64 rounded-md px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2"
+            style={{
+              backgroundColor: 'var(--udbhav-surface, #ffffff)',
+              color: 'var(--udbhav-foreground, #1c1917)',
+              border: '1px solid var(--udbhav-border, #e7e5e4)',
+              outlineColor: 'var(--udbhav-borderFocus, #22c55e)',
+            }}
+            aria-label="Search products"
+          />
           <div className="flex items-center gap-2">
             <span className="text-xs text-[var(--udbhav-foregroundSecondary,#57534e)]">Branch:</span>
-            <Button variant="ghost" size="sm" onClick={() => setBranchFilter(branchFilter === 'All branches' ? 'Main Branch' : 'All branches')}>
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-pressed={branchFilter !== 'All branches'}
+              aria-label={branchFilter === 'All branches' ? 'Show all branches' : 'Show main branch only'}
+              onClick={() => setBranchFilter(branchFilter === 'All branches' ? 'Main Branch' : 'All branches')}
+            >
               {branchFilter}
             </Button>
           </div>
           <div className="flex items-center gap-2">
             <span className="text-xs text-[var(--udbhav-foregroundSecondary,#57534e)]">Range:</span>
-            <Button variant="ghost" size="sm" onClick={() => setDateRange(dateRange === 'Today' ? 'This Week' : 'Today')}>
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-pressed={dateRange !== 'Today'}
+              aria-label={dateRange === 'Today' ? 'Show this week' : 'Show today only'}
+              onClick={() => setDateRange(dateRange === 'Today' ? 'This Week' : 'Today')}
+            >
               {dateRange}
             </Button>
           </div>
@@ -221,6 +257,8 @@ export function DashboardRoute({
                   fullWidth
                   onClick={() => toggleWidget(w.id)}
                   disabled={!moduleVisible}
+                  aria-pressed={isEnabled}
+                  aria-label={`${w.label}, ${isEnabled ? 'enabled' : 'disabled'}. Press to toggle.`}
                   className="text-left justify-between opacity-70 disabled:opacity-40"
                 >
                   <span>{w.label}</span>

@@ -68,6 +68,29 @@ export function App() {
     setTheme(next)
   }
 
+  // Read onboarding completion data for dashboard integration
+  const [onboardingData, setOnboardingData] = useState<{ industry?: string; enabledModules?: string[] } | null>(null)
+  useEffect(() => {
+    if (pathname === '/dashboard' && session) {
+      if (typeof localStorage !== 'undefined') {
+        try {
+          const raw = localStorage.getItem('shopos.onboarding-complete')
+          if (raw) {
+            const parsed = JSON.parse(raw)
+            // Only use if recent (within 5 minutes) to avoid stale data
+            if (Date.now() - (parsed.timestamp ?? 0) < 5 * 60 * 1000) {
+              setOnboardingData({ industry: parsed.industry, enabledModules: parsed.enabledModules })
+            }
+            // Clear after reading to prevent reuse on subsequent loads
+            localStorage.removeItem('shopos.onboarding-complete')
+          }
+        } catch {
+          // ignore parse errors
+        }
+      }
+    }
+  }, [pathname, session])
+
   if (!ready) {
     return (
       <div className="flex items-center justify-center h-screen bg-[var(--udbhav-backgroundSecondary,#fafafa)]">
@@ -94,7 +117,12 @@ export function App() {
           {pathname === '/onboarding' ? (
             <OnboardingRoute locale={locale} />
           ) : session ? (
-            <DashboardRoute session={session} locale={locale} />
+            <DashboardRoute
+              session={session}
+              locale={locale}
+              industry={onboardingData?.industry}
+              enabledModules={onboardingData?.enabledModules}
+            />
           ) : (
             <LoginRoute locale={locale} />
           )}
