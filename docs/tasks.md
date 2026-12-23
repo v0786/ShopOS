@@ -1,6 +1,6 @@
 # ShopOS dependency-driven execution board
 
-**Current status (2026-12-23):** **Phase 0 shared backend gate Z00 DONE** (`6f3c111`). **44/90 delivery parent tasks are marked DONE** (`D02` shared UI primitives, `D03` workflow patterns + `en`/`hi`/`mr` localization, `D04` accessibility audit, `U01`–`U05` dashboard/onboarding completed after `Z00`; `F01` historical docs excluded). Post-`Z00` work continues (`SA01`, `G01`, `M01`, `R01`, `L01`).
+**Current status (2026-12-23):** **Phase 0 shared backend gate Z00 DONE** (`6f3c111`). **49/90 delivery parent tasks are marked DONE** (`D02` shared UI primitives, `D03` workflow patterns + `en`/`hi`/`mr` localization, `D04` accessibility audit, `U01`–`U05` dashboard/onboarding, `SA01`–`SA04` Super Admin completed after `Z00`; `F01` historical docs excluded). Post-`Z00` work continues (`G01`, `M01`, `R01`, `L01`, `C01`).
 
 Canonical roadmap: [implementation-plan.md](implementation-plan.md). [Phase playbooks](phases/README.md). Phase 0 shared backend gate Z00 before post-foundation implementations. Reuse: [implementation/REUSE-EXECUTION.md](implementation/REUSE-EXECUTION.md). Acceptance: [implementation/ACCEPTANCE.md](implementation/ACCEPTANCE.md). Existing task IDs F01, D01, DB01, Q01, A01, U01 are retained; broad Pxx-01 and O01 are superseded by the detailed rows below (onboarding is U03).
 
@@ -59,7 +59,7 @@ Planned ownership: BE / FE. QA is independent.
 |---|---|---|---|---|
 | A01 | F03,DB02 | E01 auth/session lifecycle | supabase/lib/supabase.ts + src/features/auth/authService.ts restored from history: Supabase client with public env only, signUp/signIn/resetPassword/updatePassword/signOut/getSession/onAuthStateChange. No privileged client keys. | DONE |
 | A02 | A01,DB02 | E02 workspace + branch creation/switching | create_organization_with_store RPC verified: creates org, owner membership, store, assignment atomically; rejects duplicate slug atomically (no partial org). | DONE |
-| A03 | A02 | E03 staff, roles and branch permissions | Verified in PGlite tests: staff denied membership creation (least privilege), owner can deactivate membership, deactivated membership denied all access, staff restricted to assigned stores only, staff denied unassigned branch store, platform admin full cross-tenant read. | DONE |
+| A03 | A02 | E03 staff, roles and branch permissions | Verified in PGlite tests: staff denied membership creation (least privilege), owner can deactivate membership, deactivated membership denied all access, staff restricted to assigned stores only, staff denied unassigned branch store, P12 replaces implicit platform reads with a scoped workspace summary. | DONE |
 | A04 | A03,DB04 | Authorization integration gate | Verified in PGlite tests: two-tenant org isolation, multi-branch store isolation, cross-tenant store read/insert denial, role-based access (owner/admin/staff/deactivated/unregistered), composite FK containment. Route guards are UX only; API and RLS enforce access. | DONE |
 
 ## P05 — Shared business engines E04–E18
@@ -107,9 +107,9 @@ Planned ownership: BE / FE. QA is independent.
 
 | Task | Dependencies | Scope | Acceptance / evidence required | Status |
 |---|---|---|---|---|
-| G01 | F02,E04,E05B,Z00 | Grocery catalogue and inventory adapter | Barcode, KG/g/litre/piece units, batch/expiry, loose item and wholesale/retail pricing where configured; agree registry/navigation contract before UI; integrated acceptance waits for U05. | TODO |
-| G02 | G01,E06B,E07B,Z00 | Grocery billing and counter UX | Fast barcode/weight cart, mixed/partial payment, receipt, atomic stock and tax; touch/keyboard | TODO |
-| G03 | G02,E08B,E10,E14,Z00 | Grocery receiving, returns and reports | Partial weight refund, supplier receipts, expiry alerts and branch reports; no duplicate stock engine | TODO |
+| G01 | F02,E04,E05B,Z00 | Grocery catalogue and inventory adapter | Barcode, KG/g/litre/piece units, batch/expiry, loose item and wholesale/retail pricing where configured; agree registry/navigation contract before UI; integrated acceptance waits for U05. | IN_PROGRESS |
+| G02 | G01,E06B,E07B,Z00 | Grocery billing and counter UX | Fast barcode/weight cart, mixed/partial payment, receipt, atomic stock and tax; touch/keyboard | IN_PROGRESS |
+| G03 | G02,E08B,E10,E14,Z00 | Grocery receiving, returns and reports | Partial weight refund, supplier receipts, expiry alerts and branch reports; no duplicate stock engine | IN_PROGRESS |
 | G04 | G03,U05,Z00 | Grocery end-to-end acceptance | Receive 10 kg, sell fractional quantity, reverse part and reconcile stock/invoice/allocations; branch isolation | TODO |
 
 ## P08 — Mobile and Electronics
@@ -118,7 +118,7 @@ Planned ownership: BE / FE. QA is independent.
 
 | Task | Dependencies | Scope | Acceptance / evidence required | Status |
 |---|---|---|---|---|
-| M01 | F02,E04,E05B,Z00 | Mobile/electronics catalogue and serial stock | Model variants, accessories, IMEI/serial constraints at approved scope, tracking and warranty; agree registry/navigation contract before UI; integrated acceptance waits for U05. | TODO |
+| M01 | F02,E04,E05B,Z00 | Mobile/electronics catalogue and serial stock | Model variants, accessories, IMEI/serial constraints at approved scope, tracking and warranty; agree registry/navigation contract before UI; integrated acceptance waits for U05. | IN_PROGRESS |
 | M02 | M01,E06B,E07B,E08B,Z00 | Device billing, returns and warranty | Atomic serial reservation/sale/return, warranty history and invoice; duplicate IMEI rejected | TODO |
 | M03 | M01,E09,E17,E10,Z00 | Repair and service lifecycle | Job cards, estimate/approval, status, technician, spare parts, secure customer history; scope per PRD | TODO |
 | M04 | M02,M03,E14,U05,Z00 | Mobile/electronics integrated acceptance | Purchase serialized device, sell once, return/warranty or repair with audit and tenant isolation | TODO |
@@ -164,10 +164,10 @@ Planned ownership: BE / FE / Security. QA is independent.
 
 | Task | Dependencies | Scope | Acceptance / evidence required | Status |
 |---|---|---|---|---|
-| SA01 | A03,E16,U01,Z00 | Separate platform administrator authority | Server-only scoped platform roles; explicitly audited support access, no implicit business membership | TODO |
-| SA02 | SA01,U02,Z00 | Workspace lifecycle, support and module registry | List/filter tenants, lifecycle status, configuration/diagnostics and authorized support; no unrestricted data mutation | TODO |
-| SA03 | SA01,S01,E14,Z00 | Subscription admin and aggregate metrics | Versioned plans, permitted activation/reconciliation, platform metrics without unauthorized customer disclosure | TODO |
-| SA04 | SA02,SA03,Z00 | Super Admin acceptance | Admin vs owner negative cases, audit, tenant privacy, activation and disabling behavior | TODO |
+| SA01 | A03,E16,U01,Z00 | Separate platform administrator authority | Server-only scoped platform roles; explicitly audited support access, no implicit business membership | DONE |
+| SA02 | SA01,U02,Z00 | Workspace lifecycle, support and module registry | List/filter tenants, lifecycle status, configuration/diagnostics and authorized support; no unrestricted data mutation | DONE |
+| SA03 | SA01,S01,E14,Z00 | Subscription admin and aggregate metrics | Versioned plans, permitted activation/reconciliation, platform metrics without unauthorized customer disclosure | DONE |
+| SA04 | SA02,SA03,Z00 | Super Admin acceptance | Admin vs owner negative cases, audit, tenant privacy, activation and disabling behavior | DONE |
 
 ## P13 — Subscription and entitlements (E15)
 
@@ -248,3 +248,9 @@ Planned ownership: DevOps / QA / Owner. QA is independent.
 - Evidence goes in [progress](implementation/PROGRESS.md). Run `npm test -- src/modules/phase0.integration.test.ts`, isolated PostgreSQL rollback/concurrency checks, `npm run typecheck`, `npm run lint`, `npm test` and `npm run build`.
 
 - After fetching `ef3a091`, primary Codex owns audit/entitlements (20261227000001–02), sales/CRM/report adaptations (05–06), E17 service, registry and integration tests. Stock implementer owns only 20261227000003–04, stock/purchasing adapters and stock-specific regressions. Keep all previously committed migrations intact. QA owns read-only review.
+
+### P08 execution record · 2026-12-23
+
+- M01–M04 · Z00, F02, U05 and E04–E10, E14, E16, E17 are recorded complete. [D-012](agent-system/DECISIONS.md) confirms the owner's workflow. [Contract](agent-system/CONTRACTS.md) builds on existing shared engines using original ShopOS code.
+- Primary Codex owns the existing dashboard/platform merge, app workspace and routing, mobile types and service, mobile device migration 20261229000001 and supporting tests, tsconfig and docs. Backend `/root/repairs` owns 20261229000002, mobile/repairs.ts and mobileRepairs.test.ts. Frontend `/root/frontend` owns mobile views, labels, index and route.test.tsx. Independent QA `/root/qa` owns mobileAcceptance.test.ts and the isolated PostgreSQL concurrency check.
+- Test receipt to sale to return and repair delivery through React, trusted commands and synthetic data. Include invalid scope, concurrent checkout, replay, stock and payment reconciliation. Run `npm test -- mobile`, `python3 scripts/test-mobile-concurrency.py`, `npm run typecheck`, `npm run lint`, `npm test` and `npm run build`. Record outcomes in [progress](implementation/PROGRESS.md).

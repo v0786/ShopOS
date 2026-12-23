@@ -1,12 +1,15 @@
 // Responsive navigation sidebar. Desktop: fixed sidebar. Mobile: overlay drawer.
 // Permission-aware: module entries are filtered by workspace entitlement.
+// Industry-aware: industry modules shown based on onboarding completion.
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
+import { platformLabels } from '../../modules/platform/labels'
 import { useNavigate, usePathname } from '../router'
 import { Button } from '../../shared/ui'
 import { t } from '../../shared/i18n/translations'
 import { type Locale } from '../../shared/tokens'
 
 export interface SidebarProps {
+  platformAdmin?: boolean
   open: boolean
   onClose: () => void
   userName: string
@@ -14,9 +17,16 @@ export interface SidebarProps {
   locale: Locale
 }
 
-// Memoized nav items to avoid recreation on every render
-const NAV_ITEMS_BASE = [
-  { id: 'dashboard', labelKey: 'common.search', path: '/dashboard', entitlement: 'reports' },
+interface NavItem {
+  id: string
+  label: string
+  path: string
+  entitlement: string
+  industry?: string[]
+}
+
+const NAV_ITEMS_BASE: NavItem[] = [
+  { id: 'dashboard', label: 'Dashboard', path: '/dashboard', entitlement: 'reports' },
   { id: 'catalogue', label: 'Catalogue', path: '/catalogue', entitlement: 'inventory' },
   { id: 'stock', label: 'Stock', path: '/stock', entitlement: 'inventory' },
   { id: 'sales', label: 'Sales', path: '/sales', entitlement: 'sales' },
@@ -25,14 +35,26 @@ const NAV_ITEMS_BASE = [
   { id: 'finance', label: 'Finance', path: '/finance', entitlement: 'reports' },
   { id: 'appointments', label: 'Appointments', path: '/appointments', entitlement: 'inventory' },
   { id: 'setup', label: 'Setup', path: '/onboarding', entitlement: 'reports' },
-] as const
+]
+
+// Industry-specific navigation entries
+const INDUSTRY_NAV_ITEMS: NavItem[] = [
+  { id: 'grocery', label: 'Grocery & Kirana', path: '/grocery', entitlement: 'inventory', industry: ['grocery'] },
+  { id: 'grocery-pos', label: 'Grocery POS', path: '/grocery/pos', entitlement: 'sales', industry: ['grocery'] },
+  { id: 'grocery-returns', label: 'Returns & Reports', path: '/grocery/returns', entitlement: 'sales', industry: ['grocery'] },
+  { id: 'mobile', label: 'Mobile & Electronics', path: '/mobile', entitlement: 'inventory', industry: ['mobile'] },
+  { id: 'restaurant', label: 'Restaurant & Cafe', path: '/restaurant', entitlement: 'sales', industry: ['restaurant'] },
+  { id: 'salon', label: 'Salon & Spa', path: '/salon', entitlement: 'sales', industry: ['salon'] },
+  { id: 'clinic', label: 'Clinic', path: '/clinic', entitlement: 'crm', industry: ['clinic'] },
+]
 
 export const Sidebar = forwardRef<HTMLDivElement, SidebarProps>(
   function Sidebar(
-    { open, onClose, userName, onSignOut, locale }: SidebarProps,
+    { open, platformAdmin, onClose, userName, onSignOut, locale }: SidebarProps,
     forwardedRef,
   ) {
     const [entitlements, setEntitlements] = useState<Record<string, boolean>>({})
+    const [selectedIndustry, setSelectedIndustry] = useState<string>('')
     const navigate = useNavigate()
     const pathname = usePathname()
     const previousFocusRef = useRef<HTMLElement | null>(null)
@@ -42,24 +64,24 @@ export const Sidebar = forwardRef<HTMLDivElement, SidebarProps>(
     // Expose the local ref to the parent
     useImperativeHandle(forwardedRef, () => localRef.current as HTMLDivElement)
 
-    const navItems = useMemo(() => {
-      return NAV_ITEMS_BASE.map((item) => ({
-        ...item,
-        label: 'labelKey' in item ? t(locale, item.labelKey) : item.label,
-      }))
-    }, [locale])
-
-    const visibleItems = useMemo(() => {
-      return navItems.filter((item) => {
-        const key = item.entitlement
-        return key == null || entitlements[key] === true
-      })
-    }, [entitlements, navItems])
-
-    // In a real integration this would call has_workspace_entitlement via the
-    // workspace provider. Here we seed from data-attributes or default to true
-    // so the shell renders without a live backend during development.
+    // Load selected industry from onboarding completion
     useEffect(() => {
+      if (typeof localStorage !== 'undefined') {
+        try {
+          const onboarding = localStorage.getItem('shopos.onboarding-complete')
+          if (onboarding) {
+            const data = JSON.parse(onboarding)
+            setSelectedIndustry(data.industry)
+            setEntitlements(data.enabledModules.reduce((acc: Record<string, boolean>, m: string) => {
+              acc[m] = true
+              return acc
+            }, {}))
+          }
+        } catch {
+          // ignore
+        }
+      }
+      // Fallback: seed from sessionStorage
       const stored = sessionStorage.getItem('shopos.entitlements')
       if (stored) {
         try {
@@ -69,6 +91,25 @@ export const Sidebar = forwardRef<HTMLDivElement, SidebarProps>(
         }
       }
     }, [])
+
+    const allNavItems = useMemo(() => {
+      const base = NAV_ITEMS_BASE.map((item) => ({
+        ...item,
+        label: item.label,
+      }))
+      // Add industry-specific items if the industry matches
+      const industryItems = INDUSTRY_NAV_ITEMS.filter((item) =>
+        item.industry?.includes(selectedIndustry)
+      )
+      return [...base, ...industryItems]
+    }, [selectedIndustry])
+
+    const visibleItems = useMemo(() => {
+      return allNavItems.filter((item) => {
+        const key = item.entitlement
+        return key == null || entitlements[key] === true
+      })
+    }, [entitlements, allNavItems])
 
     // Focus trap for mobile drawer: cycle focus within sidebar when open
     useEffect(() => {
@@ -163,8 +204,18 @@ export const Sidebar = forwardRef<HTMLDivElement, SidebarProps>(
             <p className="text-xs text-[var(--udbhav-foregroundSecondary,#57534e)] mt-0.5">
               {userName}
             </p>
+            {selectedIndustry && (
+              <p className="text-xs mt-1 px-2 py-1 rounded bg-[var(--udbhav-greenLight,#dcfce7)] text-[var(--udbhav-primary,#15803d)]">
+                Industry: {INDUSTRY_NAV_ITEMS.find(i => i.industry?.includes(selectedIndustry))?.label ?? selectedIndustry}
+              </p>
+            )}
           </div>
           <nav className="flex-1 overflow-y-auto p-3 space-y-1">
+            {platformAdmin && (
+              <Button variant="secondary" fullWidth onClick={() => handleItemClick('/platform')}>
+                {platformLabels(locale).title}
+              </Button>
+            )}
             {visibleItems.map((item, idx) => (
               <button
                 key={item.id}

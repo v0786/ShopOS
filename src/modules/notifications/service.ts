@@ -33,28 +33,31 @@ export async function enqueueNotification(
   input: {
     organizationId: string
     storeId?: string | null
-    customerId?: string | null
     channel: NotificationChannel
-    templateKey: string
     recipient: string
     payload?: Record<string, unknown>
     dedupeKey: string
+    templateId?: string | null
+    provider?: 'sandbox'
+    maxAttempts?: number
   },
 ) {
   if (!actorId) throw new Error('Not authenticated')
   const { rows } = await db.query<{ result: any }>(
-    `SELECT public.enqueue_notification(
-      $1::uuid,$2::uuid,$3::uuid,$4::text,$5::text,$6::text,$7::jsonb,$8::text
+    `SELECT public.enqueue_notification_outbox(
+      $1::uuid,$2::uuid,$3::text,$4::text,$5::jsonb,$6::text,$7::uuid,$8::uuid,$9::text,$10::integer
     ) AS result`,
     [
       input.organizationId,
       input.storeId ?? null,
-      input.customerId ?? null,
       input.channel,
-      input.templateKey,
       input.recipient,
       JSON.stringify(input.payload ?? {}),
       input.dedupeKey,
+      crypto.randomUUID(),
+      input.templateId ?? null,
+      input.provider ?? 'sandbox',
+      input.maxAttempts ?? 3,
     ],
   )
   return rows[0].result

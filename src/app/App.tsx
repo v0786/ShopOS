@@ -1,6 +1,8 @@
 // App entry: theme, auth session, locale, and the app shell.
-import React, { useEffect, useState } from 'react'
-import { createRoot } from 'react-dom/client'
+import { useCallback, useEffect, useState } from 'react'
+import './app.css'
+import { hasPlatformAccess, PlatformDenied } from '../modules/platform/service'
+import { PlatformRoute } from './routes/platform'
 import { RouterProvider, usePathname } from './router'
 import { applyTheme, type ColorTheme } from '../shared/theme'
 import { type Locale } from '../shared/tokens'
@@ -10,6 +12,9 @@ import { Shell } from './shell/Shell'
 import { LoginRoute } from './routes/login'
 import { DashboardRoute } from './routes/dashboard'
 import { OnboardingRoute } from './routes/onboarding'
+import { GroceryRoute } from '../industries/grocery/route'
+import { GroceryPosRoute } from '../industries/grocery/pos.route'
+import { GroceryReturnsRoute } from '../industries/grocery/returns.route'
 import { authService } from '../features/auth/authService'
 import { WorkspaceProvider } from './providers/workspace-provider'
 
@@ -25,11 +30,30 @@ function applyStoredTheme() {
 }
 
 export function App() {
+  return <RouterProvider><AppRoutes /></RouterProvider>
+}
+
+function AppRoutes() {
   const [theme, setTheme] = useState<ColorTheme>('light')
   const [locale] = useState<Locale>(DEFAULT_LOCALE)
   const [ready, setReady] = useState(false)
   const [session, setSession] = useState<{ user: any; token: string } | null>(null)
   const pathname = usePathname()
+  const userId = session?.user.id
+  const [check, setCheck] = useState(0)
+  const [access, setAccess] = useState<{ id: string; status: 'allowed' | 'denied' | 'error' }>()
+  const status = userId && access?.id === userId ? access?.status : undefined
+  const denyAccess = useCallback(() => setAccess({ id: userId, status: 'denied' }), [userId])
+  useEffect(() => {
+    let current = true
+    if (userId) {
+      void hasPlatformAccess().then(
+        allowed => current && setAccess({ id: userId, status: allowed ? 'allowed' : 'denied' }),
+        error => current && setAccess({ id: userId, status: error instanceof PlatformDenied ? 'denied' : 'error' }),
+      )
+    }
+    return () => { current = false }
+  }, [userId, check])
 
   useEffect(() => {
     const tTheme = applyStoredTheme()
@@ -53,6 +77,7 @@ export function App() {
   useEffect(() => {
     const subscription = authService.onAuthStateChange((event: string, s: any) => {
       if (event === 'SIGNED_OUT') {
+        setAccess(undefined)
         setSession(null)
       } else if (s?.access_token) {
         setSession({ user: s.user, token: s.access_token })
@@ -106,34 +131,37 @@ export function App() {
       initialRole={null}
       initialStores={[]}
     >
-      <RouterProvider>
-        <Shell
-          session={session}
-          locale={locale}
-          theme={theme}
-          toggleTheme={toggleTheme}
-          onSignOut={() => void authService.signOut()}
-        >
-          {pathname === '/onboarding' ? (
-            <OnboardingRoute locale={locale} />
-          ) : session ? (
-            <DashboardRoute
-              session={session}
-              locale={locale}
-              industry={onboardingData?.industry}
-              enabledModules={onboardingData?.enabledModules}
-            />
-          ) : (
-            <LoginRoute locale={locale} />
-          )}
-        </Shell>
-      </RouterProvider>
+      <Shell
+        session={session}
+        platformAdmin={status === 'allowed'}
+        locale={locale}
+        theme={theme}
+        toggleTheme={toggleTheme}
+        onSignOut={() => void authService.signOut()}
+      >
+        {pathname === '/onboarding' ? (
+          <OnboardingRoute locale={locale} />
+        ) : session && pathname === '/platform' ? (
+          status === 'allowed'
+            ? <PlatformRoute key={userId} locale={locale} onDenied={denyAccess} />
+            : <StatePanel locale={locale} kind={status === 'denied' ? 'permissionDenied' : status ?? 'loading'} onRetry={() => { setAccess(undefined); setCheck(n => n + 1) }} />
+        ) : session && pathname === '/grocery/returns' ? (
+          <GroceryReturnsRoute />
+        ) : session && pathname === '/grocery/pos' ? (
+          <GroceryPosRoute />
+        ) : session && pathname === '/grocery' ? (
+          <GroceryRoute locale={locale} />
+        ) : session ? (
+          <DashboardRoute
+            session={session}
+            locale={locale}
+            industry={onboardingData?.industry}
+            enabledModules={onboardingData?.enabledModules}
+          />
+        ) : (
+          <LoginRoute locale={locale} />
+        )}
+      </Shell>
     </WorkspaceProvider>
   )
 }
-
-createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>,
-)

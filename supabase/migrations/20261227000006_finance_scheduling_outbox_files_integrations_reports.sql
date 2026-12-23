@@ -495,134 +495,9 @@ END;
 $$;
 
 -- ------------------------------------------------------------------------------
--- 3. E13 Notifications & communication outbox (sandbox only — no live sends)
+-- 3. E13 Notifications & communication outbox
+-- Handled in 20261226000007_notifications_communication.sql
 -- ------------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS public.notification_consents (
-  organization_id uuid NOT NULL,
-  customer_id uuid NOT NULL,
-  channel text NOT NULL CHECK (channel IN ('whatsapp', 'sms', 'email')),
-  opted_in boolean NOT NULL DEFAULT false,
-  updated_at timestamptz NOT NULL DEFAULT now(),
-  PRIMARY KEY (organization_id, customer_id, channel),
-  FOREIGN KEY (organization_id, customer_id) REFERENCES public.customers(organization_id, id) ON DELETE CASCADE
-);
-
-CREATE TABLE IF NOT EXISTS public.notification_outbox (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  organization_id uuid NOT NULL,
-  store_id uuid,
-  customer_id uuid,
-  channel text NOT NULL CHECK (channel IN ('whatsapp', 'sms', 'email', 'in_app')),
-  template_key text NOT NULL CHECK (char_length(trim(template_key)) > 0),
-  recipient text NOT NULL,
-  payload jsonb NOT NULL DEFAULT '{}'::jsonb,
-  dedupe_key text NOT NULL,
-  status text NOT NULL DEFAULT 'pending'
-    CHECK (status IN ('pending', 'sent_sandbox', 'failed', 'suppressed_no_consent')),
-  attempts integer NOT NULL DEFAULT 0 CHECK (attempts >= 0),
-  max_attempts integer NOT NULL DEFAULT 3 CHECK (max_attempts > 0),
-  last_error text,
-  created_by uuid NOT NULL REFERENCES auth.users(id),
-  created_at timestamptz NOT NULL DEFAULT now(),
-  updated_at timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (organization_id, dedupe_key),
-  FOREIGN KEY (organization_id) REFERENCES public.organizations(id) ON DELETE CASCADE,
-  FOREIGN KEY (organization_id, store_id) REFERENCES public.stores(organization_id, id) ON DELETE RESTRICT,
-  FOREIGN KEY (organization_id, customer_id) REFERENCES public.customers(organization_id, id) ON DELETE RESTRICT
-);
-
-ALTER TABLE public.notification_consents ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.notification_outbox ENABLE ROW LEVEL SECURITY;
-CREATE POLICY notif_consents_read ON public.notification_consents FOR SELECT TO authenticated
-  USING (EXISTS (SELECT 1 FROM public.customers c WHERE c.id = customer_id AND c.organization_id = notification_consents.organization_id));
-CREATE POLICY notif_consents_write ON public.notification_consents FOR ALL TO authenticated
-  USING (public.has_org_role(organization_id,ARRAY['owner','admin']))
-  WITH CHECK (public.has_org_role(organization_id,ARRAY['owner','admin']) AND public.has_workspace_entitlement(organization_id,'crm'));
-CREATE POLICY notif_outbox_read ON public.notification_outbox FOR SELECT TO authenticated
-  USING (public.has_org_role(organization_id,ARRAY['owner','admin']) OR
-    (store_id IS NOT NULL AND public.has_store_access(organization_id,store_id)));
-REVOKE ALL ON TABLE public.notification_consents, public.notification_outbox FROM PUBLIC, anon, authenticated;
-GRANT SELECT, INSERT, UPDATE ON TABLE public.notification_consents TO authenticated;
-GRANT SELECT ON TABLE public.notification_outbox TO authenticated;
-
-CREATE OR REPLACE FUNCTION public.enqueue_notification(
-  p_organization_id uuid,
-  p_store_id uuid,
-  p_customer_id uuid,
-  p_channel text,
-  p_template_key text,
-  p_recipient text,
-  p_payload jsonb,
-  p_dedupe_key text
-)
-RETURNS jsonb
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
-DECLARE
-  v_actor uuid := auth.uid();
-  v_existing record;
-  v_opted_in boolean := true;
-  v_status text := 'pending';
-  v_id uuid;
-BEGIN
-  PERFORM public.require_workspace_access(p_organization_id,p_store_id,NULL);
-  IF v_actor IS NULL OR NOT public.is_active_member(p_organization_id) THEN
-    RAISE EXCEPTION 'Active organization membership required' USING ERRCODE = '42501';
-  END IF;
-  IF p_channel NOT IN ('whatsapp', 'sms', 'email', 'in_app') THEN
-    RAISE EXCEPTION 'Invalid notification channel' USING ERRCODE = '22023';
-  END IF;
-  IF NULLIF(trim(COALESCE(p_dedupe_key, '')), '') IS NULL THEN
-    RAISE EXCEPTION 'dedupe_key is required' USING ERRCODE = '22023';
-  END IF;
-
-  IF p_store_id IS NULL AND NOT public.has_org_role(p_organization_id, ARRAY['owner','admin']) THEN
-    RAISE EXCEPTION 'Store scope required' USING ERRCODE = '42501';
-  END IF;
-  IF p_customer_id IS NOT NULL AND NOT EXISTS (
-    SELECT 1 FROM public.customers c WHERE c.id = p_customer_id AND c.organization_id = p_organization_id
-      AND NOT c.is_archived AND (c.store_id = p_store_id OR public.has_org_role(p_organization_id,ARRAY['owner','admin']))
-  ) THEN RAISE EXCEPTION 'Customer unavailable' USING ERRCODE = '42501'; END IF;
-  PERFORM pg_advisory_xact_lock(hashtextextended(p_organization_id::text || ':notify:' || trim(p_dedupe_key),0));
-  SELECT * INTO v_existing
-  FROM public.notification_outbox
-  WHERE organization_id = p_organization_id AND dedupe_key = trim(p_dedupe_key);
-  IF FOUND THEN
-    IF (v_existing.store_id,v_existing.customer_id,v_existing.channel,v_existing.template_key,v_existing.recipient,v_existing.payload)
-      IS DISTINCT FROM (p_store_id,p_customer_id,p_channel,trim(p_template_key),trim(p_recipient),coalesce(p_payload,'{}'::jsonb)) THEN
-      RAISE EXCEPTION 'Notification key reused with different payload' USING ERRCODE = '23505';
-    END IF;
-    RETURN jsonb_build_object('notification_id', v_existing.id, 'status', v_existing.status, 'duplicate', true);
-  END IF;
-
-  -- Check consent/opt-out for external channels when linked to a customer
-  IF p_channel IN ('whatsapp', 'sms', 'email') THEN
-    SELECT opted_in INTO v_opted_in
-    FROM public.notification_consents
-    WHERE organization_id = p_organization_id AND customer_id = p_customer_id AND channel = p_channel;
-    IF NOT FOUND OR NOT v_opted_in OR NOT EXISTS (
-      SELECT 1 FROM public.customers c WHERE c.id = p_customer_id AND c.organization_id = p_organization_id
-        AND nullif(trim(p_recipient),'') IS NOT NULL
-        AND CASE WHEN p_channel = 'email' THEN lower(trim(c.email)) = lower(trim(p_recipient))
-                 ELSE trim(c.phone) = trim(p_recipient) END
-    ) THEN
-      v_status := 'suppressed_no_consent';
-    END IF;
-  END IF;
-
-  INSERT INTO public.notification_outbox (
-    organization_id, store_id, customer_id, channel, template_key, recipient,
-    payload, dedupe_key, status, created_by
-  ) VALUES (
-    p_organization_id, p_store_id, p_customer_id, p_channel, trim(p_template_key),
-    trim(p_recipient), COALESCE(p_payload, '{}'::jsonb), trim(p_dedupe_key), v_status, v_actor
-  ) RETURNING id INTO v_id;
-
-  RETURN jsonb_build_object('notification_id', v_id, 'status', v_status, 'duplicate', false);
-END;
-$$;
 
 -- ------------------------------------------------------------------------------
 -- E17 already uses the private business-files bucket and file_objects.
@@ -804,7 +679,7 @@ BEGIN
     AND (p_store_id IS NULL OR store_id = p_store_id)
     AND public.has_store_access(organization_id, store_id);
 
-  SELECT COALESCE(sum(amount_delta), 0) INTO v_supplier_dues
+  SELECT COALESCE(sum(amount), 0) INTO v_supplier_dues
   FROM public.supplier_ledger_entries
   WHERE organization_id = p_organization_id
     AND (p_store_id IS NULL OR store_id = p_store_id)
@@ -891,7 +766,6 @@ REVOKE ALL ON FUNCTION public.close_cash_session(uuid,uuid,uuid,numeric,text) FR
 REVOKE ALL ON FUNCTION public.book_appointment(uuid,uuid,uuid,timestamptz,timestamptz,uuid,uuid,text,text,text) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.reschedule_appointment(uuid,uuid,uuid,timestamptz,timestamptz) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.cancel_appointment(uuid,uuid,uuid,text) FROM PUBLIC, anon;
-REVOKE ALL ON FUNCTION public.enqueue_notification(uuid,uuid,uuid,text,text,text,jsonb,text) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.record_integration_event(uuid,text,text,text,text,jsonb) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.get_finance_reconciliation(uuid,uuid) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.get_collections_report(uuid,uuid) FROM PUBLIC, anon;
@@ -903,7 +777,6 @@ GRANT EXECUTE ON FUNCTION public.close_cash_session(uuid,uuid,uuid,numeric,text)
 GRANT EXECUTE ON FUNCTION public.book_appointment(uuid,uuid,uuid,timestamptz,timestamptz,uuid,uuid,text,text,text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.reschedule_appointment(uuid,uuid,uuid,timestamptz,timestamptz) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.cancel_appointment(uuid,uuid,uuid,text) TO authenticated;
-GRANT EXECUTE ON FUNCTION public.enqueue_notification(uuid,uuid,uuid,text,text,text,jsonb,text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.record_integration_event(uuid,text,text,text,text,jsonb) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_finance_reconciliation(uuid,uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_collections_report(uuid,uuid) TO authenticated;

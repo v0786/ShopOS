@@ -12,10 +12,11 @@ export interface ShellProps {
   theme: 'light' | 'dark'
   toggleTheme: () => void
   onSignOut: () => void
+  platformAdmin?: boolean
   children: ReactNode
 }
 
-export function Shell({ session, locale, theme, toggleTheme, onSignOut, children }: ShellProps) {
+export function Shell({ session, locale, theme, toggleTheme, onSignOut, platformAdmin, children }: ShellProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const menuButtonRef = useRef<HTMLButtonElement>(null)
   const sidebarRef = useRef<HTMLDivElement>(null)
@@ -81,6 +82,7 @@ export function Shell({ session, locale, theme, toggleTheme, onSignOut, children
         <Sidebar
           ref={sidebarRef}
           open={sidebarOpen}
+          platformAdmin={platformAdmin}
           onClose={handleClose}
           userName={userName}
           onSignOut={handleSignOut}

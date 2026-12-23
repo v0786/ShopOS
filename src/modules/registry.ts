@@ -115,7 +115,7 @@ export const SHARED_ENGINE_REGISTRY: Record<EngineId, EngineContractDescriptor> 
     name: 'Notifications & consent-gated outbox',
     modulePath: 'src/modules/notifications/service.ts',
     tables: ['notification_consents', 'notification_outbox'],
-    rpcs: ['enqueue_notification'],
+    rpcs: ['enqueue_notification_outbox', 'record_notification_consent', 'mark_notification_sent', 'mark_notification_failed', 'cancel_notification_outbox'],
     sandboxOnly: true,
   },
   E14: {

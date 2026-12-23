@@ -1,6 +1,6 @@
 // Login route — email/password sign in via Supabase Auth.
 import { useState } from 'react'
-import { useNavigate } from '../router'
+import { useNavigate, usePathname } from '../router'
 import { Button } from '../../shared/ui'
 import { TextField } from '../../shared/ui/Field'
 import { NotificationBanner } from '../../shared/ui/Feedback'
@@ -18,6 +18,7 @@ export function LoginRoute({ locale }: LoginRouteProps) {
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const navigate = useNavigate()
+  const pathname = usePathname()
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -25,7 +26,7 @@ export function LoginRoute({ locale }: LoginRouteProps) {
     setLoading(true)
     try {
       await authService.signIn(email.trim(), password)
-      navigate('/dashboard', { replace: true })
+      navigate(pathname === '/platform' ? '/platform' : '/dashboard', { replace: true })
     } catch (err: any) {
       setError(err?.message ?? t(locale, 'state.error'))
     } finally {

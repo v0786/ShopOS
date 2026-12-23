@@ -3,8 +3,10 @@
 // Entry point for grocery/kirana workflows: product catalogue, add product,
 // and stock receipt with batch/expiry tracking. Wired to shared E04/E05
 // engines via the grocery service layer.
-import { useState } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { Button } from '../../shared/ui'
+import { StatePanel } from '../../shared/patterns'
+import { useWorkspace } from '../../app/providers/workspace-provider'
 import {
   GroceryCatalogue,
   GroceryAddProduct,
@@ -12,19 +14,80 @@ import {
   GroceryStockReceipt,
   type GroceryProductRow,
 } from './index'
+import {
+  createGroceryProduct,
+  listGroceryProducts,
+  getGroceryStock,
+  receiveGroceryStock,
+  getGroceryExpiringBatches,
+} from './service.supabase'
 
-export function GroceryRoute() {
+export function GroceryRoute({ locale }: { locale: 'en' | 'hi' | 'mr' }) {
+  const { organization, store, isLoading: workspaceLoading } = useWorkspace()
   const [view, setView] = useState<'catalogue' | 'add' | 'receive'>('catalogue')
-  const [products, setProducts] = useState<GroceryProductRow[]>([
-    { id: '1', name: 'Basmati Rice', sku: 'RICE-001', unit: 'kg', retailPrice: 80, stockQty: 25.5, isLowStock: false },
-    { id: '2', name: 'Toor Dal', sku: 'DAL-002', unit: 'kg', retailPrice: 110, stockQty: 2.0, isLowStock: true },
-    { id: '3', name: 'Refined Oil', sku: 'OIL-003', unit: 'litre', retailPrice: 140, stockQty: 12.0, isLowStock: false },
-  ])
-  const [expiring] = useState<Array<{ productName: string; batchNumber: string; expiryDate: string; quantity: number; unit: 'kg' }>>([
-    { productName: 'Toor Dal', batchNumber: 'B-2026-001', expiryDate: '2027-01-15', quantity: 2.0, unit: 'kg' },
-  ])
+  const [products, setProducts] = useState<GroceryProductRow[]>([])
+  const [expiring, setExpiring] = useState<Array<{ productName: string; batchNumber: string; expiryDate: string; quantity: number; unit: 'kg' | 'g' | 'litre' | 'ml' | 'piece' }>>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
 
-  const handleAddProduct = (product: {
+  const loadData = useCallback(async () => {
+    if (!organization || !store) return
+    setLoading(true)
+    setError(null)
+    try {
+      const [productsData, stockData, expiringData] = await Promise.all([
+        listGroceryProducts(organization.id),
+        getGroceryStock(organization.id, store.id),
+        getGroceryExpiringBatches(organization.id, store.id),
+      ])
+
+      // Merge products with stock data
+      const stockMap = new Map(stockData.map((s: any) => [s.product_id, s]))
+      const mergedProducts: GroceryProductRow[] = productsData.map((p: any) => {
+        const stock = stockMap.get(p.id)
+        const qty = stock?.quantity_on_hand ?? 0
+        const reserved = stock?.reserved_quantity ?? 0
+        const available = qty - reserved
+        return {
+          id: p.id,
+          name: p.name,
+          sku: p.sku,
+          unit: p.unit as 'kg' | 'g' | 'litre' | 'ml' | 'piece',
+          retailPrice: p.default_selling_price,
+          stockQty: available,
+          isLowStock: available <= 5, // configurable threshold
+        }
+      })
+      setProducts(mergedProducts)
+
+      // Transform expiring batches
+      const expiringBatches = (expiringData || []).map((b: any) => ({
+        productName: b.productName || 'Unknown',
+        batchNumber: b.batchNumber,
+        expiryDate: b.expiryDate,
+        quantity: b.quantity,
+        unit: b.unit || 'kg',
+      }))
+      setExpiring(expiringBatches)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load data')
+    } finally {
+      setLoading(false)
+    }
+  }, [organization, store])
+
+  useEffect(() => {
+    loadData()
+  }, [loadData])
+
+  // Listen for workspace changes
+  useEffect(() => {
+    const handleWorkspaceChange = () => loadData()
+    window.addEventListener('shopos.workspace-changed', handleWorkspaceChange)
+    return () => window.removeEventListener('shopos.workspace-changed', handleWorkspaceChange)
+  }, [loadData])
+
+  const handleAddProduct = async (product: {
     name: string
     sku: string | null
     barcode: string | null
@@ -36,19 +99,32 @@ export function GroceryRoute() {
     tracksBatch: boolean
     tracksExpiry: boolean
   }) => {
-    setProducts([...products, {
-      id: String(Date.now()),
-      name: product.name,
-      sku: product.sku,
-      unit: product.unit,
-      retailPrice: product.retailPrice,
-      stockQty: 0,
-      isLowStock: true,
-    }])
-    setView('catalogue')
+    if (!organization) return
+    setError(null)
+    try {
+      await createGroceryProduct({
+        organizationId: organization.id,
+        name: product.name,
+        sku: product.sku,
+        barcode: product.barcode,
+        unit: product.unit,
+        hsn: product.hsn,
+        retailPrice: product.retailPrice,
+        wholesalePrice: product.wholesalePrice,
+        isLooseItem: product.isLooseItem,
+        tracksBatch: product.tracksBatch,
+        tracksExpiry: product.tracksExpiry,
+        isTaxable: true, // default to taxable for grocery
+        gstRate: 5, // default GST rate for grocery items
+      })
+      await loadData()
+      setView('catalogue')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to add product')
+    }
   }
 
-  const handleReceiveStock = (_receipt: {
+  const handleReceiveStock = async (receipt: {
     supplierId: string | null
     lines: {
       productId: string
@@ -58,7 +134,41 @@ export function GroceryRoute() {
       unitCost: number
     }[]
   }) => {
-    setView('catalogue')
+    if (!organization || !store) return
+    setError(null)
+    try {
+      await receiveGroceryStock({
+        organizationId: organization.id,
+        storeId: store.id,
+        supplierId: receipt.supplierId,
+        lines: receipt.lines,
+      })
+      await loadData()
+      setView('catalogue')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to receive stock')
+    }
+  }
+
+  if (workspaceLoading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <StatePanel locale={locale} kind="loading" title="Loading workspace..." />
+      </div>
+    )
+  }
+
+  if (!organization || !store) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <StatePanel
+          locale={locale}
+          kind="empty"
+          title="No workspace selected"
+          description="Please select a store from the sidebar to access grocery workflows."
+        />
+      </div>
+    )
   }
 
   return (
@@ -87,14 +197,26 @@ export function GroceryRoute() {
         </div>
       </div>
 
-      {view === 'catalogue' && (
-        <div className="space-y-4">
-          <GroceryCatalogue  products={products} onAdd={() => setView('add')} />
-          <GroceryExpiryAlerts  batches={expiring} />
+      {error && (
+        <div className="rounded-lg border border-[var(--udbhav-error,#dc2626)] bg-[var(--udbhav-errorBackground,#fef2f2)] p-4 text-sm text-[var(--udbhav-error,#dc2626)]">
+          {error}
         </div>
       )}
-      {view === 'add' && <GroceryAddProduct  onSave={handleAddProduct} />}
-      {view === 'receive' && <GroceryStockReceipt  onComplete={handleReceiveStock} />}
+
+      {view === 'catalogue' && (
+        <div className="space-y-4">
+          {loading ? (
+            <StatePanel locale={locale} kind="loading" title="Loading catalogue..." />
+          ) : (
+            <>
+              <GroceryCatalogue products={products} onAdd={() => setView('add')} />
+              <GroceryExpiryAlerts batches={expiring} />
+            </>
+          )}
+        </div>
+      )}
+      {view === 'add' && <GroceryAddProduct onSave={handleAddProduct} />}
+      {view === 'receive' && <GroceryStockReceipt onComplete={handleReceiveStock} />}
     </div>
   )
 }

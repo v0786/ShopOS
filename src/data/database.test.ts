@@ -78,15 +78,15 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
 
   describe('Seed data integrity', () => {
     it('seeds two organizations with multiple stores', async () => {
-      // Platform admin can see all organizations; members see only their own
-      const allOrgs = await queryAsUser(PLATFORM_ADMIN, 'SELECT id, name FROM public.organizations ORDER BY name')
+      // Inspect the synthetic fixture directly. Platform access is scoped to RPCs.
+      const allOrgs = (await db.query('SELECT id, name FROM public.organizations ORDER BY name')).rows
       expect(allOrgs.length).toBeGreaterThanOrEqual(2)
 
       // Apex owner sees only their own org (RLS enforced)
       const apexOrgs = await queryAsUser(APEX_OWNER, 'SELECT id FROM public.organizations WHERE id = $1', [APEX_ORG])
       expect(apexOrgs.length).toBe(1)
 
-      const allStores = await queryAsUser(PLATFORM_ADMIN, 'SELECT id, name FROM public.stores ORDER BY name')
+      const allStores = (await db.query('SELECT id, name FROM public.stores ORDER BY name')).rows
       expect(allStores.length).toBeGreaterThanOrEqual(4) // 2 per org
     })
 
@@ -333,9 +333,10 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
       expect(rows.length).toBe(0)
     })
 
-    it('allows platform admin full cross-tenant read', async () => {
+    it('denies platform admin direct cross-tenant reads', async () => {
       const rows = await queryAsUser(PLATFORM_ADMIN, 'SELECT id FROM public.organizations')
-      expect(rows.length).toBeGreaterThanOrEqual(2)
+      expect(rows).toEqual([])
+      expect(await queryAsUser(PLATFORM_ADMIN, 'SELECT id FROM public.stores')).toEqual([])
     })
   })
 
@@ -1580,11 +1581,11 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
       expect(rows.length).toBe(0)
     })
 
-    it('allows platform admin to read stock movements across tenants', async () => {
+    it('denies platform admin raw stock movements across tenants', async () => {
       const rows = await queryAsUser(PLATFORM_ADMIN, `
         SELECT id FROM public.stock_movements
       `)
-      expect(Array.isArray(rows)).toBe(true)
+      expect(rows).toEqual([])
     })
   })
 

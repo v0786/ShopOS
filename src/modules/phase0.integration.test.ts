@@ -67,35 +67,28 @@ describe('Phase 0 Shared Backend — EQA, Q02 Security & Q03 Financial Correctne
     expect(await asUser(APEX_OWNER, () => hasWorkspaceEntitlement(client, APEX_OWNER, APEX_ORG, 'sales'))).toBe(true)
     expect(await asUser(APEX_OWNER, () => hasWorkspaceEntitlement(client, APEX_OWNER, APEX_ORG, 'inventory'))).toBe(true)
 
-    // Tenant owner CANNOT self-activate a paid subscription
-    const selfActivate = await asUser(APEX_OWNER, async () => {
-      const res = await db.query(
+    // Neither tenant owners nor platform support can assert payment evidence.
+    for (const user of [APEX_OWNER, PLATFORM_ADMIN]) {
+      await expect(asUser(user, () => db.query(
         `UPDATE public.organization_subscriptions SET status = 'active', paid_through = now() + interval '1 year' WHERE organization_id = $1 RETURNING organization_id`,
         [APEX_ORG],
-      )
-      return res.rows.length
-    })
-    expect(selfActivate).toBe(0)
+      ))).rejects.toMatchObject({ code: '42501' })
+    }
 
-    // Platform admin sets trial expired -> entitlement denied!
-    await asUser(PLATFORM_ADMIN, async () => {
-      await db.query(
-        `UPDATE public.organization_subscriptions SET status = 'trialing', trial_ends_at = now() - interval '1 day' WHERE organization_id = $1`,
-        [APEX_ORG],
-      )
-    })
+    // Model trusted clock and settlement changes in the isolated fixture.
+    await db.query(
+      `UPDATE public.organization_subscriptions SET status = 'trialing', trial_ends_at = now() - interval '1 day' WHERE organization_id = $1`,
+      [APEX_ORG],
+    )
     const expired = await asUser(APEX_OWNER, () => getOrganizationAccessState(client, APEX_OWNER, APEX_ORG))
     expect(expired.status).toBe('expired')
     expect(expired.has_access).toBe(false)
     expect(await asUser(APEX_OWNER, () => hasWorkspaceEntitlement(client, APEX_OWNER, APEX_ORG, 'sales'))).toBe(false)
 
-    // Platform admin activates paid subscription -> allowed again
-    await asUser(PLATFORM_ADMIN, async () => {
-      await db.query(
-        `UPDATE public.organization_subscriptions SET status = 'active', paid_through = now() + interval '1 year' WHERE organization_id = $1`,
-        [APEX_ORG],
-      )
-    })
+    await db.query(
+      `UPDATE public.organization_subscriptions SET status = 'active', paid_through = now() + interval '1 year' WHERE organization_id = $1`,
+      [APEX_ORG],
+    )
     expect(await asUser(APEX_OWNER, () => hasWorkspaceEntitlement(client, APEX_OWNER, APEX_ORG, 'sales'))).toBe(true)
 
     // Cross-tenant access state query denied
@@ -593,13 +586,13 @@ describe('Phase 0 Shared Backend — EQA, Q02 Security & Q03 Financial Correctne
       rescheduleAppointment(client, APEX_OWNER, APEX_ORG, APEX_STORE_DT, a2.appointment_id, '2026-12-25T10:15:00+05:30', '2026-12-25T11:15:00+05:30'),
     )
 
-    // E13: Notification outbox suppresses without consent & dedupes
+    // E13: Notification outbox requires opt-in for external channels & dedupes
+    // Without consent record, external channels are suppressed
     const n1 = await asUser(APEX_OWNER, () =>
       enqueueNotification(client, APEX_OWNER, {
         organizationId: APEX_ORG,
-        customerId: custId,
+        storeId: APEX_STORE_DT,
         channel: 'whatsapp',
-        templateKey: 'booking_confirmed',
         recipient: '+919111111111',
         dedupeKey: 'bk-1',
       }),
@@ -608,24 +601,23 @@ describe('Phase 0 Shared Backend — EQA, Q02 Security & Q03 Financial Correctne
     const n1Dup = await asUser(APEX_OWNER, () =>
       enqueueNotification(client, APEX_OWNER, {
         organizationId: APEX_ORG,
-        customerId: custId,
+        storeId: APEX_STORE_DT,
         channel: 'whatsapp',
-        templateKey: 'booking_confirmed',
         recipient: '+919111111111',
         dedupeKey: 'bk-1',
       }),
     )
-    expect(n1Dup.duplicate).toBe(true)
+    expect(n1Dup.deduped).toBe(true)
 
+    // Record opt-in for recipient
     await asUser(APEX_OWNER, () =>
-      db.query(`INSERT INTO public.notification_consents (organization_id, customer_id, channel, opted_in) VALUES ($1,$2,'whatsapp',true)`, [APEX_ORG, custId]),
+      db.query(`SELECT public.record_notification_consent($1,$2,'whatsapp','+919111111111','opted_in','manual','test')`, [APEX_ORG, APEX_STORE_DT]),
     )
     const n2 = await asUser(APEX_OWNER, () =>
       enqueueNotification(client, APEX_OWNER, {
         organizationId: APEX_ORG,
-        customerId: custId,
+        storeId: APEX_STORE_DT,
         channel: 'whatsapp',
-        templateKey: 'booking_reminder',
         recipient: '+919111111111',
         dedupeKey: 'bk-2',
       }),
