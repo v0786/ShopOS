@@ -10,6 +10,7 @@ import { Shell } from './shell/Shell'
 import { LoginRoute } from './routes/login'
 import { DashboardRoute } from './routes/dashboard'
 import { authService } from '../features/auth/authService'
+import { WorkspaceProvider } from './providers/workspace-provider'
 
 const DEFAULT_LOCALE: Locale = 'en'
 
@@ -74,17 +75,24 @@ export function App() {
   }
 
   return (
-    <RouterProvider>
-      <Shell
-        session={session}
-        locale={locale}
-        theme={theme}
-        toggleTheme={toggleTheme}
-        onSignOut={() => void authService.signOut()}
-      >
-        {session ? <DashboardRoute session={session} locale={locale} /> : <LoginRoute locale={locale} />}
-      </Shell>
-    </RouterProvider>
+    <WorkspaceProvider
+      initialOrganization={null}
+      initialStore={null}
+      initialRole={null}
+      initialStores={[]}
+    >
+      <RouterProvider>
+        <Shell
+          session={session}
+          locale={locale}
+          theme={theme}
+          toggleTheme={toggleTheme}
+          onSignOut={() => void authService.signOut()}
+        >
+          {session ? <DashboardRoute session={session} locale={locale} /> : <LoginRoute locale={locale} />}
+        </Shell>
+      </RouterProvider>
+    </WorkspaceProvider>
   )
 }
 
