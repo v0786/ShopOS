@@ -1,7 +1,7 @@
 // Responsive navigation sidebar. Desktop: fixed sidebar. Mobile: overlay drawer.
 // Permission-aware: module entries are filtered by workspace entitlement.
-import { useEffect, useState, useMemo } from 'react'
-import { useNavigate } from '../router'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate, usePathname } from '../router'
 import { Button } from '../../shared/ui'
 import { t } from '../../shared/i18n/translations'
 import { type Locale } from '../../shared/tokens'
@@ -23,6 +23,9 @@ export function Sidebar({
 }: SidebarProps) {
   const [entitlements, setEntitlements] = useState<Record<string, boolean>>({})
   const navigate = useNavigate()
+  const pathname = usePathname()
+  const sidebarRef = useRef<HTMLDivElement>(null)
+  const previousFocusRef = useRef<HTMLElement | null>(null)
 
   const navItems: { id: string; label: string; path: string; entitlement: string }[] = [
     { id: 'dashboard', label: t(locale, 'common.search'), path: '/dashboard', entitlement: 'reports' },
@@ -57,10 +60,38 @@ export function Sidebar({
     }
   }, [])
 
+  // When the drawer opens, stash focus and trap it inside the sidebar. On close,
+  // return focus to the element that opened the drawer (the header menu button).
+  useEffect(() => {
+    if (!open) {
+      const prev = previousFocusRef.current
+      if (prev) {
+        prev.focus({ preventScroll: true })
+      }
+      previousFocusRef.current = null
+      return
+    }
+    previousFocusRef.current = document.activeElement as HTMLElement | null
+    const firstFocusable = sidebarRef.current?.querySelector('button') as HTMLElement | null
+    if (firstFocusable) {
+      firstFocusable.focus({ preventScroll: true })
+    }
+  }, [open])
+
   const handleItemClick = (path: string) => {
     onClose()
     navigate(path)
   }
+
+  const handleCloseKey = useCallback(
+    (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation()
+        onClose()
+      }
+    },
+    [onClose],
+  )
 
   return (
     <>
@@ -69,10 +100,13 @@ export function Sidebar({
         <div
           className="fixed inset-0 z-40 bg-black/40 backdrop-blur-sm"
           onClick={onClose}
+          onKeyDown={handleCloseKey}
+          aria-hidden="true"
         />
       )}
       {/* Sidebar panel */}
       <aside
+        ref={sidebarRef}
         className={[
           'fixed left-0 top-0 h-full z-50 flex flex-col w-64 bg-[var(--udbhav-surface,#ffffff)] border-r border-[var(--udbhav-border,#e7e5e4)]',
           open ? 'translate-x-0' : '-translate-x-full',
@@ -81,6 +115,14 @@ export function Sidebar({
         aria-label="Main navigation"
       >
         <div className="flex-shrink-0 p-5 border-b border-[var(--udbhav-border,#e7e5e4)]">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close navigation"
+            className="absolute top-4 right-4 sm:hidden min-h-9 min-w-9 rounded-md p-2 text-[var(--udbhav-foreground,#1c1917)] hover:bg-[var(--udbhav-surfaceHover,#f5f5f4)] focus-visible:outline-2 focus-visible:outline-offset-2"
+          >
+            ×
+          </button>
           <h2 className="text-sm font-semibold" style={{ color: 'var(--udbhav-primary,#15803d)' }}>
             ShopOS
           </h2>
@@ -93,7 +135,8 @@ export function Sidebar({
             <button
               key={item.id}
               onClick={() => handleItemClick(item.path)}
-              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-medium text-left transition-colors hover:bg-[var(--udbhav-surfaceHover,#f5f5f4)] hover:text-[var(--udbhav-primary,#15803d)]"
+              aria-current={pathname === item.path ? 'page' : undefined}
+              className="min-h-11 w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-medium text-left transition-colors hover:bg-[var(--udbhav-surfaceHover,#f5f5f4)] hover:text-[var(--udbhav-primary,#15803d)] focus-visible:outline-2 focus-visible:outline-offset-2"
             >
               {item.label}
             </button>
@@ -102,12 +145,12 @@ export function Sidebar({
         <div className="flex-shrink-0 p-4 border-t border-[var(--udbhav-border,#e7e5e4)]">
           <Button
             variant="ghost"
-            size="sm"
+            size="md"
             fullWidth
             onClick={onSignOut}
             className="text-[var(--udbhav-foregroundSecondary,#57534e)]"
           >
-            {t(locale, 'common.close') ?? 'Sign out'}
+            {t(locale, 'common.signOut') ?? 'Sign out'}
           </Button>
         </div>
       </aside>

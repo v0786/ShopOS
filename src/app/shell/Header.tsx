@@ -1,24 +1,51 @@
 // Top header bar: workspace switcher, theme toggle, user profile, sign out.
-import { useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { StatusBadge } from '../../shared/ui/Feedback'
 import { t } from '../../shared/i18n/translations'
+import { type Locale } from '../../shared/tokens'
 
 export interface HeaderProps {
   userName: string
+  locale: Locale
   theme: 'light' | 'dark'
   toggleTheme: () => void
   onSignOut: () => void
   onMenuToggle: () => void
+  menuButtonRef: React.RefObject<HTMLButtonElement>
 }
 
 export function Header({
   userName,
+  locale,
   theme,
   toggleTheme,
   onSignOut,
   onMenuToggle,
+  menuButtonRef,
 }: HeaderProps) {
   const [userMenuOpen, setUserMenuOpen] = useState(false)
+  const userMenuRef = useRef<HTMLButtonElement>(null)
+  const userMenuContentRef = useRef<HTMLDivElement>(null)
+
+  // Focus the user menu trigger when it opens; close on Escape and return focus.
+  useEffect(() => {
+    if (!userMenuOpen) return
+    userMenuRef.current?.focus({ preventScroll: true })
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation()
+        setUserMenuOpen(false)
+        menuButtonRef.current?.focus({ preventScroll: true })
+      }
+    }
+    window.addEventListener('keydown', handleKey)
+    return () => window.removeEventListener('keydown', handleKey)
+  }, [userMenuOpen, menuButtonRef])
+
+  const handleSignOut = () => {
+    setUserMenuOpen(false)
+    onSignOut()
+  }
 
   return (
     <header
@@ -26,6 +53,7 @@ export function Header({
     >
       <div className="flex items-center gap-3">
         <button
+          ref={menuButtonRef}
           onClick={onMenuToggle}
           aria-label="Toggle navigation"
           className="sm:hidden min-h-9 min-w-9 rounded-md p-2 text-[var(--udbhav-foreground,#1c1917)] hover:bg-[var(--udbhav-surfaceHover,#f5f5f4)]"
@@ -46,20 +74,26 @@ export function Header({
         </button>
         <div className="relative">
           <button
+            ref={userMenuRef}
             onClick={() => setUserMenuOpen((o) => !o)}
             aria-label="User menu"
+            aria-expanded={userMenuOpen}
+            aria-haspopup="menu"
             className="flex items-center gap-2 min-h-9 rounded-md px-2 text-sm font-medium text-[var(--udbhav-foreground,#1c1917)] hover:bg-[var(--udbhav-surfaceHover,#f5f5f4)] focus-visible:outline-2 focus-visible:outline-offset-2"
           >
             <StatusBadge tone="success" label="Online" className="h-5 w-5 px-1 text-[10px]" />
             <span>{userName}</span>
           </button>
           {userMenuOpen && (
-            <div className="absolute right-0 mt-2 w-48 rounded-md border border-[var(--udbhav-border,#e7e5e4)] bg-[var(--udbhav-surface,#ffffff)] shadow-lg py-2 z-30">
+            <div
+              ref={userMenuContentRef}
+              className="absolute right-0 mt-2 w-48 rounded-md border border-[var(--udbhav-border,#e7e5e4)] bg-[var(--udbhav-surface,#ffffff)] shadow-lg py-2 z-30"
+            >
               <button
-                onClick={onSignOut}
+                onClick={handleSignOut}
                 className="w-full flex items-center gap-3 px-4 py-2 text-sm text-left text-[var(--udbhav-error,#dc2626)] hover:bg-[var(--udbhav-errorBackground,#fef2f2)]"
               >
-                {t('en', 'common.close')}
+                {t(locale, 'common.signOut') ?? 'Sign out'}
               </button>
             </div>
           )}
