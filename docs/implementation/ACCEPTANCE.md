@@ -31,7 +31,7 @@ F03 establishes actual project scripts for typecheck, lint, test, build; F04 est
 
 Use approved exact tax/credit/refund rules and synthetic amounts; do not guess regulatory behavior. For core posting tests, verify database state and UI both: stock before/after, invoice totals, payment ledger, source references and audit records. Replay same request; prove no duplicate movement/capture. Simulate parallel requests and forced mid-transaction failure; prove rollback.
 
-## 3. Five industry end-to-end scenarios
+## 3. Industry end-to-end scenarios (launch five plus pharmacy extension candidate)
 
 | Workspace | Happy path | Edge / negative path | Exit task |
 |---|---|---|---|
@@ -40,6 +40,7 @@ Use approved exact tax/credit/refund rules and synthetic amounts; do not guess r
 | Restaurant & Cafe | Create table order with modifiers, KOT to KDS, mark prepared/served, split final bill and settle, verify recipe usage and close table | Replayed ticket, cancel after kitchen, conflicting table edit, split rounding, ingredient movement once, takeaway | R05 |
 | Clinic | Register synthetic patient, select doctor slot, queue, clinician-authored visit/prescription record if approved, consultation invoice/payment | Receptionist denied restricted clinical data, duplicate slot, tenant isolation, access audit and export authorization; no automated medical advice | C05 |
 | Salon & Spa | Select service/staff/slot, reschedule, finish service, redeem approved package or pay, calculate approved commission and report | Booking collision, cancellation/refund policy, client details limited, no double package redemption | L04 |
+| Pharmacy (extension candidate, synthetic data only) | Register synthetic patient, capture prescription, receive medicine batch, dispense against prescription, view invoice/report | Denied sale of restricted medicine without prescription, duplicate dispensing beyond prescribed quantity, cross-tenant prescription access, receptionist access to restricted medicine records | PH06 |
 
 Industry task completion requires real shared engine writes, configured navigation, secure backend, UI success/failure states, and no duplicate engine, not a disconnected prototype.
 

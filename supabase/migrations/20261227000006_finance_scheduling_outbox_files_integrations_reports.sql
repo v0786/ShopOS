@@ -313,6 +313,7 @@ CREATE TABLE IF NOT EXISTS public.appointments (
   created_by uuid NOT NULL REFERENCES auth.users(id),
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (organization_id, id),
   CHECK (ends_at > starts_at),
   FOREIGN KEY (organization_id, store_id) REFERENCES public.stores(organization_id, id) ON DELETE RESTRICT,
   FOREIGN KEY (organization_id, store_id, resource_id) REFERENCES public.service_resources(organization_id, store_id, id) ON DELETE RESTRICT,

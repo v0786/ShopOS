@@ -33,4 +33,22 @@ export {
   rescheduleClinicAppointment,
   cancelClinicAppointment,
 } from './service'
+export {
+  listClinicPatientsSupabase,
+  createClinicPatientSupabase,
+  archiveClinicPatientSupabase,
+  listPatientConsentSupabase,
+  recordPatientConsentSupabase,
+  listClinicDoctorsSupabase,
+  createClinicDoctorSupabase,
+  listClinicVisitsSupabase,
+  createClinicVisitSupabase,
+  listClinicPrescriptionsSupabase,
+  createClinicPrescriptionSupabase,
+  listClinicQueueSupabase,
+  getClinicDashboardStatsSupabase,
+  bookClinicAppointmentSupabase,
+  rescheduleClinicAppointmentSupabase,
+  cancelClinicAppointmentSupabase,
+} from './service.supabase'
 export { ClinicRoute } from './route'

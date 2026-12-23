@@ -71,6 +71,7 @@ The [D04 accessibility review](D04.md) covers the dashboard shell, form controls
 
 **Next eligible work (post-Z00, parallel by dependency):**
 - P07–P11 adapters (`G01` Grocery, `M01` Mobile, `R01` Restaurant, `C01` Clinic privacy gate, `L01` Salon)
+- P17 Pharmacy (`PH01` privacy/consent design; production activation gated on regulatory review; synthetic data only)
 - P13 (`S02` provider decision), P14 (`I01`–`I03` print/PWA drafts)
 
 ## P07 · Grocery & Kirana · IN_PROGRESS (2026-12-23)

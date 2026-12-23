@@ -2,6 +2,8 @@
 
 **2026-12-23 · 52/90 delivery tasks marked DONE.** Phase 0 shared backend gate Z00 passed (`6f3c111`). Count includes U01–U05 and excludes the F01 historical catalogue. P02 Design system (D01–D04), P06 Dashboard and onboarding (U01–U05), and P12 Super Admin (SA01–SA04) are complete. See [progress](implementation/PROGRESS.md) for scope and verification.
 
+P17 Pharmacy (PH01–PH06) is an approved extension candidate. Adding it brings planned delivery parents to 96 (90 + 6). Pharmacy production activation remains disabled until applicable licensing and compliance requirements are verified; synthetic data only for development and testing. See [docs/PHARMACY_MODULE.md](PHARMACY_MODULE.md) and [phases/P17-pharmacy.md](phases/P17-pharmacy.md).
+
 Canonical roadmap: [implementation-plan.md](implementation-plan.md). [Phase playbooks](phases/README.md). Phase 0 shared backend gate Z00 before post-foundation implementations. Reuse: [implementation/REUSE-EXECUTION.md](implementation/REUSE-EXECUTION.md). Acceptance: [implementation/ACCEPTANCE.md](implementation/ACCEPTANCE.md). Existing task IDs F01, D01, DB01, Q01, A01, U01 are retained; broad Pxx-01 and O01 are superseded by the detailed rows below (onboarding is U03).
 
 **Scheduler status:** TODO, READY, IN_PROGRESS, REVIEW, BLOCKED, DONE. The orchestrator promotes tasks only after dependencies/contract checks and actual named ownership. Role labels below are planned assignments, not claims of running agents. QA independently accepts integrated evidence; a document/assessment task can be DONE based on its specified artifact, not application behavior. F01 is a historical documentary completion and excluded from delivery count. Start eligible Phase 0 tasks first (D01 design preparation is permitted). After Z00, start any eligible remaining task concurrently across phases, at most two concurrent implementers, QA continuous. Where a row is larger than a 2–3 minute slice, create stable child IDs (e.g. E06B.01) and finish each; the parent remains incomplete until all critical acceptance is met. Dependencies apply to integrated acceptance; typed UI test fixtures may be used before service completion after contract agreement.
@@ -217,6 +219,19 @@ Planned ownership: DevOps / QA / Owner. QA is independent.
 | DEP02 | DEP01,Q06,Z00 | Staging release candidate | All migrations applied to staging; end-to-end smoke, backup restore rehearsal, rollback plan, monitoring and error redaction | TODO |
 | DEP03 | DEP02,Z00 | Owner release approval | Evidence, open limitations, scope, payment/clinic/regulatory/provider decisions and release/rollback readiness reviewed; explicit consent | TODO |
 | DEP04 | DEP03,Z00 | Production release and post-release validation | Approved deploy/migrations and verified smoke; monitoring, rollback if required, owner handoff; never force/reset | TODO |
+
+## P17 — Pharmacy
+
+Planned ownership: BE / FE / Security. QA is independent.
+
+| Task | Dependencies | Scope | Acceptance / evidence required | Status |
+|------|-------------|-------|-------------------------------|--------|
+| PH01 | F02,A03,E16,E17,Z00 | Pharmacy privacy, consent and regulatory design | Document data minimization, clinical/pharmacy roles, consent, retention, sensitive audit; confirm applicable regulatory scope with owner/advisor; agree registry/navigation contract before UI; integrated acceptance waits for U05. | TODO |
+| PH02 | PH01,E04,E05B,Z00 | Medicine catalogue and batch/expiry adapter | Medicine catalogue linked to shared products; HSN code, Schedule classification, requires_prescription flag; batch/expiry at stock receipt; registry/navigation contract agreed; integrated acceptance waits for U05. | TODO |
+| PH03 | PH02,E09,E17,Z00 | Prescription capture and validation | Prescription capture linked to patient and CRM customer; prescriber name/registration, patient details, medicine, quantity, batch/expiry; immutable once linked to sale; synthetic data only. | TODO |
+| PH04 | PH03,E06B,E07B,E08B,Z00 | Regulated sale controls | Prescription-gated sale for restricted medicines; server-enforced denial without valid prescription; batch/expiry snapshot at dispensing; duplicate dispensing beyond prescribed quantity denied. | TODO |
+| PH05 | PH04,E06B,E07B,E08B,Z00 | Pharmacy billing | Medicine sale invoices via shared E06–E08; batch/expiry snapshot; tax/GST handling via shared engine; privacy-preserving billing data. | TODO |
+| PH06 | PH03,PH05,E14,U05,Z00 | Pharmacy integrated acceptance | Register synthetic patient, capture prescription, receive medicine batch, dispense against prescription, view invoice/report; denied sale without prescription, cross-tenant prescription access denied; activation only after privacy gate and regulatory review. | TODO |
 
 ## Task execution record (copy for each active item; use linked issue when necessary)
 
