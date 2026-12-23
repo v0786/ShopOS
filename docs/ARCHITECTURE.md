@@ -166,7 +166,7 @@ PostgreSQL is the primary source of truth. The current foundation schema and mig
 | Catalog and stock | products, variants, categories, units, branch stock, stock movements, batches |
 | Parties | customers, suppliers, ledgers and communication records |
 | Operations | sales, line items, invoices, payments, purchases, expenses, returns |
-| Industry | IMEI/serials and warranties; appointments and services; patients and prescriptions; restaurant tables/orders; repair jobs |
+| Industry | IMEI/serials and warranties; appointments and services; patients and prescriptions; restaurant tables/orders; repair jobs; pharmacy medicines, batches, expiry, prescriptions and regulated dispensing |
 
 Create separate relational tables for industry data that needs strong validation, querying, security, or reporting. Use JSON only for genuinely flexible metadata with defined validation and access rules. Use UUIDs where suitable, foreign keys, tenant-aware uniqueness, indexes for organization/branch/time queries, decimal/numeric types for money, UTC timestamps, and explicit retention rules. Financial and stock history should be auditable rather than silently overwritten.
 

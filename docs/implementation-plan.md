@@ -32,6 +32,7 @@ Launch scope is groceries/kirana, mobile/electronics, restaurant/cafe, clinic an
 | P09 | Restaurant and Cafe | F02; relevant P05/P06 contracts | Menu/recipes, tables, KOT/KDS, takeaway/delivery, split bills, stock/wastage; E2E |
 | P10 | Clinic | F02; relevant P05/P06 contracts; privacy/regulatory gate | Patient/doctor appointments and queue, authorized visits/prescriptions, consultation billing; clinical privacy E2E |
 | P11 | Salon and Spa | F02; relevant P05/P06 contracts | Service/staff resources, conflict-safe booking, client history, packages and commissions; E2E |
+| P17 | Pharmacy | F02; relevant P05/P06 contracts; pharmacy regulatory/privacy gate before activation | Medicine catalogue, batches/expiry, prescription capture, regulated sale controls, shared billing; synthetic data only; production activation gated on owner + qualified review |
 | P12 | Super Admin | Tenant, dashboard and entitlement contracts | Separate platform privileges, tenant lifecycle, plan/aggregate admin, audits |
 | P13 | Subscription and payments (E15) | Tenant and payment contracts; provider approval gate | Trial, versioned Startup offer, server entitlements, sandbox verified payment, renewal/grace/expiry/export and activation |
 | P14 | Integrations and approved offline | Relevant service contracts | Print/scan/export, selected test/sandbox messaging/payment adapters, PWA and conflict-safe approved drafts/sync |

@@ -135,4 +135,15 @@ Migrations `20261212000001_workspace_accounts_and_billing.sql` through `20261212
 
 RLS permits workspace owners/admins to read subscription billing and permits platform administrators to inspect platform-wide records. Inserts/updates to financial lifecycle tables are revoked from browser roles; checkout, provider callbacks, maintenance, and refunds use restricted SECURITY DEFINER RPCs via authenticated or service-role Edge Functions. Product/customer/supplier/inventory/sales RLS now requires both organization/branch authorization and its mapped workspace subscription entitlement.
 
+## Pharmacy module tables (P17 — planned, not activated)
+
+Pharmacy production activation remains disabled until applicable licensing and compliance requirements are verified. The following schema is planned for development and testing with synthetic data only:
+
+- `pharmacy_medicines` — medicine catalogue linked to shared `products`; fields for salt/composition, strength, dosage form, Schedule classification (H/H1/X/OTC), HSN code, manufacturer, requires_prescription flag, `organization_id` tenant scoping, composite FK containment on `(organization_id, id)`.
+- `pharmacy_prescriptions` — prescription records linked to patient and CRM customer; fields for prescriber name, prescriber registration number, patient name, medicine details, quantity, issue date, expiry, status, `organization_id`/`store_id` branch scoping; immutable once linked to a sale.
+- `pharmacy_dispensing_events` — auditable record of each dispensed medicine linked to a prescription and sale; batch number, expiry date, quantity dispensed, pharmacist actor, `organization_id`/`store_id`; append-only, no silent overwrite.
+- `pharmacy_stock_batches` — medicine batch-level inventory with batch number, manufacture date, expiry date, quantity, cost basis, linked to `inventory_units`/`store_inventory`; FEFO depletion at dispensing.
+
+All pharmacy tables carry `organization_id` and, where branch-scoped, `(organization_id, store_id)` constrained to `stores(organization_id, id)`. RLS default-deny; access derives from `auth.uid()` via active membership/store assignment. Synthetic data only in development/test.
+
 Migrations are additive and have only been exercised in PGlite here. They were not deployed. Before a hosted migration, inspect existing remote schema and migration state, check duplicate/open payment attempts and organization-account backfill conflicts, and run the migration against a non-production Supabase database.

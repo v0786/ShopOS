@@ -25,6 +25,7 @@
 | P14 | [Integrations and offline](P14-integrations-offline.md) | After Z00; task prerequisites and agreed contracts |
 | P15 | [QA, security and performance](P15-qa-security-performance.md) | Q01/Q02/Q03 in P00; remaining QA continuous after Z00 |
 | P16 | [Deployment and production](P16-deployment-production.md) | After Z00; task prerequisites and agreed contracts |
+| P17 | [Pharmacy](P17-pharmacy.md) | After Z00/F02; pharmacy regulatory/privacy gate before production activation; synthetic data only |
 
 ## Parallel start after Phase 0
 
