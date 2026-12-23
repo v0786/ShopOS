@@ -1,6 +1,6 @@
 # ShopOS product and interaction design
 
-**Status:** Direction derived from the PRD, not a final screen specification. No business workflow has been approved through user research or implemented. The current setup screen is a temporary, truthful project-state screen.
+The shared components below implement the P02 interaction contract. See [D04 accessibility evidence](implementation/D04.md) for reviewed surfaces and [the task board](tasks.md) for workflow readiness.
 
 ## Product experience
 
@@ -22,7 +22,24 @@ Do not show navigation for unfinished modules as if the user can complete those 
 
 Use a calm, high-contrast retail interface with a restrained green/neutral base, legible typography, clear numeric hierarchy, and compact tables/cards where density helps. Keep status colors consistent and never communicate status by color alone. Use Tailwind for common layout/spacing/typography and feature CSS only where it adds reusable meaning. Keep animation minimal and avoid decoration that competes with pricing, customer details, or device identity.
 
-The setup screen currently uses a responsive neutral/green treatment and an explicit “setup in progress” status. It does not define the final dashboard visual system.
+Use `applyTheme` from `src/shared/theme.ts` to install the light or dark palette on the document root. Use the matching `--udbhav-*` foreground and background pairs from `src/shared/tokens.ts`. Keep phone layouts single-column where necessary, wrap long identifiers and confine horizontal scrolling to dense tables.
+
+## Component contracts for industry adapters
+
+Import primitives from `src/shared/ui` and workflow helpers from `src/shared/patterns`. Keep business decisions in the relevant engine.
+
+| Component | Caller responsibility | Interaction |
+|---|---|---|
+| `Button` | Supply an action name, explicit `type="submit"` for submissions and `loading` while pending | Loading disables activation. Use medium or larger buttons for counter touch targets. |
+| `TextField`, `SelectField` | Pass a visible `label`, optional `hint`, and a field-specific `error` | The label targets the control. An error replaces the hint in the accessible description. |
+| `Dialog` | Control `open`, `title`, optional `description` and `onClose` | Keep focus inside the modal. Escape dismisses it and focus returns to the opener. |
+| `Tabs` | Pass `ariaLabel`, stable item IDs and an enabled `activeId`. Apply `onChange` to the selection. | Left/Right wrap, Home/End jump and disabled items are skipped. |
+| `DataTable` | Provide a meaningful `caption`, column headers, stable `getRowKey` and `emptyMessage` | Keep headers associated with columns. Show an empty status when no rows match. |
+| `StatusBadge`, `NotificationBanner` | Pair `tone` with a descriptive badge `label` or banner `title` | Errors announce via alert. Other banners use polite status updates. |
+| `StatePanel` | Supply `locale` and `kind` for loading, empty, error, offline or permission denial | Offer `onRetry` for retryable errors. Offline drafts require confirmation after sync. |
+| `usePosShortcuts`, `PosQuickAmounts` | Enable handlers only at an active counter. Pass tender choices to `amounts` and handle `onSelect`. | F2 focuses search, F8 requests checkout and Escape cancels. Tender selection alone never commits a sale. |
+
+Use `t(locale, key, params)` for shared English, Hindi and Marathi messages with English fallback. Preserve shortcut names and interpolation parameters. Format values for display with `formatINR`, `formatQty` and `formatDateTimeIST`.
 
 ## Interaction and accessibility
 

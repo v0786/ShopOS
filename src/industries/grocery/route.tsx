@@ -23,7 +23,9 @@ import {
 } from './service.supabase'
 
 export function GroceryRoute({ locale }: { locale: 'en' | 'hi' | 'mr' }) {
-  const { organization, store, isLoading: workspaceLoading } = useWorkspace()
+  const context = useWorkspace()
+  const organization = context?.workspace?.organization
+  const store = context?.store
   const [view, setView] = useState<'catalogue' | 'add' | 'receive'>('catalogue')
   const [products, setProducts] = useState<GroceryProductRow[]>([])
   const [expiring, setExpiring] = useState<Array<{ productName: string; batchNumber: string; expiryDate: string; quantity: number; unit: 'kg' | 'g' | 'litre' | 'ml' | 'piece' }>>([])
@@ -148,14 +150,6 @@ export function GroceryRoute({ locale }: { locale: 'en' | 'hi' | 'mr' }) {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to receive stock')
     }
-  }
-
-  if (workspaceLoading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <StatePanel locale={locale} kind="loading" title="Loading workspace..." />
-      </div>
-    )
   }
 
   if (!organization || !store) {

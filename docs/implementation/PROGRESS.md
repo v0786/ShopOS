@@ -1,15 +1,25 @@
 # Development progress
 
-**As of 2026-12-23 — Phase 0 (`Z00`) DONE; `D02`–`D04` design system, `U01`–`U05` dashboard/onboarding, `SA01`–`SA04` Super Admin DONE.**
+**2026-12-23 · P02 Design system, P06 Dashboard and onboarding, and P12 Super Admin are complete.**
 
 | Metric | Verified status |
 |---|---|
-| Repository baseline | Tooling + 19 ordered additive migrations (`20261013000001`–`20261228000001`) + shared engine services (`src/modules/`) + E01–E18 registry (`src/modules/registry.ts`) + D01–D04 design system (`src/shared/`) + U01–U05 app shell/dashboard/onboarding (`src/app/`) + P12 Super Admin (`src/modules/platform/`). |
+| Repository baseline | Tooling + 20 ordered additive migrations (`20261013000001`–`20261229000001`) + shared engine services (`src/modules/`) + E01–E18 registry (`src/modules/registry.ts`) + D01–D04 design system (`src/shared/`). |
 | Phase 0 shared-backend gate Z00 | **DONE** — verified on combined migration chain (`6f3c111`). |
-| Delivery parent tasks marked DONE | **49/90** (Phase 0 + `D01`–`D04`, `U01`–`U05`, `SA01`–`SA04`; plus `Z00` gate; `F01` historical docs excluded). |
+| Delivery parent tasks marked DONE | **52/90** including U01–U05 and SA01–SA04 and excluding F01. |
 | Historical documentary completion | F01 — catalogue intake; excluded from delivery progress. |
 | Reuse evidence (F06) | Recorded in `docs/REUSE-ASSESSMENT.md` §10 (`ffa36d9` / `a477675`). No external code or new dependencies added. |
-| Tests/build/deployment | `npm run typecheck` passed and `npm run lint` exited 0 with nine warnings. `VITEST_MAX_WORKERS=1 npm run build` passed including `npm test` (13/13 files, 180/180 tests) and Vite. No production deployment or live provider writes. |
+| Tests/build/deployment | Clean isolated P06 tree (`HEAD` + P06 files): `npm run typecheck` passed, `npm run lint` exited 0 with 5 warnings, `VITEST_MAX_WORKERS=1 npm run build` passed (17/17 files, 212/212 tests, zero skipped) and built Vite production bundle. No production deployment or live provider writes. |
+
+## P06 · Dashboard and onboarding · DONE
+
+- Backend owns `20261229000001_workspace_dashboard.sql` (`workspace_configuration`, `provision_workspace`, `workspace_modules`, `list_workspaces`, `workspace_dashboard`), `src/modules/workspace/index.ts`, `src/modules/workspace/workspace.test.ts`, and P06 [RPC contracts](../agent-system/CONTRACTS.md). Enforces 5-industry module dependencies, atomic GST/slug rollback, 3-month E15 trial, active membership/assigned branch/role (`staff`, `technician`) filtering, live `has_workspace_entitlement` checks, IST `1`/`7`/`30`-day metrics (`'Active products'`, `'Low stock items'`, `'Bills'`/`'Posted sales'`, `'Purchase orders'`, `'New customers'`, `'Scheduled visits'`/`'Bookings'`/`'Appointments'`), literal `strpos` search, and clinic CRM search privacy.
+- Frontend owns `src/app/` (`App.tsx`, `providers/workspace-provider.tsx`, `routes/dashboard.tsx`, `routes/onboarding.tsx`, `shell/Sidebar.tsx`, `accessibility.test.tsx`). Implements the 4-step onboarding wizard, shared shell workspace/branch switching, stale hint rejection, and permission-scoped dashboard views.
+- Independent QA verified `workspace.test.ts` (11/11), `workspace.integration.test.tsx` (6/6), `accessibility.test.tsx` (4/4), `platform.test.ts` (10/10) (31/31 targeted tests) and clean isolated P06 `typecheck`, `lint` (0 errors, 5 warnings), and `VITEST_MAX_WORKERS=1 npm run build` (17/17 files, 212/212 tests, 0 skipped).
+
+## P02 · Design system · DONE
+
+The [D04 accessibility review](D04.md) covers the dashboard shell, form controls and POS patterns. Independent QA passed 34 targeted tests across four files. See the [interaction contracts](../design.md#component-contracts-for-industry-adapters) for reuse.
 
 ## P12 · Super Admin · DONE
 
@@ -59,7 +69,7 @@
 - External notifications (E13) and integrations (E18) remain `sandbox` / `disabled`.
 
 **Next eligible work (post-Z00, parallel by dependency):**
-- P07–P11 industry adapters (`G01` Grocery, `M01` Mobile, `R01` Restaurant, `C01` Clinic privacy gate, `L01` Salon)
+- P07–P11 adapters (`G01` Grocery, `M01` Mobile, `R01` Restaurant, `C01` Clinic privacy gate, `L01` Salon)
 - P13 (`S02` provider decision), P14 (`I01`–`I03` print/PWA drafts)
 
 ## P07 · Grocery & Kirana · IN_PROGRESS (2026-12-23)

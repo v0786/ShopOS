@@ -112,3 +112,36 @@ describe('Udbhav design tokens', () => {
     expect(zIndex.toast).toBe(500)
   })
 })
+
+function contrast(a: string, b: string) {
+  function luminance(hex: string) {
+    return [0.2126, 0.7152, 0.0722].reduce((sum, weight, index) => {
+      const channel = parseInt(hex.slice(1 + 2 * index, 3 + 2 * index), 16) / 255
+      const linear = channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
+      return sum + weight * linear
+    }, 0)
+  }
+  const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y)
+  return (high + 0.05) / (low + 0.05)
+}
+
+for (const [name, theme] of Object.entries({ light, dark })) {
+  it(`D04: ${name} text and control contrast`, () => {
+    for (const background of [theme.background, theme.surface, theme.backgroundTertiary]) {
+      for (const color of [theme.foreground, theme.foregroundSecondary, theme.foregroundTertiary, theme.errorText]) {
+        expect(contrast(color, background), color + ' on ' + background).toBeGreaterThanOrEqual(4.5)
+      }
+      expect(contrast(theme.controlBorder, background)).toBeGreaterThanOrEqual(3)
+      expect(contrast(theme.borderFocus, background)).toBeGreaterThanOrEqual(3)
+    }
+    for (const tone of ['success', 'warning', 'error', 'info'] as const) {
+      const background = theme[`${tone}Background`]
+      for (const color of [theme[tone], theme.foreground, theme.foregroundSecondary]) {
+        expect(contrast(color, background), color + ' on ' + background).toBeGreaterThanOrEqual(4.5)
+      }
+    }
+    expect(contrast(theme.primary, theme.greenLight)).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(theme.inverse, theme.primary)).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(theme.inverse, theme.error)).toBeGreaterThanOrEqual(4.5)
+  })
+}

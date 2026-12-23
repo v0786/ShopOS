@@ -29,7 +29,6 @@ export function DataTable<T>({
     return (
       <div
         role="status"
-        aria-live="polite"
         className="rounded-md p-6 text-center text-sm"
         style={{
           backgroundColor: 'var(--udbhav-backgroundSecondary, #fafafa)',
@@ -44,6 +43,9 @@ export function DataTable<T>({
 
   return (
     <div
+      role="region"
+      aria-label={caption}
+      tabIndex={0}
       className="w-full overflow-x-auto rounded-md"
       style={{
         backgroundColor: 'var(--udbhav-surface, #ffffff)',
@@ -80,15 +82,17 @@ export function DataTable<T>({
           {rows.map((row) => (
             <tr
               key={getRowKey(row)}
-              onClick={onRowClick ? () => onRowClick(row) : undefined}
-              onKeyDown={onRowClick ? (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onRowClick(row); } } : undefined}
               tabIndex={onRowClick ? 0 : undefined}
-              role={onRowClick ? 'button' : undefined}
-              className={onRowClick ? 'cursor-pointer hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2' : undefined}
-              style={{
-                borderBottom: '1px solid var(--udbhav-border, #e7e5e4)',
-                outlineColor: 'var(--udbhav-borderFocus, #22c55e)',
+              onClick={onRowClick ? () => onRowClick(row) : undefined}
+              onKeyDown={(event) => {
+                if (!onRowClick || event.target !== event.currentTarget || event.repeat) return
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault()
+                  onRowClick(row)
+                }
               }}
+              className={onRowClick ? 'cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2' : undefined}
+              style={{ borderBottom: '1px solid var(--udbhav-border, #e7e5e4)' }}
             >
               {columns.map((col) => (
                 <td

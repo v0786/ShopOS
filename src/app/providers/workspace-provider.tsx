@@ -1,135 +1,80 @@
-// Workspace / branch context provider (U02).
-//
-// Holds the current organization + store (branch) selection, exposes
-// authorized switching, and invalidates derived cache on change. Enforces
-// that only assigned stores can be selected; invalid selections fall back
-// to the default store with no cross-tenant state leakage.
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-  type ReactNode,
-} from 'react'
-import { authService } from '../../features/auth/authService'
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { listWorkspaces, type Workspace } from '../../modules/workspace'
+import { StatePanel } from '../../shared/patterns'
+import type { Locale } from '../../shared/tokens'
+
+type Selection = { organizationId?: string; storeId?: string }
 
 export interface WorkspaceContextValue {
-  organization: { id: string; name: string; slug: string } | null
-  store: { id: string; name: string; code: string } | null
-  role: 'owner' | 'admin' | 'staff' | null
-  stores: { id: string; name: string; code: string }[]
-  isLoading: boolean
-  switchStore(storeId: string): Promise<void>
-  refresh(): Promise<void>
+  workspaces: Workspace[]
+  workspace?: Workspace
+  store?: Workspace['stores'][number]
+  select(selection: Selection): void
+  refresh(organizationId?: string): void
 }
 
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null)
 
-const STORAGE_KEY = 'shopos.workspace'
+export function useWorkspace() {
+  return useContext(WorkspaceContext)
+}
 
-function loadStoredWorkspace() {
-  if (typeof localStorage === 'undefined') return null
+// Selection is a hint only. Never cache organization details, roles or access grants.
+function loadSelection(key: string): Selection {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return null
-    return JSON.parse(raw)
+    return JSON.parse(localStorage.getItem(key) ?? '{}') ?? {}
   } catch {
-    return null
+    return {}
   }
 }
 
-export function WorkspaceProvider({
-  children,
-  initialOrganization,
-  initialStore,
-  initialRole,
-  initialStores,
-}: {
+export function WorkspaceProvider({ userId, locale, children }: {
+  userId: string
+  locale: Locale
   children: ReactNode
-  initialOrganization: { id: string; name: string; slug: string } | null
-  initialStore: { id: string; name: string; code: string } | null
-  initialRole: 'owner' | 'admin' | 'staff' | null
-  initialStores: { id: string; name: string; code: string }[]
 }) {
-  const [organization, setOrganization] = useState(
-    initialOrganization ?? loadStoredWorkspace()?.organization ?? null,
-  )
-  const [store, setStore] = useState(
-    initialStore ?? loadStoredWorkspace()?.store ?? null,
-  )
-  const [role, setRole] = useState(initialRole ?? null)
-  const [stores] = useState(initialStores)
-  const [isLoading, setIsLoading] = useState(false)
+  const storageKey = 'shopos.workspace.' + userId
+  const [selection, select] = useState(() => loadSelection(storageKey))
+  const [revision, reload] = useState(0)
+  const [list, setList] = useState<Workspace[] | 'error'>()
 
-  // Persist workspace selection and invalidate derived cache on change.
   useEffect(() => {
-    if (organization && store) {
-      try {
-        localStorage.setItem(
-          STORAGE_KEY,
-          JSON.stringify({ organization, store, role }),
-        )
-      } catch {
-        // ignore
-      }
-    }
-    // Cache invalidation hook point: derived data selectors should key on
-    // (organization.id, store.id) and re-fetch when either changes.
-    window.dispatchEvent(
-      new CustomEvent('shopos.workspace-changed', {
-        detail: { organizationId: organization?.id, storeId: store?.id },
-      }),
+    let current = true
+    void listWorkspaces().then(
+      rows => { if (current) setList(rows) },
+      () => { if (current) setList('error') },
     )
-  }, [organization, store, role])
+    return () => { current = false }
+  }, [revision])
 
-  const switchStore = useCallback(
-    async (storeId: string) => {
-      const target = stores.find((s) => s.id === storeId)
-      if (!target) {
-        // Invalid selection: fall back to default (first assigned) store.
-        const fallback = stores[0] ?? null
-        setStore(fallback)
-        return
-      }
-      setStore(target)
-      // Authorized switch only: store is already in the assigned list,
-      // so cross-tenant selection is not possible from this client.
-      try {
-        await authService.getSession()
-      } catch {
-        // session check is informational; RLS enforces server-side
-      }
-    },
-    [stores],
-  )
+  function refresh(organizationId?: string) {
+    if (organizationId) select({ organizationId })
+    setList(undefined)
+    reload(n => n + 1)
+  }
 
-  const refresh = useCallback(async () => {
-    setIsLoading(true)
+  const workspaces = Array.isArray(list) ? list : []
+  const workspace = workspaces.find(w => w.organization.id === selection.organizationId) ?? workspaces[0]
+  const store = workspace?.stores.find(s => s.id === selection.storeId) ?? workspace?.stores[0]
+  const organizationId = workspace?.organization.id
+  const storeId = store?.id
+  useEffect(() => {
+    if (!organizationId || !storeId) return
+    const detail = { organizationId, storeId }
     try {
-      const session = await authService.getSession()
-      if (!session) {
-        setOrganization(null)
-        setStore(null)
-        setRole(null)
-        return
-      }
-    } finally {
-      setIsLoading(false)
-    }
-  }, [])
+      localStorage.setItem(storageKey, JSON.stringify(detail))
+    } catch { /* Selection is optional when storage is unavailable. */ }
+    window.dispatchEvent(new CustomEvent('shopos.workspace-changed', { detail }))
+  }, [organizationId, storeId, storageKey])
 
-  const value = useMemo(
-    () => ({ organization, store, role, stores, isLoading, switchStore, refresh }),
-    [organization, store, role, stores, isLoading],
+  if (!list) return <StatePanel kind="loading" locale={locale} />
+  if (list === 'error') return <StatePanel kind="error" locale={locale} onRetry={() => refresh()} />
+  return (
+    <WorkspaceContext.Provider
+      key={JSON.stringify([organizationId, storeId])}
+      value={{ workspaces, workspace, store, select, refresh }}
+    >
+      {children}
+    </WorkspaceContext.Provider>
   )
-
-  return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>
-}
-
-export function useWorkspace() {
-  const ctx = useContext(WorkspaceContext)
-  if (!ctx) throw new Error('useWorkspace must be used within WorkspaceProvider')
-  return ctx
 }

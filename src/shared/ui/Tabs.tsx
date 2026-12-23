@@ -40,7 +40,7 @@ export function Tabs({ ariaLabel, items, activeId, onChange }: TabsProps) {
     }
   }
 
-  const activeItem = items.find((i) => i.id === activeId) ?? items[0]
+  const activeItem = items.find((i) => !i.disabled && i.id === activeId) ?? items[enabledIndices[0]]
 
   return (
     <div>
@@ -63,18 +63,18 @@ export function Tabs({ ariaLabel, items, activeId, onChange }: TabsProps) {
               role="tab"
               type="button"
               aria-selected={selected}
-              aria-controls={`${baseId}-panel-${item.id}`}
+              aria-controls={selected ? `${baseId}-panel-${item.id}` : undefined}
               tabIndex={selected ? 0 : -1}
               disabled={item.disabled}
               onClick={() => onChange(item.id)}
               onKeyDown={(e) => handleKeyDown(e, idx)}
-              className="min-h-10 rounded-md px-3 py-1.5 text-sm font-medium cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2"
+              className="min-h-11 rounded-md px-3 py-1.5 text-sm font-medium cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2"
               style={{
                 backgroundColor: selected ? 'var(--udbhav-greenLight, #dcfce7)' : 'transparent',
                 color: selected
                   ? 'var(--udbhav-primary, #15803d)'
                   : 'var(--udbhav-foregroundSecondary, #57534e)',
-                outlineColor: 'var(--udbhav-borderFocus, #22c55e)',
+                outlineColor: 'var(--udbhav-borderFocus, #15803d)',
               }}
             >
               {item.label}
@@ -86,8 +86,8 @@ export function Tabs({ ariaLabel, items, activeId, onChange }: TabsProps) {
         <div
           id={`${baseId}-panel-${activeItem.id}`}
           role="tabpanel"
-          aria-labelledby={`${baseId}-tab-${activeItem.id}`}
           tabIndex={0}
+          aria-labelledby={`${baseId}-tab-${activeItem.id}`}
           className="pt-3 focus-visible:outline-2 focus-visible:outline-offset-2"
           style={{ outlineColor: 'var(--udbhav-borderFocus, #22c55e)' }}
         >

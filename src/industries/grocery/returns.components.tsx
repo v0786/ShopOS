@@ -58,7 +58,9 @@ export interface SaleForReturn {
 }
 
 export function GroceryReturns() {
-  const { organization, store } = useWorkspace()
+  const context = useWorkspace()
+  const organization = context?.workspace?.organization
+  const store = context?.store
   const [view, setView] = useState<'lookup' | 'sale-return' | 'purchase-return' | 'reports'>('lookup')
   const [saleIdInput, setSaleIdInput] = useState('')
   const [poIdInput, setPoIdInput] = useState('')

@@ -2,11 +2,12 @@ import { type Locale } from '../tokens'
 
 export const TRANSLATIONS = {
   en: {
+    'common.signOut': 'Sign out',
+    'common.dashboard': 'Dashboard',
     'common.save': 'Save',
     'common.cancel': 'Cancel',
     'common.retry': 'Retry',
     'common.close': 'Close',
-    'common.signOut': 'Sign out',
     'common.search': 'Search',
     'common.submit': 'Submit',
     'state.loading': 'Loading workspace data…',
@@ -23,11 +24,12 @@ export const TRANSLATIONS = {
     'validation.invalidPhone': 'Enter a valid 10-digit Indian mobile number.',
   },
   hi: {
+    'common.signOut': 'साइन आउट करें',
+    'common.dashboard': 'डैशबोर्ड',
     'common.save': 'सहेजें',
     'common.cancel': 'रद्द करें',
     'common.retry': 'पुनः प्रयास करें',
     'common.close': 'बंद करें',
-    'common.signOut': 'साइन आउट',
     'common.search': 'खोजें',
     'common.submit': 'सबमिट करें',
     'state.loading': 'डेटा लोड हो रहा है…',
@@ -44,11 +46,12 @@ export const TRANSLATIONS = {
     'validation.invalidPhone': 'मान्य 10-अंकों का मोबाइल नंबर दर्ज करें।',
   },
   mr: {
+    'common.signOut': 'साइन आउट करा',
+    'common.dashboard': 'डॅशबोर्ड',
     'common.save': 'जतन करा',
     'common.cancel': 'रद्द करा',
     'common.retry': 'पुन्हा प्रयत्न करा',
     'common.close': 'बंद करा',
-    'common.signOut': 'साइन आऊट',
     'common.search': 'शोधा',
     'common.submit': 'सबमिट करा',
     'state.loading': 'माहिती लोड होत आहे…',

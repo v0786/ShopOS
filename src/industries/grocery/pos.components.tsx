@@ -54,7 +54,9 @@ export interface PosSaleResult {
 const TENDER_METHODS: TenderMethod[] = ['cash', 'upi', 'card', 'bank_transfer', 'credit', 'other']
 
 export function GroceryPos() {
-  const { organization, store } = useWorkspace()
+  const context = useWorkspace()
+  const organization = context?.workspace?.organization
+  const store = context?.store
   const [cart, setCart] = useState<PosCart>({ items: [], customerId: null, customerName: null, interState: false })
   const [view, setView] = useState<'cart' | 'payment' | 'receipt'>('cart')
   const [barcodeInput, setBarcodeInput] = useState('')

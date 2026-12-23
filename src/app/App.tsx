@@ -16,7 +16,7 @@ import { GroceryRoute } from '../industries/grocery/route'
 import { GroceryPosRoute } from '../industries/grocery/pos.route'
 import { GroceryReturnsRoute } from '../industries/grocery/returns.route'
 import { authService } from '../features/auth/authService'
-import { WorkspaceProvider } from './providers/workspace-provider'
+import { WorkspaceProvider, useWorkspace } from './providers/workspace-provider'
 
 const DEFAULT_LOCALE: Locale = 'en'
 
@@ -93,29 +93,6 @@ function AppRoutes() {
     setTheme(next)
   }
 
-  // Read onboarding completion data for dashboard integration
-  const [onboardingData, setOnboardingData] = useState<{ industry?: string; enabledModules?: string[] } | null>(null)
-  useEffect(() => {
-    if (pathname === '/dashboard' && session) {
-      if (typeof localStorage !== 'undefined') {
-        try {
-          const raw = localStorage.getItem('shopos.onboarding-complete')
-          if (raw) {
-            const parsed = JSON.parse(raw)
-            // Only use if recent (within 5 minutes) to avoid stale data
-            if (Date.now() - (parsed.timestamp ?? 0) < 5 * 60 * 1000) {
-              setOnboardingData({ industry: parsed.industry, enabledModules: parsed.enabledModules })
-            }
-            // Clear after reading to prevent reuse on subsequent loads
-            localStorage.removeItem('shopos.onboarding-complete')
-          }
-        } catch {
-          // ignore parse errors
-        }
-      }
-    }
-  }, [pathname, session])
-
   if (!ready) {
     return (
       <div className="flex items-center justify-center h-screen bg-[var(--udbhav-backgroundSecondary,#fafafa)]">
@@ -124,44 +101,43 @@ function AppRoutes() {
     )
   }
 
+  if (!session || !userId) return <LoginRoute locale={locale} />
+  const shell = {
+    session, locale, theme, toggleTheme,
+    platformAdmin: status === 'allowed',
+    onSignOut: () => void authService.signOut(),
+  }
+  // Platform access does not require membership of a business.
+  if (pathname === '/platform') {
+    return (
+      <Shell {...shell}>
+        {status === 'allowed'
+          ? <PlatformRoute key={userId} locale={locale} onDenied={denyAccess} />
+          : <StatePanel locale={locale} kind={status === 'denied' ? 'permissionDenied' : status ?? 'loading'} onRetry={() => { setAccess(undefined); setCheck(n => n + 1) }} />}
+      </Shell>
+    )
+  }
+
   return (
-    <WorkspaceProvider
-      initialOrganization={null}
-      initialStore={null}
-      initialRole={null}
-      initialStores={[]}
-    >
-      <Shell
-        session={session}
-        platformAdmin={status === 'allowed'}
-        locale={locale}
-        theme={theme}
-        toggleTheme={toggleTheme}
-        onSignOut={() => void authService.signOut()}
-      >
-        {pathname === '/onboarding' ? (
-          <OnboardingRoute locale={locale} />
-        ) : session && pathname === '/platform' ? (
-          status === 'allowed'
-            ? <PlatformRoute key={userId} locale={locale} onDenied={denyAccess} />
-            : <StatePanel locale={locale} kind={status === 'denied' ? 'permissionDenied' : status ?? 'loading'} onRetry={() => { setAccess(undefined); setCheck(n => n + 1) }} />
-        ) : session && pathname === '/grocery/returns' ? (
-          <GroceryReturnsRoute />
-        ) : session && pathname === '/grocery/pos' ? (
-          <GroceryPosRoute />
-        ) : session && pathname === '/grocery' ? (
-          <GroceryRoute locale={locale} />
-        ) : session ? (
-          <DashboardRoute
-            session={session}
-            locale={locale}
-            industry={onboardingData?.industry}
-            enabledModules={onboardingData?.enabledModules}
-          />
-        ) : (
-          <LoginRoute locale={locale} />
-        )}
+    <WorkspaceProvider key={userId} userId={userId} locale={locale}>
+      <Shell {...shell}>
+        <WorkspaceRoute locale={locale} />
       </Shell>
     </WorkspaceProvider>
   )
+}
+
+function WorkspaceRoute({ locale }: { locale: Locale }) {
+  const context = useWorkspace()
+  const pathname = usePathname()
+  if (!context?.workspace || pathname === '/onboarding') {
+    return <OnboardingRoute locale={locale} />
+  }
+  const { workspace } = context
+  if (workspace.industry === 'grocery' && workspace.access.has_access) {
+    if (pathname === '/grocery' && workspace.modules.includes('stock')) return <GroceryRoute locale={locale} />
+    if (pathname === '/grocery/pos' && workspace.modules.includes('sales')) return <GroceryPosRoute />
+    if (pathname === '/grocery/returns' && workspace.modules.includes('sales')) return <GroceryReturnsRoute />
+  }
+  return <DashboardRoute locale={locale} />
 }

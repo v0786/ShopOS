@@ -16,7 +16,7 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
   const descId = error ? `${inputId}-error` : hint ? `${inputId}-hint` : undefined
 
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex min-w-0 flex-col gap-1">
       <label
         htmlFor={inputId}
         className="text-sm font-medium"
@@ -24,7 +24,7 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
       >
         {label}
         {required && (
-          <span aria-hidden="true" className="ml-0.5 text-red-700">
+          <span aria-hidden="true" className="ml-0.5 text-[color:var(--udbhav-errorText,#b91c1c)]">
             *
           </span>
         )}
@@ -37,7 +37,7 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
         aria-invalid={Boolean(error) || undefined}
         aria-describedby={descId}
         className={[
-          'min-h-11 w-full rounded-md px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2',
+          'min-h-11 min-w-0 w-full placeholder:text-[color:var(--udbhav-foregroundSecondary,#57534e)] rounded-md px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2',
           numeric ? 'tabular-nums text-right' : '',
           className,
         ]
@@ -46,14 +46,14 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
         style={{
           backgroundColor: 'var(--udbhav-surface, #ffffff)',
           color: 'var(--udbhav-foreground, #1c1917)',
-          border: `1px solid ${error ? 'var(--udbhav-error, #dc2626)' : 'var(--udbhav-border, #e7e5e4)'}`,
-          outlineColor: 'var(--udbhav-borderFocus, #22c55e)',
+          border: `1px solid ${error ? 'var(--udbhav-error, #dc2626)' : 'var(--udbhav-controlBorder, #78716c)'}`,
+          outlineColor: 'var(--udbhav-borderFocus, #15803d)',
           ...style,
         }}
         {...rest}
       />
       {error ? (
-        <p id={descId} role="alert" className="text-xs font-medium text-red-700">
+        <p id={descId} role="alert" className="text-xs font-medium text-[color:var(--udbhav-errorText,#b91c1c)]">
           {error}
         </p>
       ) : hint ? (
@@ -85,7 +85,7 @@ export const SelectField = forwardRef<HTMLSelectElement, SelectFieldProps>(
     const descId = error ? `${selectId}-error` : hint ? `${selectId}-hint` : undefined
 
     return (
-      <div className="flex flex-col gap-1">
+      <div className="flex min-w-0 flex-col gap-1">
         <label
           htmlFor={selectId}
           className="text-sm font-medium"
@@ -93,7 +93,7 @@ export const SelectField = forwardRef<HTMLSelectElement, SelectFieldProps>(
         >
           {label}
           {required && (
-            <span aria-hidden="true" className="ml-0.5 text-red-700">
+            <span aria-hidden="true" className="ml-0.5 text-[color:var(--udbhav-errorText,#b91c1c)]">
               *
             </span>
           )}
@@ -106,7 +106,7 @@ export const SelectField = forwardRef<HTMLSelectElement, SelectFieldProps>(
           aria-invalid={Boolean(error) || undefined}
           aria-describedby={descId}
           className={[
-            'min-h-11 w-full rounded-md px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2',
+            'min-h-11 min-w-0 w-full placeholder:text-[color:var(--udbhav-foregroundSecondary,#57534e)] rounded-md px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2',
             className,
           ]
             .filter(Boolean)
@@ -114,8 +114,8 @@ export const SelectField = forwardRef<HTMLSelectElement, SelectFieldProps>(
           style={{
             backgroundColor: 'var(--udbhav-surface, #ffffff)',
             color: 'var(--udbhav-foreground, #1c1917)',
-            border: `1px solid ${error ? 'var(--udbhav-error, #dc2626)' : 'var(--udbhav-border, #e7e5e4)'}`,
-            outlineColor: 'var(--udbhav-borderFocus, #22c55e)',
+            border: `1px solid ${error ? 'var(--udbhav-error, #dc2626)' : 'var(--udbhav-controlBorder, #78716c)'}`,
+            outlineColor: 'var(--udbhav-borderFocus, #15803d)',
             ...style,
           }}
           {...rest}
@@ -127,7 +127,7 @@ export const SelectField = forwardRef<HTMLSelectElement, SelectFieldProps>(
           ))}
         </select>
         {error ? (
-          <p id={descId} role="alert" className="text-xs font-medium text-red-700">
+          <p id={descId} role="alert" className="text-xs font-medium text-[color:var(--udbhav-errorText,#b91c1c)]">
             {error}
           </p>
         ) : hint ? (

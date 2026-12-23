@@ -9,11 +9,11 @@ const TONE_MAP: Record<StatusTone, { symbol: string; bgVar: string; fgVar: strin
   warning: {
     symbol: '!',
     bgVar: 'var(--udbhav-warningBackground, #fbfbdc)',
-    fgVar: 'var(--udbhav-warning, #ca8a04)',
+    fgVar: 'var(--udbhav-warning, #854d0e)',
   },
   error: {
     symbol: '×',
-    bgVar: 'var(--udbhav-errorBackground, #fef2f2)',
+    bgVar: 'var(--udbhav-errorBackground, #fffafa)',
     fgVar: 'var(--udbhav-error, #dc2626)',
   },
   info: {
@@ -35,7 +35,7 @@ export function StatusBadge({ tone, label, className = '' }: StatusBadgeProps) {
   return (
     <span
       className={[
-        'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap',
+        'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium max-w-full wrap-anywhere',
         className,
       ]
         .filter(Boolean)
@@ -94,8 +94,7 @@ export function NotificationBanner({
           type="button"
           aria-label="Dismiss notification"
           onClick={onDismiss}
-          className="min-h-9 min-w-9 rounded px-2 text-xs cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2"
-          style={{ outlineColor: 'var(--udbhav-borderFocus, #22c55e)' }}
+          className="min-h-11 min-w-11 rounded px-2 text-xs cursor-pointer"
         >
           ×
         </button>

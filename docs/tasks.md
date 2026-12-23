@@ -1,6 +1,6 @@
 # ShopOS dependency-driven execution board
 
-**Current status (2026-12-23):** **Phase 0 shared backend gate Z00 DONE** (`6f3c111`). **49/90 delivery parent tasks are marked DONE** (`D02` shared UI primitives, `D03` workflow patterns + `en`/`hi`/`mr` localization, `D04` accessibility audit, `U01`–`U05` dashboard/onboarding, `SA01`–`SA04` Super Admin completed after `Z00`; `F01` historical docs excluded). Post-`Z00` work continues (`G01`, `M01`, `R01`, `L01`, `C01`).
+**2026-12-23 · 52/90 delivery tasks marked DONE.** Phase 0 shared backend gate Z00 passed (`6f3c111`). Count includes U01–U05 and excludes the F01 historical catalogue. P02 Design system (D01–D04), P06 Dashboard and onboarding (U01–U05), and P12 Super Admin (SA01–SA04) are complete. See [progress](implementation/PROGRESS.md) for scope and verification.
 
 Canonical roadmap: [implementation-plan.md](implementation-plan.md). [Phase playbooks](phases/README.md). Phase 0 shared backend gate Z00 before post-foundation implementations. Reuse: [implementation/REUSE-EXECUTION.md](implementation/REUSE-EXECUTION.md). Acceptance: [implementation/ACCEPTANCE.md](implementation/ACCEPTANCE.md). Existing task IDs F01, D01, DB01, Q01, A01, U01 are retained; broad Pxx-01 and O01 are superseded by the detailed rows below (onboarding is U03).
 
@@ -36,9 +36,9 @@ Planned ownership: UX / FE. QA is independent.
 | Task | Dependencies | Scope | Acceptance / evidence required | Status |
 |---|---|---|---|---|
 | D01 | — | Design tokens and responsive layout contracts | Approved visual direction mapped to colors, typography, spacing, breakpoints, light/dark; no vendor UI | DONE |
-| D02 | D01,F03,Z00 | Shared UI primitives | `src/shared/ui/` (Button, TextField, SelectField, Dialog, DataTable, Tabs, StatusBadge, NotificationBanner) wired to `--udbhav-*` tokens; `src/shared/ui/ui.test.tsx` (6/6 jsdom tests pass: loading/double-submit guard, aria-invalid/describedby, Dialog Escape, DataTable empty/rows, Tabs ArrowRight keyboard nav, non-color status badges). | DONE |
-| D03 | D02,Z00 | Workflow patterns and localization | `src/shared/i18n/` (`en`/`hi`/`mr` dictionary + INR/qty/IST formatters) & `src/shared/patterns/` (StatePanel loading/empty/error/offline/permissionDenied, form validation, F2/F8/Escape POS shortcuts & touch quick amounts); `src/shared/patterns/patterns.test.tsx` (5/5 tests pass). | DONE |
-| D04 | D03,Z00 | Shared dashboard, POS and form accessibility review | Keyboard, screen-reader labels, narrow phone/tablet/desktop review, contrast; document acceptance | DONE |
+| D02 | D01,F03,Z00 | Shared UI primitives | `src/shared/ui/` (Button, TextField, SelectField, Dialog, DataTable, Tabs, StatusBadge, NotificationBanner) wired to `--udbhav-*` tokens; `src/shared/ui/ui.test.tsx` (8/8 jsdom tests pass: loading/double-submit guard, aria-invalid/describedby, Dialog Escape, DataTable empty/rows, Tabs ArrowRight keyboard nav, non-color status badges). | DONE |
+| D03 | D02,Z00 | Workflow patterns and localization | `src/shared/i18n/` (`en`/`hi`/`mr` dictionary + INR/qty/IST formatters) & `src/shared/patterns/` (StatePanel loading/empty/error/offline/permissionDenied, form validation, F2/F8/Escape POS shortcuts & touch quick amounts); `src/shared/patterns/patterns.test.tsx` (6/6 tests pass). | DONE |
+| D04 | D03,Z00 | Shared dashboard, POS and form accessibility review | [D04 review](implementation/D04.md) covers keyboard, accessible names, phone/tablet/desktop layouts and light/dark contrast. | DONE |
 
 ## P03 — Data architecture
 
@@ -98,8 +98,8 @@ Planned ownership: FE / BE. QA is independent.
 | U01 | F03,D02,Z00 | App shell and route/module registry | `src/app/` (App, router, Shell/Sidebar/Header, login/dashboard routes) wired to shared UI primitives and Supabase Auth; responsive sidebar + mobile nav, theme toggle, lazy module routes; permission-aware module filtering. | DONE |
 | U02 | U01,A02,Z00 | Workspace/branch context and settings | `src/app/providers/workspace-provider.tsx` — authorized store switching, invalid selection fallback, localStorage persistence, workspace-changed cache invalidation events. Integrated into App shell. | DONE |
 | U03 | U02,A03,D03,S01,Z00 | Industry configuration and onboarding | `src/app/routes/onboarding.tsx` — industry selection, module enablement, business details + GST settings, atomic workspace provisioning via create_organization_with_store (E02). Integrated into app shell at /onboarding. | DONE |
-| U04 | U02,D03,E14,Z00 | Configurable dashboards and global search | Industry widgets, branch/report filters, permission-scoped quick actions and search; no data leaks | DONE |
-| U05 | U03,U04,S01,A04,Z00 | Onboarding/dashboard integrated gate | New business selects supported industry, activates dependent modules, sees relevant menu; no duplicate dashboards; trial shown correctly | DONE |
+| U04 | U02,D03,E14,Z00 | Configurable dashboards and global search | `supabase/migrations/20261229000001_workspace_dashboard.sql` (`workspace_dashboard`, `workspace_modules`), `src/modules/workspace/index.ts`, `src/app/routes/dashboard.tsx`; branch/IST-day filters (`1`/`7`/`30`), role & live entitlement scoping, literal `strpos` search, clinic CRM privacy; `workspace.test.ts` (11/11), `workspace.integration.test.tsx` (6/6), `accessibility.test.tsx` (4/4). | DONE |
+| U05 | U03,U04,S01,A04,Z00 | Onboarding/dashboard integrated gate | `provision_workspace` & `list_workspaces` (`20261229000001_workspace_dashboard.sql`), `src/app/routes/onboarding.tsx`, `src/app/providers/workspace-provider.tsx`; 5-industry module dependencies, atomic GST/slug rollback, 3-month E15 trial, stale hint/forged right rejection; isolated clean P06 `typecheck`, `lint` (0 errors, 5 warnings), `build` (17/17 files, 212/212 tests). | DONE |
 
 ## P07 — Grocery and Kirana
 

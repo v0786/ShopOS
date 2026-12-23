@@ -1,285 +1,174 @@
-// U03 — Industry configuration and onboarding.
-//
-// Multi-step wizard: select industry, enable modules, enter business
-// details + GST settings, then provision the organization + store
-// atomically via create_organization_with_store (E02) and initialize
-// the approved trial via the E15 entitlement contract.
-import { useState, useCallback } from 'react'
+import { useState, useEffect, useRef } from 'react'
+import { ALL_MODULES, INDUSTRIES, provisionWorkspace, resolveModules, type ProvisionInput } from '../../modules/workspace'
+import { Button, SelectField, TextField, StatusBadge } from '../../shared/ui'
+import { validateGstin, validatePhoneIN } from '../../shared/patterns/validation'
+import type { Locale } from '../../shared/tokens'
+import { useWorkspace } from '../providers/workspace-provider'
 import { useNavigate } from '../router'
-import { Button } from '../../shared/ui'
-import { TextField } from '../../shared/ui/Field'
-import { StatusBadge } from '../../shared/ui/Feedback'
-import { StatePanel } from '../../shared/patterns'
-import { t } from '../../shared/i18n/translations'
-import { type Locale } from '../../shared/tokens'
-import { supabase } from '../../lib/supabase'
 
-export interface OnboardingRouteProps {
-  locale: Locale
+const steps = ['Select your industry', 'Enable modules', 'Business details', 'Review & provision']
+const payments = [
+  ['cash', 'Cash'], ['upi', 'UPI'], ['card', 'Card'], ['credit', 'Credit'], ['bank_transfer', 'Bank transfer'],
+]
+
+function toggle(values: string[], id: string) {
+  return values.includes(id) ? values.filter(value => value !== id) : [...values, id]
 }
 
-type Step = 'industry' | 'modules' | 'details' | 'review' | 'provisioning' | 'done'
-
-const INDUSTRIES = [
-  { id: 'grocery', label: 'Grocery & Kirana', modules: ['catalogue', 'stock', 'sales', 'purchases', 'crm'] },
-  { id: 'mobile', label: 'Mobile & Electronics', modules: ['catalogue', 'stock', 'sales', 'crm'] },
-  { id: 'restaurant', label: 'Restaurant & Cafe', modules: ['catalogue', 'stock', 'sales', 'appointments'] },
-  { id: 'clinic', label: 'Clinic', modules: ['appointments', 'crm', 'sales'] },
-  { id: 'salon', label: 'Salon & Spa', modules: ['appointments', 'sales', 'crm'] },
-]
-
-const ALL_MODULES = [
-  { id: 'catalogue', label: 'Catalogue & inventory' },
-  { id: 'stock', label: 'Stock & batches' },
-  { id: 'sales', label: 'POS & billing' },
-  { id: 'purchases', label: 'Supplier purchasing' },
-  { id: 'crm', label: 'Customer CRM' },
-  { id: 'appointments', label: 'Appointments & scheduling' },
-]
-
-export function OnboardingRoute({ locale }: OnboardingRouteProps) {
-  const [step, setStep] = useState<Step>('industry')
-  const [industry, setIndustry] = useState<string>('')
-  const [selectedModules, setSelectedModules] = useState<string[]>([])
+export function OnboardingRoute({ locale }: { locale: Locale }) {
+  const [step, setStep] = useState(0)
+  const [industry, setIndustry] = useState('')
+  const [selected, setSelected] = useState<string[]>([])
   const [businessName, setBusinessName] = useState('')
   const [businessSlug, setBusinessSlug] = useState('')
+  const [storeName, setStoreName] = useState('')
+  const [ownerName, setOwnerName] = useState('')
+  const [phone, setPhone] = useState('')
+  const [address, setAddress] = useState('')
+  const [invoicePrefix, setInvoicePrefix] = useState('INV')
+  const [paymentMethods, setPaymentMethods] = useState(['cash'])
   const [gstin, setGstin] = useState('')
   const [taxEnabled, setTaxEnabled] = useState(false)
+  const [priceTaxMode, setPriceTaxMode] = useState<'inclusive' | 'exclusive'>('inclusive')
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState('')
   const navigate = useNavigate()
+  const workspace = useWorkspace()
+  const heading = useRef<HTMLHeadingElement>(null)
+  useEffect(() => { heading.current?.focus() }, [step])
 
-  const defaultModules = INDUSTRIES.find((i) => i.id === industry)?.modules ?? []
+  const preset = INDUSTRIES.find(i => i.id === industry)
+  const modules = resolveModules(selected, industry)
+  const gstError = taxEnabled ? validateGstin(gstin, locale) : undefined
+  const phoneError = phone ? validatePhoneIN(phone, locale) : undefined
+  const input: ProvisionInput = {
+    industry, modules, businessName: businessName.trim(), businessSlug: businessSlug.trim().toLowerCase(),
+    storeName: storeName.trim(), ownerName: ownerName.trim(), phone: phone.trim(), address: address.trim(),
+    invoicePrefix: invoicePrefix.trim().toUpperCase(), currency: 'INR', paymentMethods,
+    taxEnabled, gstin: taxEnabled ? gstin.trim().toUpperCase() : '', priceTaxMode,
+  }
 
-  const next = useCallback(() => {
-    if (step === 'industry') {
-      setSelectedModules(defaultModules)
-      setStep('modules')
-    } else if (step === 'modules') {
-      setStep('details')
-    } else if (step === 'details') {
-      setStep('review')
-    } else if (step === 'review') {
-      setStep('provisioning')
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (loading) return
+    setError('')
+    if (step === 2 && (!input.businessName || !input.storeName || phoneError || gstError || !paymentMethods.length)) {
+      setError('Check business and branch names, contact and GST details and select a payment method.')
+      return
     }
-  }, [step, defaultModules])
-
-  const back = useCallback(() => {
-    if (step === 'modules') setStep('industry')
-    else if (step === 'details') setStep('modules')
-    else if (step === 'review') setStep('details')
-    else if (step === 'provisioning') setStep('review')
-  }, [step])
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setError(null)
+    if (step < 3) {
+      setStep(step + 1)
+      return
+    }
+    if (!workspace) return
     setLoading(true)
     try {
-      // Atomic provisioning: organization + owner membership + store + assignment
-      const { error: rpcError } = await supabase.rpc('create_organization_with_store', {
-        organization_name: businessName.trim(),
-        organization_slug: businessSlug.trim().toLowerCase(),
-        store_name: `${businessName.trim()} Main Branch`,
-        store_code: `${businessSlug.trim().toLowerCase()}-01`,
-        owner_email: '', // filled from session by server
-        modules: selectedModules,
-        industry,
-        gstin: gstin.trim() || null,
-        tax_enabled: taxEnabled,
-      })
-      if (rpcError) throw rpcError
-      
-      // Persist onboarding completion data for dashboard integration (survives page reload via replace: true)
-      if (typeof localStorage !== 'undefined') {
-        try {
-          localStorage.setItem('shopos.onboarding-complete', JSON.stringify({
-            industry,
-            enabledModules: selectedModules,
-            timestamp: Date.now(),
-          }))
-        } catch {
-          // ignore storage errors
-        }
-      }
-      
-      setStep('done')
-    } catch (err: any) {
-      setError(err?.message ?? t(locale, 'state.error'))
-      setStep('review')
-    } finally {
+      const id = await provisionWorkspace(input)
+      workspace.refresh(id)
+      navigate('/dashboard')
+    } catch {
+      setError('Unable to provision this workspace. Check your details and choose a unique business slug.')
       setLoading(false)
     }
   }
 
-  if (step === 'done') {
-    return (
-      <div className="flex items-center justify-center min-h-screen bg-[var(--udbhav-backgroundSecondary,#fafafa)] p-4">
-        <div className="rounded-lg border border-[var(--udbhav-border,#e7e5e4)] bg-[var(--udbhav-surface,#ffffff)] p-6 shadow-md text-center">
-          <StatusBadge tone="success" label="Workspace provisioned" />
-          <h2 className="mt-4 text-base font-semibold" style={{ color: 'var(--udbhav-foreground,#1c1917)' }}>
-            {businessName} is ready
-          </h2>
-          <p className="text-sm text-[var(--udbhav-foregroundSecondary,#57534e)] mt-1">
-            Trial activated via E15 entitlement contract. Modules: {selectedModules.join(', ')}.
-          </p>
-          <Button variant="primary" onClick={() => navigate('/dashboard', { replace: true })}>
-            Go to dashboard
-          </Button>
-        </div>
+  return (
+    <form className="max-w-xl mx-auto space-y-5" onSubmit={submit} aria-busy={loading}>
+      <div>
+        <p className="text-sm">Step {step + 1} of {steps.length}</p>
+        <h1 ref={heading} tabIndex={-1} className="text-xl font-semibold">{steps[step]}</h1>
       </div>
-    )
-  }
-
-  const isLoading = step === 'provisioning' || loading
-
-  return (
-    <div className="max-w-xl mx-auto p-4 sm:p-6">
-      {isLoading ? (
-        <StatePanel kind="loading" title={t(locale, 'state.loading')} />
-      ) : (
-        <form onSubmit={handleSubmit} className="space-y-5">
-          {step === 'industry' && (
-            <>
-              <h2 className="text-xl font-semibold" style={{ color: 'var(--udbhav-foreground,#1c1917)' }}>
-                Select your industry
-              </h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {INDUSTRIES.map((ind) => (
-                  <Button
-                    key={ind.id}
-                    variant={industry === ind.id ? 'primary' : 'ghost'}
-                    size="sm"
-                    fullWidth
-                    onClick={() => setIndustry(ind.id)}
-                  >
-                    {ind.label}
-                  </Button>
-                ))}
-              </div>
-              {error && <p className="text-xs text-[var(--udbhav-error,#dc2626)]">{error}</p>}
-            </>
-          )}
-          {step === 'modules' && (
-            <>
-              <h2 className="text-xl font-semibold" style={{ color: 'var(--udbhav-foreground,#1c1917)' }}>
-                Enable modules
-              </h2>
-              <p className="text-sm text-[var(--udbhav-foregroundSecondary,#57534e)]">
-                Select the modules your business needs. These map to shared engines (E04–E18).
-              </p>
-              <div className="space-y-2">
-                {ALL_MODULES.map((m) => (
-                  <label key={m.id} className="flex items-center gap-3 p-3 rounded-md border border-[var(--udbhav-border,#e7e5e4)] bg-[var(--udbhav-surface,#ffffff)] cursor-pointer hover:bg-[var(--udbhav-surfaceHover,#f5f5f4)]">
-                    <input
-                      type="checkbox"
-                      checked={selectedModules.includes(m.id)}
-                      onChange={(e) => {
-                        const next = e.currentTarget.checked
-                          ? [...selectedModules, m.id]
-                          : selectedModules.filter((id) => id !== m.id)
-                        setSelectedModules(next)
-                      }}
-                    />
-                    <span>{m.label}</span>
-                    {defaultModules.includes(m.id) && (
-                      <StatusBadge tone="info" label="Default" className="text-[10px]" />
-                    )}
-                  </label>
-                ))}
-              </div>
-              {error && <p className="text-xs text-[var(--udbhav-error,#dc2626)]">{error}</p>}
-            </>
-          )}
-          {step === 'details' && (
-            <>
-              <h2 className="text-xl font-semibold" style={{ color: 'var(--udbhav-foreground,#1c1917)' }}>
-                Business details
-              </h2>
-              <TextField
-                label="Business name"
-                required
-                value={businessName}
-                onChange={(e) => setBusinessName(e.currentTarget.value)}
-              />
-              <TextField
-                label="Business slug (URL-friendly)"
-                hint="e.g. apex-general-store"
-                required
-                value={businessSlug}
-                onChange={(e) => setBusinessSlug(e.currentTarget.value)}
-              />
-              <TextField
-                label="GSTIN (optional)"
-                hint="15-character GST registration number"
-                value={gstin}
-                onChange={(e) => setGstin(e.currentTarget.value)}
-              />
-              <div className="flex items-center gap-2">
-                <input
-                  id="tax-enabled"
-                  type="checkbox"
-                  checked={taxEnabled}
-                  onChange={(e) => setTaxEnabled(e.currentTarget.checked)}
-                />
-                <label htmlFor="tax-enabled" className="text-sm">
-                  Enable GST / tax calculations
-                </label>
-              </div>
-              {error && <p className="text-xs text-[var(--udbhav-error,#dc2626)]">{error}</p>}
-            </>
-          )}
-          {step === 'review' && (
-            <>
-              <h2 className="text-xl font-semibold" style={{ color: 'var(--udbhav-foreground,#1c1917)' }}>
-                Review & provision
-              </h2>
-              <DataTableReview
-                rows={[
-                  { label: 'Industry', value: INDUSTRIES.find((i) => i.id === industry)?.label ?? industry },
-                  { label: 'Modules', value: selectedModules.join(', ') },
-                  { label: 'Business name', value: businessName },
-                  { label: 'Slug', value: businessSlug },
-                  { label: 'GST', value: taxEnabled ? 'Enabled' : 'Disabled' },
-                  { label: 'GSTIN', value: gstin || '—' },
-                ]}
-              />
-              {error && <p className="text-xs text-[var(--udbhav-error,#dc2626)]">{error}</p>}
-            </>
-          )}
-          <div className="flex justify-between pt-4">
-            {step !== 'industry' && (
-              <Button variant="ghost" size="sm" onClick={back} disabled={isLoading}>
-                Back
-              </Button>
-            )}
-            {step === 'review' ? (
-              <Button variant="primary" onClick={next} disabled={isLoading || !businessName || !businessSlug}>
-                Provision workspace
-              </Button>
-            ) : (
-              <Button variant="primary" onClick={next} disabled={isLoading}>
-                Continue
-              </Button>
-            )}
-          </div>
-        </form>
-      )}
-    </div>
-  )
-}
-
-function DataTableReview({ rows }: { rows: { label: string; value: string }[] }) {
-  return (
-    <div className="space-y-2">
-      {rows.map((r) => (
-        <div key={r.label} className="flex justify-between text-sm border-b pb-2">
-          <span className="text-[var(--udbhav-foregroundSecondary,#57534e)]">{r.label}</span>
-          <span className="font-medium" style={{ color: 'var(--udbhav-foreground,#1c1917)' }}>
-            {r.value}
-          </span>
+      {step === 0 && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {INDUSTRIES.map(item => (
+            <Button key={item.id} variant={industry === item.id ? 'primary' : 'secondary'}
+              aria-pressed={industry === item.id} onClick={() => {
+                if (industry !== item.id) setSelected(item.modules)
+                setIndustry(item.id)
+              }}>{item.label}</Button>
+          ))}
         </div>
-      ))}
-    </div>
+      )}
+      {step === 1 && (
+        <div className="space-y-2">
+          <p className="text-sm">Purchasing requires stock. Stock requires catalogue. Appointment scheduling requires CRM.
+            {['mobile', 'grocery', 'restaurant'].includes(industry) && ' Billing requires stock for this industry.'}</p>
+          {ALL_MODULES.map(item => {
+            const required = resolveModules(selected.filter(id => id !== item.id), industry).includes(item.id)
+            return (
+              <label key={item.id} className="flex flex-wrap items-center gap-2 p-3 rounded-md border border-[var(--udbhav-border)]">
+                <input type="checkbox" checked={modules.includes(item.id)} disabled={required}
+                  onChange={() => setSelected(toggle(selected, item.id))} />
+                {item.label}
+                {required ? <StatusBadge tone="info" label="Required" />
+                  : preset?.modules.includes(item.id) && <StatusBadge tone="info" label="Default" />}
+              </label>
+            )
+          })}
+        </div>
+      )}
+      {step === 2 && (
+        <>
+          <TextField label="Business name" required value={businessName} onChange={e => setBusinessName(e.target.value)} />
+          <TextField label="Business slug (URL-friendly)" hint="e.g. apex-general-store" required
+            pattern="[a-z0-9]+(-[a-z0-9]+)*" value={businessSlug} onChange={e => setBusinessSlug(e.target.value.toLowerCase())} />
+          <TextField label="Branch name" required value={storeName} onChange={e => setStoreName(e.target.value)} />
+          <TextField label="Owner name" value={ownerName} onChange={e => setOwnerName(e.target.value)} />
+          <TextField label="Business phone" type="tel" value={phone} error={phoneError} onChange={e => setPhone(e.target.value)} />
+          <TextField label="Address" value={address} onChange={e => setAddress(e.target.value)} />
+          <label className="flex gap-2 items-center min-h-11">
+            <input type="checkbox" checked={taxEnabled} onChange={e => setTaxEnabled(e.target.checked)} />
+            Enable GST / tax calculations
+          </label>
+          {taxEnabled && (
+            <>
+              <TextField label="GSTIN" hint="15-character GST registration number" required value={gstin}
+                error={gstError} onChange={e => setGstin(e.target.value.toUpperCase())} />
+              <SelectField label="Price tax mode" value={priceTaxMode}
+                options={[{ value: 'inclusive', label: 'Tax inclusive' }, { value: 'exclusive', label: 'Tax exclusive' }]}
+                onChange={e => setPriceTaxMode(e.target.value === 'inclusive' ? 'inclusive' : 'exclusive')} />
+            </>
+          )}
+          <TextField label="Invoice prefix" required pattern="[A-Z0-9\\-]+" value={invoicePrefix}
+            onChange={e => setInvoicePrefix(e.target.value.toUpperCase())} />
+          <fieldset>
+            <legend>Payment methods (INR)</legend>
+            <div className="flex flex-wrap gap-3">
+              {payments.map(([value, label]) => (
+                <label key={value} className="flex gap-2 items-center min-h-11">
+                  <input type="checkbox" checked={paymentMethods.includes(value)}
+                    onChange={() => setPaymentMethods(toggle(paymentMethods, value))} />
+                  {label}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        </>
+      )}
+      {step === 3 && (
+        <dl className="space-y-3">
+          {[
+            ['Industry', preset?.label],
+            ['Modules', ALL_MODULES.filter(item => modules.includes(item.id)).map(item => item.label).join(', ')],
+            ['Business name', input.businessName], ['Slug', input.businessSlug], ['Branch name', input.storeName],
+            ['Owner', input.ownerName], ['Phone', input.phone], ['Address', input.address],
+            ['GST', taxEnabled ? input.gstin + ' · ' + priceTaxMode : 'Disabled'],
+            ['Invoice prefix', input.invoicePrefix], ['Payment methods (INR)', paymentMethods.join(', ')],
+          ].map(([label, value]) => (
+            <div key={label} className="grid grid-cols-2 gap-2 text-sm">
+              <dt>{label}</dt><dd className="font-medium">{value || '—'}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {error && <p role="alert">{error}</p>}
+      <div className="flex flex-wrap gap-3 justify-between">
+        {step > 0 && <Button variant="ghost" onClick={() => { setError(''); setStep(step - 1) }} disabled={loading}>Back</Button>}
+        <Button type="submit" loading={loading} loadingText="Provisioning workspace…"
+          disabled={!industry || (step === 1 && !modules.length)}>
+          {step === 3 ? 'Provision workspace' : 'Continue'}
+        </Button>
+      </div>
+    </form>
   )
 }

@@ -127,3 +127,34 @@ describe('D02 — Shared UI primitives (accessibility & keyboard interaction)', 
     expect(screen.getByRole('alert')).toHaveTextContent('Failed')
   })
 })
+
+describe('D04 — keyboard access', () => {
+  it('retains an enabled tab stop when the selected tab becomes disabled', () => {
+    const onChange = vi.fn()
+    render(<Tabs ariaLabel="Sections" activeId="a" onChange={onChange} items={[
+      { id: 'a', label: 'Sales', content: 'Disabled', disabled: true },
+      { id: 'b', label: 'Items', content: 'Rice' },
+      { id: 'c', label: 'Stock', content: '10' },
+    ]} />)
+    const items = screen.getByRole('tab', { name: 'Items' })
+    expect(items.tabIndex).toBe(0)
+    expect(screen.getByRole('tabpanel', { name: 'Items' }).tabIndex).toBe(0)
+    fireEvent.keyDown(items, { key: 'ArrowLeft' })
+    expect(onChange).toHaveBeenCalledWith('c')
+    expect(screen.getByRole('tab', { name: 'Stock' })).toHaveFocus()
+  })
+
+  it('activates rows by keyboard without intercepting nested key presses', () => {
+    const onRowClick = vi.fn()
+    render(<DataTable caption="Items" columns={[
+      { key: 'sku', header: 'Item', render: (sku: string) => <button>{sku}</button> },
+    ]} rows={['Rice']} getRowKey={String} onRowClick={onRowClick} />)
+    const row = screen.getByRole('row', { name: 'Rice' })
+    expect(row.tabIndex).toBe(0)
+    fireEvent.keyDown(row, { key: 'Enter' })
+    fireEvent.keyDown(row, { key: ' ' })
+    fireEvent.keyDown(screen.getByRole('button'), { key: 'Enter' })
+    expect(onRowClick).toHaveBeenCalledTimes(2)
+    expect(onRowClick).toHaveBeenCalledWith('Rice')
+  })
+})
