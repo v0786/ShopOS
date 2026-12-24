@@ -115,7 +115,7 @@ export function PharmacyRoute({ locale }: { locale: Locale }) {
   const organization = workspace.organization
   const access = workspace.access
 
-  const tabs = [
+  const tabs: { id: 'medicines' | 'prescriptions' | 'stock'; label: string }[] = [
     { id: 'medicines', label: t(locale, 'pharmacy.tabMedicines') },
     { id: 'prescriptions', label: t(locale, 'pharmacy.tabPrescriptions') },
     { id: 'stock', label: t(locale, 'pharmacy.tabStock') },
