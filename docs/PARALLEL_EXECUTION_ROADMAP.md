@@ -1,5 +1,9 @@
 # UDBHAV.AI / ShopOS — parallel AI execution roadmap
 
+**Status: APPROVED FOR FUTURE EXECUTION — DEFERRED.**
+
+Owner priority, 2026-12-24: complete all remaining currently approved ShopOS phases under the existing canonical task board and implementation plan first. Do not start roadmap-only implementation or interrupt current development for the new roadmap audit. After QA and verified remote commits, report completion and await explicit owner authorization to activate this roadmap. Existing safety, compliance and production gates remain mandatory.
+
 Owner-approved direction, 2026-12-24. UDBHAV.AI is the parent brand; ShopOS is its first product. This is a target catalogue, not verified unfinished work. Preserve existing code, React/Vite stack, E01–E18 contracts, canonical task IDs and docs/tasks.md. Reconcile with the forensic audit before creating tasks. Existing Z00 shared-backend gate remains until verified or explicitly revised; planning and QA can overlap. Do not reset data or rebuild verified features.
 
 ## Domain architecture
@@ -50,4 +54,4 @@ Report: wave, verified progress, task IDs, files, actual passed/failed/skipped t
 
 ## Startup instruction
 
-Read AGENTS.md, this roadmap, docs/implementation-plan.md and docs/tasks.md. Perform the forensic audit first; reconcile evidence and dependencies; dispatch eligible tasks to the existing team. Do not implement during the audit-only stage. Once audit is accepted, continue approved work without routine per-task approval.
+Until explicitly activated, follow AGENTS.md and the existing docs/implementation-plan.md and docs/tasks.md; this roadmap is reference-only. After existing phases are completed and the owner authorizes activation, perform the forensic audit; reconcile evidence and dependencies; dispatch eligible tasks to the existing team. Do not implement during the audit-only stage. Once audit is accepted, continue approved work without routine per-task approval.
