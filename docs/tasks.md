@@ -10,6 +10,24 @@ Canonical roadmap: [implementation-plan.md](implementation-plan.md). [Phase play
 
 Each task has a planned owner role and acceptance condition; before implementation, record actual agent, precise files/table ownership, contracts, test commands, evidence link and blocker in the task record (or linked issue) using the template at the end. Do not mark tasks DONE based on code existence.
 
+## Owner-approved easiest-ready scheduling (2026-12-24)
+
+Ranked snapshot: 44 remaining parents (52/96 DONE, 6 IN_PROGRESS, 38 TODO). Recheck actual status before dispatch. This is a priority overlay, not a replacement task board.
+
+| Difficulty | Ranked IDs (left to right) |
+|---|---|
+| Very easy (1–9) | G01, G02, G03, R01, S02, I02, C01, PH01, DEP01 |
+| Easy (10–18) | L01, M01, L02, PH02, C02, I01, C04, PH05, I03 |
+| Medium (19–29) | G04, M02, R02, R03, M03, L03, C03, PH03, S04, L04, M04 |
+| Hard (30–38) | R04, S05, PH04, C05, R05, PH06, S06, I04, I05 |
+| Release gates (39–44) | Q04, Q05, Q06, DEP02, DEP03, DEP04 |
+
+Select the easiest eligible unfinished task. Canonical dependencies, contracts, exclusive file ownership and approvals override rank (C03 before C04, PH04 before PH05, DEP03 before DEP04). Reassess effort from actual code; prioritize existing implementations and dependency-unblocking work without starving critical-path tasks. Split large parents into stable child slices targeting 2–5 minutes where practical, not guaranteed deadlines. Do not weaken acceptance.
+
+Assign up to two independent frontend/backend implementers while QA validates prior integrated work. Begin with eligible grocery verification and mobile/salon/restaurant tasks. Orchestrator prepares provider, compliance and staging decisions in parallel; AI cannot grant owner or regulatory approval. Continue independent work when blocked. Reuse shared engines and existing handoff records; avoid repeated full scans.
+
+Every completed task requires independent QA, required regression, docs and agent memory updates, commit and push main, remote verification, then DONE and dependent-task unlock. No force pushes or false completion. The UDBHAV.AI expansion roadmap remains DEFERRED until existing phases finish and owner explicitly activates it.
+
 ## P00 — One shared backend gate (cross-workstream, counted once)
 
 Canonical backend tasks remain owned by P01/P03/P04/P05 and P13/P15 subsets. See [Phase 0](phases/P00-shared-backend.md). Backend-only acceptance uses real API/RPC, not industry UI. Z00 is a single parent gate; no duplication.
