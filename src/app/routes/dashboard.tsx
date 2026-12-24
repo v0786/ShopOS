@@ -84,9 +84,12 @@ function BranchReport({ locale, organizationId, storeId, days, moduleId, modules
   }, [organizationId, storeId, days, query, key])
 
   const data = response?.key === key ? response.data : undefined
-  const actions = ALL_MODULES.filter(item => modules.includes(item.id) && data?.actions.includes(item.id))
-  const selected = actions.find(item => item.id === moduleId)
-  const results = data?.results.filter(result => modules.includes(result.module) && (!moduleId || result.module === moduleId))
+  // Use workspace modules directly for selected so it's reliable regardless of RPC response timing
+  const selected = modules.includes(moduleId) ? ALL_MODULES.find(item => item.id === moduleId) : undefined
+  // actions for Quick actions bar - filter ALL_MODULES by what's in the workspace modules
+  const actions = ALL_MODULES.filter(item => modules.includes(item.id))
+  // results from dashboard RPC - fallback to empty array
+  const results = data?.results ?? []
   const retry = () => reload(n => n + 1)
   return (
     <div className="space-y-4">
