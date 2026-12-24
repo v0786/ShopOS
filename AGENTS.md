@@ -50,3 +50,8 @@ NEXT: next approved task. FIX: current failure. QA: validate. BUILD: build. STAT
 ## Current delivery governance
 Owner-approved dependency-driven delivery: workstreams are not sequential gates. Start any in-scope task with satisfied dependencies, agreed contracts and exclusive file ownership. Contract-dependent UI may use typed test fixtures while backend implementation proceeds; integrated acceptance requires real services. QA is continuous. No per-phase approval is required for ordinary in-scope tasks. Scope changes, destructive/data-risk actions and production release still require owner approval.
 Canonical workstream IDs and dependencies: docs/implementation-plan.md. Historical phase numbering is superseded.
+
+## Udbhav parent platform and parallel roadmap (owner-approved)
+- UDBHAV.AI is the parent company/brand; ShopOS is the first product. Read [parallel AI execution roadmap](docs/PARALLEL_EXECUTION_ROADMAP.md) at startup alongside existing fast context and canonical task board.
+- First perform the requested audit-only reconciliation; do not implement during that audit. Map roadmap candidates to existing task IDs and preserve verified functionality and Z00 gate. After audit acceptance, schedule independent ready tasks across workstreams with agreed contracts and exclusive ownership.
+- For every completed task, orchestrator must verify QA, update documentation and agent memory, commit and push main, and verify remote commit before DONE or advancing dependent work. Failed push is not completion. Keep existing provider, pricing, compliance and production approval gates; final UI theme remains deferred.
