@@ -126,3 +126,26 @@ The owner approved test cases for GST/non-GST with inclusive/exclusive prices, i
 - Accepted by the owner on 2026-12-23 for P08. Keep D-007 uniqueness per organization across branches. Record the shop's warranty term when a device is sold and retain the original sale and return history.
 - A repair needs a customer-approved estimate and an assigned technician before work starts or parts are used. Track the handover at delivery. Record approval evidence without collecting unlock credentials.
 - Stock, payment, tax and customer/file access continue to follow D-007 through D-010. An estimate alone never posts a payment. No live provider or production action is included.
+
+## D-013 — Subscription payment provider: Cashfree (owner, 2026-12-24)
+
+- **Status:** Accepted (owner decision via orchestrator question, 2026-12-24).
+- **Decision:** Cashfree is the approved subscription payment provider for the launch path (three-month trial + Startup ₹5,988/year plus GST). The review at `docs/implementation/S02-payment-provider-decision-review.md` recommended Razorpay (documented historical adapter); the owner chose Cashfree instead. No Cashfree code, credentials or hosted calls exist in the repository; S04 must implement the sandbox adapter on the current E15/E18 contracts (server-calculated paise, HMAC/webhook verification with dedupe, idempotent capture) before any real-money integration.
+- **Remaining S02 gate:** settlement, confirmation, renewal, tax and refund policy details are proposed as documented defaults in `docs/billing.md` (annual renewal, configurable grace, admin-only refunds bounded by captured balance with GST credit notes, 18% GST from billing snapshots) and need explicit owner confirmation before S02 is marked DONE.
+- **Follow-up:** orchestrator to prepare the Cashfree sandbox adapter contract for S04 once staging (D-014) exists.
+
+## D-014 — Staging stack: Supabase + Vercel (owner, 2026-12-24)
+
+- **Status:** Accepted (owner decision, 2026-12-24).
+- **Decision:** Isolated staging uses Supabase (hosted) + Vercel, matching the repository target and existing CI. The owner creates both staging projects; provisioning steps, least-privilege rules and the acceptance checklist are recorded in `docs/implementation/DEP01-staging-checklist.md`. Staging receives the full additive migration chain and synthetic data only. DEP01 remains open until the owner-created staging environment is verified per the checklist; no production system exists or may be touched.
+
+## D-015 — Clinic and pharmacy regulatory scope confirmed (owner, 2026-12-24)
+
+- **Status:** Accepted (owner decision, 2026-12-24).
+- **Decision:** The owner confirmed the regulatory scope exactly as documented: Clinic — India DPDP Act 2023 + clinical establishment/medical records rules, retention default 7 years, telemedicine/AI diagnosis out of scope (`docs/implementation/P10-clinic-c01-privacy-design.md`); Pharmacy — Drugs and Cosmetics Act 1940 / Rules 1945 (Schedule H/H1/X controls), retention default 2 years from dispensing, e-pharmacy out of scope, production activation default OFF until licence verification (`docs/implementation/P17-pharmacy-ph01-privacy-design.md`). C01 and PH01 design gates are therefore cleared; C02/PH02 implementation proceeds with synthetic data only. QA acknowledgment is sequential (single-device harness; no independent worker claimed), disclosed per protocol.
+- **Boundary:** production activation of clinic/pharmacy regulated workflows remains a separate owner gate; no compliance claim is made by this decision.
+
+## D-016 — Messaging/OTP: sandbox retained (owner, 2026-12-24)
+
+- **Status:** Accepted (owner decision, 2026-12-24).
+- **Decision:** Live messaging channels (WhatsApp/SMS/email) and OTP are deferred; the E13 sandbox adapter remains the only delivery mode and no real messages may be sent without a later explicit owner approval plus staging verification (I05). OTP stays unimplemented; authentication remains Supabase Auth email/password (E01). The review at `docs/implementation/I02-adapter-review.md` records the channel options for the future launch decision. I02 (adapter review) is complete on this basis.

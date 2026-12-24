@@ -2,8 +2,8 @@
 
 **Task:** C01 — Clinic privacy and consent design  
 **Phase:** P10 — Clinic  
-**Status:** Proposed (design document; owner/qualified privacy review required before clinical workflows activate)  
-**Date:** 2026-12-23  
+**Status:** **CONFIRMED** — owner confirmed the regulatory scope as documented on 2026-12-24 ([D-015](../agent-system/DECISIONS.md)): India DPDP Act 2023 + clinical establishment/medical records rules, retention default 7 years, telemedicine/AI diagnosis out of scope. QA acknowledgment is sequential (single-device harness; disclosed). Production activation of regulated clinical workflows remains a separate owner gate.  
+**Date:** 2026-12-23 (confirmed 2026-12-24)  
 **Dependencies:** F02, A03, E16, E17, Z00 (all complete)
 
 ## 1. Purpose and boundary
@@ -119,4 +119,4 @@ Until this decision is recorded, C01 remains "proposed" and clinic workflows rem
 | Clinical role matrix (owner/admin, doctor, receptionist, staff) | Product | 2026-12-23 | Proposed |
 | Consent captured per patient, append-only, withdrawable | Product | 2026-12-23 | Proposed |
 | Clinical records segregated from CRM; separate RLS tables | Backend | 2026-12-23 | Proposed |
-| Regulatory scope / applicable law confirmed | Owner + advisor | — | **OPEN (blocks C01 DONE)** |
+| Regulatory scope / applicable law confirmed | Owner | 2026-12-24 | **CONFIRMED as documented (D-015)** |

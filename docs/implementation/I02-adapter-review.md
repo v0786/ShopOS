@@ -2,7 +2,7 @@
 
 **Task:** I02 — Messaging/payment/OTP adapter review
 **Phase:** P14 — Integrations and offline
-**Status:** Review prepared for owner approval (AI cannot grant provider approval or send real messages)
+**Status:** **Decision RECORDED** — owner chose "keep sandbox for now" (2026-12-24, [D-016](../agent-system/DECISIONS.md)). Live channels and OTP deferred; I02 complete on this basis. No real messages may be sent without later explicit owner approval + staging verification (I05).
 **Date:** 2026-12-24
 **Dependencies:** E13 (DONE), E18 (DONE), Z00 (DONE)
 
@@ -29,10 +29,10 @@
 
 | Candidate | Notes | Owner decision |
 |---|---|---|
-| WhatsApp Cloud API (Meta) | Official Business API; template approval required; per-conversation pricing | PENDING |
-| SMS aggregator (e.g. MSG91, Twilio) | DLT registration required in India for transactional/promotional SMS; per-SMS pricing | PENDING |
-| Email (Resend/SES/SMTP) | Cheapest; good for invoices/receipts; no OTP-grade delivery guarantees | PENDING |
-| Keep sandbox only | Zero cost/risk; blocks real reminders and OTP | PENDING (default until decided) |
+| WhatsApp Cloud API (Meta) | Official Business API; template approval required; per-conversation pricing | Deferred |
+| SMS aggregator (e.g. MSG91, Twilio) | DLT registration required in India for transactional/promotional SMS; per-SMS pricing | Deferred |
+| Email (Resend/SES/SMTP) | Cheapest; good for invoices/receipts; no OTP-grade delivery guarantees | Deferred |
+| Keep sandbox only | Zero cost/risk; blocks real reminders and OTP | **CHOSEN (owner, 2026-12-24)** |
 
 Required for any live channel (all PENDING owner input):
 1. Provider account + KYC/business verification.

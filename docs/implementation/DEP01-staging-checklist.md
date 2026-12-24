@@ -2,7 +2,7 @@
 
 **Task:** DEP01 — Staging environment and deployment checklist
 **Phase:** P16 — Deployment and production
-**Status:** Checklist prepared; staging provisioning is an owner gate (hosting account + credentials)
+**Status:** Stack **approved by owner: Supabase + Vercel** (2026-12-24, [D-014](../agent-system/DECISIONS.md)). Owner creates the isolated staging projects; DEP01 stays open until the checklist in §4 is verified against the real staging environment.
 **Date:** 2026-12-24
 **Dependencies:** F05 (DONE — CI), DB01 (DONE — schema contracts), Z00 (DONE)
 

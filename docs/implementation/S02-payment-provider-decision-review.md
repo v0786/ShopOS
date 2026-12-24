@@ -2,7 +2,7 @@
 
 **Task:** S02 — Provider and activation decision
 **Phase:** P13 — Subscription and entitlements (E15)
-**Status:** Decision prepared for owner approval (AI cannot grant owner approval)
+**Status:** Provider decision RECORDED — owner approved **Cashfree** (2026-12-24, [D-013](../agent-system/DECISIONS.md)). Remaining policy confirmations (settlement, confirmation, renewal, tax, refund) pending; S02 not yet DONE.
 **Date:** 2026-12-24
 **Dependencies:** S01 (DONE), E08A (DONE), Z00 (DONE)
 
@@ -81,7 +81,7 @@ Option B only if the owner has an existing Cashfree account/terms.
 
 | # | Decision | Recommendation | Owner answer |
 |---|----------|----------------|--------------|
-| 1 | Provider for subscription checkout | Razorpay (reimplement documented adapter on current contracts) | PENDING |
+| 1 | Provider for subscription checkout | Razorpay (reimplement documented adapter on current contracts) | **Cashfree** (owner, 2026-12-24; D-013). Note: the review recommended Razorpay for its documented design; the owner chose Cashfree. S04 must design the Cashfree sandbox adapter on the same verified contract (server-calculated paise, HMAC/webhook verification with dedupe, idempotent capture) — the documented Razorpay flow in `docs/billing.md` remains the reference pattern. |
 | 2 | Settlement policy (T+ settlements, bank, fee acceptance) | Confirm current Razorpay pricing/terms | PENDING |
 | 3 | Confirmation policy (HMAC verify + server-side fetch + webhook dedupe) | As documented in `docs/billing.md` §Payment and invoice lifecycle | PENDING |
 | 4 | Renewal policy (annual, grace period length, expiry behavior) | Annual renewal; grace configurable; expiry removes paid access, preserves business rows (already implemented in S03) | PENDING |

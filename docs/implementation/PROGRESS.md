@@ -111,4 +111,12 @@ The [D04 accessibility review](D04.md) covers the dashboard shell, form controls
 - **Translations**: `menu.*` keys added for en/hi/mr
 - **UI**: MenuCatalogue (DataTable), MenuItemCard (modifier selection), ModifierSelector, MenuCategoryPicker, StockReceiptForm
 - **Integration**: `/restaurant` route wired in `App.tsx` WorkspaceRoute; added to Sidebar navigation under Restaurant industry
-- **Status (2026-12-24)**: backend verified — `receiveRestaurantStock` fixed from the same broken 4-arg receipt call to the real E05A contract; `src/data/restaurant.test.ts` (4 tests) covers getMenuItems joins/availability/category filter, menu RLS matrix, batch-tracked ingredient receipt and cross-tenant denial. Remaining for R01 DONE: production menu read path (trusted RPC or PostgREST-compatible query) + route data wiring. Full workflow acceptance is R05 after R02–R04.
+- **Status (2026-12-24)**: **R01 DONE** — backend verified (`receiveRestaurantStock` fixed to the real E05A 9-arg contract) and the production menu read path is live: `RestaurantRoute` now calls `getMenuItems` through the Supabase dbClient bridge with loading/error/empty states and workspace-change refresh (commit `93b83fd`); `src/data/restaurant.test.ts` (7 tests) covers menu read-back with modifiers/recipe units, category filter, cross-tenant denial, unavailable/other-branch hiding, batch/expiry ingredient receipt, documented defaults + supplier resolution, and idempotent replay + tamper rejection. Full workflow acceptance is R05 after R02–R04.
+
+## Owner decisions recorded · 2026-12-24
+
+- **D-013** Subscription payment provider: **Cashfree** (owner). S02 IN_PROGRESS pending settlement/confirmation/renewal/tax/refund policy confirmations; S04 sandbox adapter to be designed on current E15/E18 contracts.
+- **D-014** Staging stack: **Supabase + Vercel** (owner). DEP01 IN_PROGRESS until the owner-created staging environment is verified against the checklist.
+- **D-015** Clinic (DPDP Act 2023 + clinical records rules, 7-year retention) and pharmacy (Drugs & Cosmetics Act/Rules, Schedule H/H1/X, 2-year retention, activation OFF) regulatory scopes **confirmed as documented** → C01 and PH01 DONE; C02/PH02 proceed with synthetic data only.
+- **D-016** Messaging/OTP: **sandbox retained** (owner) → I02 DONE; live channels and OTP deferred to a future launch decision; no real sends without approval + I05 verification.
+- Also this session: salon `Tabs` import bug fixed (`c18f93d`); industry route wiring (salon/mobile/pharmacy sidebar+gates), `useWorkspace()` context bug fix, tsconfig typecheck exclusions removed, grocery/restaurant RPC contract alignment and tests (`6ec82a5`, `93b83fd`); full suite 255/255, typecheck/lint/build clean.

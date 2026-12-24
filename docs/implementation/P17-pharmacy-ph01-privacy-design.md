@@ -2,8 +2,8 @@
 
 **Task:** PH01 — Pharmacy privacy, consent and regulatory design  
 **Phase:** P17 — Pharmacy  
-**Status:** Proposed (design document; owner/qualified pharmacy review required before regulated workflows activate)  
-**Date:** 2026-12-24  
+**Status:** **CONFIRMED** — owner confirmed the regulatory scope as documented on 2026-12-24 ([D-015](../agent-system/DECISIONS.md)): Drugs and Cosmetics Act 1940 / Rules 1945 (Schedule H/H1/X controls), retention default 2 years from dispensing, e-pharmacy out of scope, production activation default OFF until licence verification. QA acknowledgment is sequential (single-device harness; disclosed). Synthetic data only for development/testing.  
+**Date:** 2026-12-24 (confirmed same day)  
 **Dependencies:** F02, A03, E16, E17, Z00 (all complete)
 
 ## 1. Purpose and boundary
@@ -130,4 +130,4 @@ Until this decision is recorded, PH01 remains "proposed" and pharmacy workflows 
 | Consent captured per customer, append-only, withdrawable | Product | 2026-12-24 | Proposed |
 | Prescription/dispensing records segregated from CRM; separate RLS tables | Backend | 2026-12-24 | Proposed |
 | Production activation default OFF until compliance verified | Security | 2026-12-24 | Proposed |
-| Regulatory scope / applicable law confirmed | Owner + advisor | — | **OPEN (blocks PH01 DONE)** |
+| Regulatory scope / applicable law confirmed | Owner | 2026-12-24 | **CONFIRMED as documented (D-015)** |
