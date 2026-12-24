@@ -28,11 +28,11 @@ async function requireAuth(): Promise<string> {
 /** Supabase-backed DbClient: routes RPC calls and simple table selects. */
 function supabaseDb(): DbClient {
   return {
-    query: async <T = any>(sql: string, params?: any[]) => {
+    query: async (sql: string, params?: any[]) => {
+      const positional: any[] = params ?? []
       const rpcMatch = sql.match(/SELECT\s+public\.([a-z_]+)\s*\(/)
       if (rpcMatch) {
         const fn = rpcMatch[1]
-        const positional: any[] = params ?? []
         const pNames = sql.match(/p_[a-z_]+/g) ?? []
         const named: Record<string, any> = {}
         pNames.forEach((name, i) => { if (i < positional.length) named[name] = positional[i] })

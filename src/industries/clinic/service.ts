@@ -10,6 +10,7 @@ import type { DbClient } from '../../modules/scheduling/service'
 import type {
   ClinicPatient,
   ClinicPatientInput,
+  ClinicPatientConsent,
   ClinicDoctor,
   ClinicDoctorInput,
   ClinicVisit,
@@ -18,6 +19,7 @@ import type {
   ClinicPrescriptionInput,
   ClinicQueueEntry,
   ClinicDashboardStats,
+  ConsentType,
 } from './types'
 
 function requireActor(actorId: string | null | undefined): string {
@@ -36,7 +38,7 @@ export async function listClinicPatients(
   storeId: string,
 ): Promise<ClinicPatient[]> {
   requireActor(actorId)
-  const { rows } = await db.query<ClinicPatient[]>(
+  const { rows } = await db.query<ClinicPatient>(
     `SELECT id, organization_id AS "organizationId", store_id AS "storeId",
             customer_id AS "customerId", name, phone, email,
             date_of_birth AS "dateOfBirth", gender, address,
@@ -63,7 +65,7 @@ export async function createClinicPatient(
   if (!input.name || !input.name.trim()) {
     throw new Error('Patient name is required')
   }
-  const { rows } = await db.query<ClinicPatient[]>(
+  const { rows } = await db.query<ClinicPatient>(
     `INSERT INTO public.clinic_patients (
        organization_id, store_id, name, phone, email, date_of_birth, gender,
        address, emergency_contact_name, emergency_contact_phone
@@ -116,7 +118,7 @@ export async function listPatientConsent(
   patientId: string,
 ): Promise<ClinicPatientConsent[]> {
   requireActor(actorId)
-  const { rows } = await db.query<ClinicPatientConsent[]>(
+  const { rows } = await db.query<ClinicPatientConsent>(
     `SELECT id, organization_id AS "organizationId", patient_id AS "patientId",
             consent_type AS "consentType", granted, granted_at AS "grantedAt",
             withdrawn_at AS "withdrawnAt", source, version, recorded_by AS "recordedBy",
@@ -137,7 +139,7 @@ export async function recordPatientConsent(
   input: { consentType: ConsentType; granted: boolean; source?: string; version?: string },
 ): Promise<ClinicPatientConsent> {
   requireActor(actorId)
-  const { rows } = await db.query<ClinicPatientConsent[]>(
+  const { rows } = await db.query<ClinicPatientConsent>(
     `INSERT INTO public.clinic_patient_consent (
        organization_id, patient_id, consent_type, granted, source, version, recorded_by
      ) VALUES (
@@ -167,7 +169,7 @@ export async function listClinicDoctors(
   storeId: string,
 ): Promise<ClinicDoctor[]> {
   requireActor(actorId)
-  const { rows } = await db.query<ClinicDoctor[]>(
+  const { rows } = await db.query<ClinicDoctor>(
     `SELECT id, organization_id AS "organizationId", store_id AS "storeId",
             resource_id AS "resourceId", name, specialization,
             registration_number AS "registrationNumber", phone, email,
@@ -191,7 +193,7 @@ export async function createClinicDoctor(
   if (!input.name || !input.name.trim()) {
     throw new Error('Doctor name is required')
   }
-  const { rows } = await db.query<ClinicDoctor[]>(
+  const { rows } = await db.query<ClinicDoctor>(
     `INSERT INTO public.clinic_doctors (
        organization_id, store_id, resource_id, name, specialization,
        registration_number, phone, email
@@ -223,7 +225,7 @@ export async function listClinicVisits(
   storeId: string,
 ): Promise<ClinicVisit[]> {
   requireActor(actorId)
-  const { rows } = await db.query<ClinicVisit[]>(
+  const { rows } = await db.query<ClinicVisit>(
     `SELECT id, organization_id AS "organizationId", store_id AS "storeId",
             patient_id AS "patientId", doctor_id AS "doctorId",
             appointment_id AS "appointmentId", visit_date AS "visitDate",
@@ -246,7 +248,7 @@ export async function createClinicVisit(
 ): Promise<ClinicVisit> {
   requireActor(actorId)
   if (!input.patientId) throw new Error('Patient is required')
-  const { rows } = await db.query<ClinicVisit[]>(
+  const { rows } = await db.query<ClinicVisit>(
     `INSERT INTO public.clinic_visits (
        organization_id, store_id, patient_id, doctor_id, appointment_id,
        visit_date, reason, status, clinician_notes, diagnosis, created_by
@@ -282,7 +284,7 @@ export async function listClinicPrescriptions(
   storeId: string,
 ): Promise<ClinicPrescription[]> {
   requireActor(actorId)
-  const { rows } = await db.query<ClinicPrescription[]>(
+  const { rows } = await db.query<ClinicPrescription>(
     `SELECT id, organization_id AS "organizationId", store_id AS "storeId",
             visit_id AS "visitId", patient_id AS "patientId",
             doctor_id AS "doctorId", medicine_name AS "medicineName",
@@ -307,7 +309,7 @@ export async function createClinicPrescription(
   if (!input.visitId || !input.patientId || !input.doctorId || !input.medicineName) {
     throw new Error('Visit, patient, doctor and medicine are required')
   }
-  const { rows } = await db.query<ClinicPrescription[]>(
+  const { rows } = await db.query<ClinicPrescription>(
     `INSERT INTO public.clinic_prescriptions (
        organization_id, store_id, visit_id, patient_id, doctor_id,
        medicine_name, dosage, duration, instructions, created_by
@@ -341,7 +343,7 @@ export async function listClinicQueue(
   storeId: string,
 ): Promise<ClinicQueueEntry[]> {
   requireActor(actorId)
-  const { rows } = await db.query<ClinicQueueEntry[]>(
+  const { rows } = await db.query<ClinicQueueEntry>(
     `SELECT v.id, v.patient_id AS "patientId", p.name AS "patientName",
             v.doctor_id AS "doctorId", d.name AS "doctorName",
             v.appointment_id AS "appointmentId",
@@ -401,7 +403,7 @@ export async function getClinicDashboardStats(
     const count = Number(row.c)
     visitsToday += count
     if (row.status === 'completed') completedToday = count
-    else if (row.status in ('scheduled', 'in_progress')) pendingQueue += count
+    else if (['scheduled', 'in_progress'].includes(row.status)) pendingQueue += count
   }
 
   return { patientsToday, visitsToday, pendingQueue, completedToday }

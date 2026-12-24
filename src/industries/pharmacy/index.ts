@@ -1,0 +1,47 @@
+// P17 — Pharmacy industry module public API.
+export type {
+  PharmacyRole,
+  MedicineSchedule,
+  DosageForm,
+  PrescriptionStatus,
+  PharmacyMedicine,
+  PharmacyMedicineInput,
+  PharmacyPrescription,
+  PharmacyPrescriptionInput,
+  PharmacyDispensingEvent,
+  PharmacyDispensingEventInput,
+  PharmacyStockBatch,
+  PharmacyStockBatchInput,
+  PharmacyDashboardStats,
+} from './types'
+export {
+  listPharmacyMedicines,
+  createPharmacyMedicine,
+  updatePharmacyMedicine,
+  listPharmacyPrescriptions,
+  createPharmacyPrescription,
+  listPharmacyDispensingEvents,
+  createPharmacyDispensingEvent,
+  listPharmacyStockBatches,
+  createPharmacyStockBatch,
+  getPharmacyDashboardStats,
+  bookPharmacyAppointment,
+  reschedulePharmacyAppointment,
+  cancelPharmacyAppointment,
+} from './service'
+export {
+  listPharmacyMedicinesSupabase,
+  createPharmacyMedicineSupabase,
+  updatePharmacyMedicineSupabase,
+  listPharmacyPrescriptionsSupabase,
+  createPharmacyPrescriptionSupabase,
+  listPharmacyDispensingEventsSupabase,
+  createPharmacyDispensingEventSupabase,
+  listPharmacyStockBatchesSupabase,
+  createPharmacyStockBatchSupabase,
+  getPharmacyDashboardStatsSupabase,
+  bookPharmacyAppointmentSupabase,
+  reschedulePharmacyAppointmentSupabase,
+  cancelPharmacyAppointmentSupabase,
+} from './service.supabase'
+export { PharmacyRoute } from './route'

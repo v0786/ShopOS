@@ -27,7 +27,9 @@ CREATE TABLE IF NOT EXISTS public.clinic_visits (
   FOREIGN KEY (organization_id, store_id) REFERENCES public.stores(organization_id, id) ON DELETE RESTRICT,
   FOREIGN KEY (organization_id, patient_id) REFERENCES public.clinic_patients(organization_id, id) ON DELETE RESTRICT,
   FOREIGN KEY (organization_id, doctor_id) REFERENCES public.clinic_doctors(organization_id, id) ON DELETE SET NULL,
-  FOREIGN KEY (organization_id, appointment_id) REFERENCES public.appointments(organization_id, id) ON DELETE SET NULL
+  -- appointments only has PRIMARY KEY (id); no UNIQUE(organization_id, id), so reference the PK directly.
+  -- Organization scoping is enforced by RLS, not by this FK.
+  FOREIGN KEY (appointment_id) REFERENCES public.appointments(id) ON DELETE SET NULL
 );
 CREATE INDEX IF NOT EXISTS clinic_visits_org_store_idx ON public.clinic_visits (organization_id, store_id, visit_date DESC);
 CREATE INDEX IF NOT EXISTS clinic_visits_patient_idx ON public.clinic_visits (organization_id, patient_id, visit_date DESC);

@@ -38,6 +38,9 @@ export function Sidebar({
     ...(workspace?.access.has_access && workspace.industry === 'restaurant' ? [
       { id: 'restaurant', label: 'Restaurant & Cafe', path: '/restaurant', module: 'catalogue' },
     ].filter(item => workspace.modules.includes(item.module)) : []),
+    ...(workspace?.access.has_access && workspace.industry === 'clinic' ? [
+      { id: 'clinic', label: 'Clinic', path: '/clinic', module: 'appointments' },
+    ].filter(item => workspace.modules.includes(item.module)) : []),
     ...ALL_MODULES.filter(item => workspace?.access.has_access && workspace.modules.includes(item.id))
       .map(item => ({ ...item, path: '/dashboard/' + item.id })),
     ...(workspace ? [{ id: 'setup', label: 'Add business', path: '/onboarding' }] : []),

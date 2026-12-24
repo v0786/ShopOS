@@ -14,6 +14,8 @@ import { DashboardRoute } from './routes/dashboard'
 import { OnboardingRoute } from './routes/onboarding'
 import { GroceryRoute } from '../industries/grocery/route'
 import { RestaurantRoute } from '../industries/restaurant/route'
+import { ClinicRoute } from '../industries/clinic/route'
+import { PharmacyRoute } from '../industries/pharmacy/route'
 import { GroceryPosRoute } from '../industries/grocery/pos.route'
 import { GroceryReturnsRoute } from '../industries/grocery/returns.route'
 import { authService } from '../features/auth/authService'
@@ -142,6 +144,12 @@ function WorkspaceRoute({ locale }: { locale: Locale }) {
   }
   if (workspace.industry === 'restaurant' && workspace.access.has_access) {
     if (pathname === '/restaurant' && workspace.modules.includes('catalogue')) return <RestaurantRoute locale={locale} />
+  }
+  if (workspace.industry === 'clinic' && workspace.access.has_access) {
+    if (pathname === '/clinic') return <ClinicRoute locale={locale} />
+  }
+  if (workspace.industry === 'pharmacy' && workspace.access.has_access) {
+    if (pathname === '/pharmacy') return <PharmacyRoute locale={locale} />
   }
   return <DashboardRoute locale={locale} />
 }

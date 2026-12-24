@@ -6,6 +6,7 @@ export const INDUSTRIES = [
   { id: 'restaurant', label: 'Restaurant & Cafe', modules: ['catalogue', 'stock', 'sales', 'appointments', 'crm'] },
   { id: 'clinic', label: 'Clinic', modules: ['appointments', 'crm', 'sales'] },
   { id: 'salon', label: 'Salon & Spa', modules: ['appointments', 'sales', 'crm'] },
+  { id: 'pharmacy', label: 'Pharmacy', modules: ['catalogue', 'stock', 'sales', 'crm'] },
 ]
 export const ALL_MODULES = [
   { id: 'catalogue', label: 'Catalogue & inventory' },
@@ -19,7 +20,7 @@ export const ALL_MODULES = [
 export function resolveModules(ids: string[], industry?: string) {
   const selected = new Set(ids)
   if (selected.has('purchases') ||
-      (selected.has('sales') && ['grocery', 'mobile', 'restaurant'].includes(industry ?? ''))) {
+      (selected.has('sales') && ['grocery', 'mobile', 'restaurant', 'pharmacy'].includes(industry ?? ''))) {
     selected.add('stock')
   }
   if (selected.has('stock')) selected.add('catalogue')
