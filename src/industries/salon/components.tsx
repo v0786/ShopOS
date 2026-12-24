@@ -5,21 +5,21 @@
 // DataTable, StatusBadge, Dialog, Tabs) and typed fixtures only — no real
 // API calls yet (integrated acceptance waits for U05).
 import { useState } from 'react'
-import { Button, SelectField, TextField } from '../../shared/ui'
+import { Button, SelectField, Tabs, TextField } from '../../shared/ui'
 import { DataTable } from '../../shared/ui/DataTable'
 import { StatusBadge } from '../../shared/ui/Feedback'
 import { Dialog } from '../../shared/ui/Dialog'
 import { t } from '../../shared/i18n/translations'
 import { type Locale } from '../../shared/tokens'
-import type {
-  SalonServiceRow,
-  StaffRow,
-  AppointmentRow,
-  SalonAppointmentForm,
+import {
   formatDuration,
   formatSalonPrice,
   timeToMinutes,
   minutesToTime,
+  type SalonServiceRow,
+  type StaffRow,
+  type AppointmentRow,
+  type SalonAppointmentForm,
 } from './types'
 
 // ── Status badge tone helpers ──────────────────────────────────────────
