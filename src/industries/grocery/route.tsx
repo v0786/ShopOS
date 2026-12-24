@@ -13,6 +13,7 @@ import {
   GroceryExpiryAlerts,
   GroceryStockReceipt,
   type GroceryProductRow,
+  type GroceryReceiptPayload,
 } from './index'
 import {
   createGroceryProduct,
@@ -47,9 +48,10 @@ export function GroceryRoute({ locale }: { locale: 'en' | 'hi' | 'mr' }) {
       const stockMap = new Map(stockData.map((s: any) => [s.product_id, s]))
       const mergedProducts: GroceryProductRow[] = productsData.map((p: any) => {
         const stock = stockMap.get(p.id)
-        const qty = stock?.quantity_on_hand ?? 0
-        const reserved = stock?.reserved_quantity ?? 0
-        const available = qty - reserved
+        // Reserved quantities are tracked per serialized unit (E05B
+        // inventory_units); the branch aggregate ledger is the grocery
+        // source of truth for available stock.
+        const available = Number(stock?.quantity_on_hand ?? 0)
         return {
           id: p.id,
           name: p.name,
@@ -62,13 +64,17 @@ export function GroceryRoute({ locale }: { locale: 'en' | 'hi' | 'mr' }) {
       })
       setProducts(mergedProducts)
 
-      // Transform expiring batches
-      const expiringBatches = (expiringData || []).map((b: any) => ({
+      // Transform expiring batches. The service maps the get_expiring_batches
+      // RPC snake_case rows to GroceryBatch (productName, batchNumber,
+      // expiryDate, quantityRemaining) but carries no unit — resolve the unit
+      // from the product row instead of reading a non-existent column.
+      const unitById = new Map(productsData.map((p: any) => [p.id, p.unit]))
+      const expiringBatches = (expiringData || []).map((b) => ({
         productName: b.productName || 'Unknown',
-        batchNumber: b.batchNumber,
-        expiryDate: b.expiryDate,
-        quantity: b.quantity,
-        unit: b.unit || 'kg',
+        batchNumber: b.batchNumber ?? '',
+        expiryDate: b.expiryDate ?? '',
+        quantity: Number(b.quantityRemaining ?? 0),
+        unit: (unitById.get(b.productId) ?? 'piece') as 'kg' | 'g' | 'litre' | 'ml' | 'piece',
       }))
       setExpiring(expiringBatches)
     } catch (err) {
@@ -126,23 +132,16 @@ export function GroceryRoute({ locale }: { locale: 'en' | 'hi' | 'mr' }) {
     }
   }
 
-  const handleReceiveStock = async (receipt: {
-    supplierId: string | null
-    lines: {
-      productId: string
-      batchNumber: string
-      expiryDate: string | null
-      quantity: number
-      unitCost: number
-    }[]
-  }) => {
+  const handleReceiveStock = async (receipt: GroceryReceiptPayload) => {
     if (!organization || !store) return
     setError(null)
     try {
       await receiveGroceryStock({
         organizationId: organization.id,
         storeId: store.id,
-        supplierId: receipt.supplierId,
+        supplierName: receipt.supplierName,
+        invoiceNumber: receipt.invoiceNumber,
+        invoiceDate: receipt.invoiceDate,
         lines: receipt.lines,
       })
       await loadData()
@@ -210,7 +209,7 @@ export function GroceryRoute({ locale }: { locale: 'en' | 'hi' | 'mr' }) {
         </div>
       )}
       {view === 'add' && <GroceryAddProduct onSave={handleAddProduct} />}
-      {view === 'receive' && <GroceryStockReceipt onComplete={handleReceiveStock} />}
+      {view === 'receive' && <GroceryStockReceipt products={products} onComplete={handleReceiveStock} />}
     </div>
   )
 }

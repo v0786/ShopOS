@@ -4,7 +4,7 @@
 // wired to the shared E04/E05 engines via the grocery service layer.
 import { useState } from 'react'
 import { Button } from '../../shared/ui'
-import { TextField } from '../../shared/ui/Field'
+import { TextField, SelectField } from '../../shared/ui/Field'
 import { DataTable } from '../../shared/ui/DataTable'
 import { StatusBadge } from '../../shared/ui/Feedback'
 import {
@@ -268,34 +268,42 @@ export function GroceryAddProduct({
   )
 }
 
+/** Payload matching ReceiveGroceryStockRequest (supplier name + invoice identity). */
+export interface GroceryReceiptPayload {
+  supplierName: string
+  invoiceNumber: string
+  invoiceDate: string
+  lines: {
+    productId: string
+    quantity: number
+    unitCost: number
+    batchNumber: string
+    expiryDate: string | null
+  }[]
+}
+
 export function GroceryStockReceipt({
+  products,
   onComplete,
 }: {
-  onComplete: (receipt: {
-    supplierId: string | null
-    lines: {
-      productId: string
-      batchNumber: string
-      expiryDate: string | null
-      quantity: number
-      unitCost: number
-    }[]
-  }) => void
+  products: GroceryProductRow[]
+  onComplete: (receipt: GroceryReceiptPayload) => void
 }) {
-  const [supplierId, setSupplierId] = useState<string | null>(null)
+  const [supplierName, setSupplierName] = useState('')
+  const [invoiceNumber, setInvoiceNumber] = useState('')
+  const [invoiceDate, setInvoiceDate] = useState('')
   const [lines, setLines] = useState<Array<{
     id: string
     productId: string
-    productName: string
     batchNumber: string
     expiryDate: string | null
     quantity: number
     unitCost: number
-  }>>([{ id: '1', productId: '', productName: '', batchNumber: '', expiryDate: null, quantity: 1, unitCost: 0 }])
+  }>>([{ id: '1', productId: '', batchNumber: '', expiryDate: null, quantity: 1, unitCost: 0 }])
   const [error, setError] = useState<string | null>(null)
 
   const addLine = () => {
-    setLines([...lines, { id: String(Date.now()), productId: '', productName: '', batchNumber: '', expiryDate: null, quantity: 1, unitCost: 0 }])
+    setLines([...lines, { id: String(Date.now()), productId: '', batchNumber: '', expiryDate: null, quantity: 1, unitCost: 0 }])
   }
 
   const removeLine = (id: string) => {
@@ -306,12 +314,36 @@ export function GroceryStockReceipt({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     setError(null)
-    if (lines.some((l) => !l.productId || !l.batchNumber)) {
-      setError('Each line needs a product and batch number')
+    if (!supplierName.trim()) {
+      setError('Supplier name is required')
       return
     }
-    onComplete({ supplierId, lines: lines.map(({ productId, batchNumber, expiryDate, quantity, unitCost }) => ({ productId, batchNumber, expiryDate, quantity, unitCost })) })
+    if (!invoiceNumber.trim()) {
+      setError('Invoice number is required')
+      return
+    }
+    if (!invoiceDate) {
+      setError('Invoice date is required')
+      return
+    }
+    if (lines.some((l) => !l.productId)) {
+      setError('Each line needs a product')
+      return
+    }
+    onComplete({
+      supplierName: supplierName.trim(),
+      invoiceNumber: invoiceNumber.trim(),
+      invoiceDate,
+      lines: lines.map(({ productId, quantity, unitCost, batchNumber, expiryDate }) => ({
+        productId, quantity, unitCost, batchNumber, expiryDate,
+      })),
+    })
   }
+
+  const productOptions = products.map((p) => ({
+    value: p.id,
+    label: p.sku ? `${p.name} (${p.sku})` : p.name,
+  }))
 
   return (
     <div className="rounded-lg border border-[var(--udbhav-border,#e7e5e4)] bg-[var(--udbhav-surface,#ffffff)] p-5 shadow-sm">
@@ -324,12 +356,29 @@ export function GroceryStockReceipt({
         </div>
       )}
       <form onSubmit={handleSubmit} className="space-y-3">
-        <div className="flex flex-col sm:flex-row gap-3">
-          <div className="flex-1">
-            <TextField
-              label="Supplier (optional)"
-              value={supplierId ?? ''}
-              onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSupplierId(e.target.value)}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <TextField
+            label="Supplier name"
+            required
+            value={supplierName}
+            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSupplierName(e.target.value)}
+          />
+          <TextField
+            label="Invoice number"
+            required
+            value={invoiceNumber}
+            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setInvoiceNumber(e.target.value)}
+          />
+          <div className="flex flex-col gap-1">
+            <label className="text-sm font-medium" style={{ color: 'var(--udbhav-foreground,#1c1917)' }}>
+              Invoice date<span aria-hidden="true" className="ml-0.5 text-[color:var(--udbhav-errorText,#b91c1c)]">*</span>
+            </label>
+            <input
+              type="date"
+              required
+              value={invoiceDate}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => setInvoiceDate(e.target.value)}
+              className="min-h-11 w-full rounded-md border border-[var(--udbhav-controlBorder,#78716c)] px-3 py-2 text-sm bg-[var(--udbhav-surface,#ffffff)]"
             />
           </div>
         </div>
@@ -349,13 +398,14 @@ export function GroceryStockReceipt({
               {lines.map((line) => (
                 <tr key={line.id} style={{ borderBottom: '1px solid var(--udbhav-border,#e7e5e4)' }}>
                   <td className="px-3 py-2">
-                    <TextField
+                    <SelectField
                       label="Product"
-                      value={line.productName}
-                      onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+                      options={productOptions}
+                      value={line.productId}
+                      onChange={(e: React.ChangeEvent<HTMLSelectElement>) => {
                         const idx = lines.findIndex((l) => l.id === line.id)
                         const next = [...lines]
-                        next[idx].productName = e.target.value
+                        next[idx].productId = e.target.value
                         setLines(next)
                       }}
                     />

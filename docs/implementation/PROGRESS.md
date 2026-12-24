@@ -90,6 +90,11 @@ The [D04 accessibility review](D04.md) covers the dashboard shell, form controls
 - **Integration**: E06 (sale), E07 (invoice/tax), E08 (tender/refund) via `post_sale`, `get_invoice_snapshot`, `reconcile_sale_payment` RPCs
 - **Navigation**: Added to Sidebar as "Grocery POS" under Grocery industry
 
+### G01 — Catalogue & Inventory Adapter · DONE (verified 2026-12-24)
+- **Verification found and fixed**: `receiveGroceryStock`/`getGroceryExpiringBatches` were calling `post_stock_receipt` with a broken 4-arg shape (supplier id as uuid, no invoice identity) and querying non-existent `inventory_units.quantity`/`selling_price` columns. Rewritten to the real E05A 9-arg contract (supplier name, invoice number/date, intake method, idempotency key + request hash); batch lines are tracked by the RPC itself in the shared `inventory_batches` FEFO ledger — a proposed `grocery_stock_batches` table was rejected as redundant (no duplicate stock engine).
+- **UI fixed**: receipt form now collects supplier name, invoice number/date and a product picker (was free-text product/supplier); route passes products and the corrected payload.
+- **Evidence**: `src/data/grocery.test.ts` (10 tests) — batch receipt → aggregate + FEFO batch + movement + audit; loose lines aggregate-only; expiry-requires-batch; idempotent replay (`duplicate: true`) and key-reuse-with-different-payload rejection; cross-tenant/staff denial (`42501`); expiring-window queries. Full suite 249/249; typecheck/lint/build clean. Sequential QA disclosed (no independent worker in session).
+
 ### G03 — Receiving, Returns & Reports
 - **Implemented**: `src/industries/grocery/returns.service.ts`, `returns.components.tsx`, `returns.route.tsx`
 - **Features**: Sale returns (partial weight, restock/damaged/write-off), purchase returns (return to supplier), refunds against original payments
@@ -106,4 +111,4 @@ The [D04 accessibility review](D04.md) covers the dashboard shell, form controls
 - **Translations**: `menu.*` keys added for en/hi/mr
 - **UI**: MenuCatalogue (DataTable), MenuItemCard (modifier selection), ModifierSelector, MenuCategoryPicker, StockReceiptForm
 - **Integration**: `/restaurant` route wired in `App.tsx` WorkspaceRoute; added to Sidebar navigation under Restaurant industry
-- **Status**: R01 buildable slice complete; integrated acceptance waits for U05 (onboarding/dashboard gate)
+- **Status (2026-12-24)**: backend verified — `receiveRestaurantStock` fixed from the same broken 4-arg receipt call to the real E05A contract; `src/data/restaurant.test.ts` (4 tests) covers getMenuItems joins/availability/category filter, menu RLS matrix, batch-tracked ingredient receipt and cross-tenant denial. Remaining for R01 DONE: production menu read path (trusted RPC or PostgREST-compatible query) + route data wiring. Full workflow acceptance is R05 after R02–R04.

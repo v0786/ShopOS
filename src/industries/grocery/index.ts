@@ -52,6 +52,7 @@ export {
   GroceryStockReceipt,
   GroceryExpiryAlerts,
   type GroceryProductRow,
+  type GroceryReceiptPayload,
 } from './components'
 export {
   GroceryPos,

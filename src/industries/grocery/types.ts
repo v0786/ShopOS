@@ -25,14 +25,56 @@ export interface GroceryProduct extends ProductResponse {
   isLooseItem: boolean
 }
 
+/** Expiring batch row as returned by the shared get_expiring_batches RPC. */
 export interface GroceryBatch {
-  id: string
+  batchId: string
   productId: string
+  productName: string
   batchNumber: string
   expiryDate: string | null
-  quantity: number
-  costBasis: number
-  sellingPrice: number
+  quantityRemaining: number
+}
+
+/**
+ * Request for receiveGroceryStock. Maps to the trusted E05A
+ * post_stock_receipt RPC (supplier name + invoice identity + optional
+ * per-line batch/expiry tracked in inventory_batches).
+ *
+ * The RPC requires supplier_name, invoice_number, invoice_date and
+ * intake_method; when the caller omits them the service derives
+ * documented defaults (supplier resolved from supplierId, GRN-<key>
+ * invoice reference, today's date, manual intake) so legacy callers keep
+ * working without inventing schema.
+ */
+export interface ReceiveGroceryStockRequest {
+  organizationId: string
+  storeId: string
+  /**
+   * Supplier display name stored on the receipt (p_supplier_name). When
+   * omitted the service resolves it from `supplierId`: a UUID is looked up
+   * in the organization's suppliers, any other value is used as a free-text
+   * supplier reference, and nothing supplied falls back to the walk-in label.
+   */
+  supplierName?: string | null
+  /** Optional supplier record id, or free-text supplier reference. */
+  supplierId?: string | null
+  /** Invoice reference (p_invoice_number); GRN-<idempotency key> when omitted. */
+  invoiceNumber?: string | null
+  /** Invoice date YYYY-MM-DD (p_invoice_date); today (UTC) when omitted. */
+  invoiceDate?: string | null
+  /** Intake channel (p_intake_method); 'manual' when omitted. */
+  intakeMethod?: 'manual' | 'tally' | 'scan'
+  /** Stable per-submission key for safe retries; generated when omitted. */
+  idempotencyKey?: string
+  lines: {
+    productId: string
+    quantity: number
+    unitCost: number
+    batchNumber?: string | null
+    expiryDate?: string | null
+    productNameSnapshot?: string
+    variantSnapshot?: string
+  }[]
 }
 
 export interface GroceryStockReceipt {
