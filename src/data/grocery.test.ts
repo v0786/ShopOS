@@ -3,7 +3,11 @@
 // Verifies the grocery service layer against the real shared E05A
 // post_stock_receipt contract: aggregate inventory + WAC, inventory_batches
 // FEFO ledger for batch lines, movements, audit, idempotent replay, and the
-// tenant/branch/staff authorization matrix. Synthetic fixtures only.
+// tenant/branch/staff authorization matrix. Also covers the shared alert and
+// reporting RPCs (get_low_stock_alerts, get_expiring_batches,
+// get_finance_reconciliation, get_collections_report) and the E10
+// post_purchase_return supplier-credit contract. Synthetic fixtures only.
+import { randomUUID } from 'node:crypto'
 import { describe, it, expect, beforeAll, afterAll, aroundEach } from 'vitest'
 import type { PGlite, Transaction } from '@electric-sql/pglite'
 import { createTestDb, queryAsUser, withTestIdentity } from './testDb'
@@ -100,16 +104,16 @@ describe('P07 G01 — grocery catalogue & batch stock adapter', () => {
         [APEX_ORG, APEX_STORE_DT, productId])
       expect(Number(inv[0].quantity_on_hand)).toBe(10.5)
 
-      const batch = await queryAsUser<{ batch_number: string; quantity_received: string; quantity_remaining: string; expiry_date: Date | string }>(db, APEX_OWNER,
-        `SELECT batch_number, quantity_received, quantity_remaining, expiry_date FROM public.inventory_batches
+      const batch = await queryAsUser<{ batch_number: string; quantity_received: string; quantity_remaining: string; expiry_date: string }>(db, APEX_OWNER,
+        `SELECT batch_number, quantity_received, quantity_remaining, expiry_date::text AS expiry_date FROM public.inventory_batches
          WHERE organization_id=$1 AND store_id=$2 AND product_id=$3`,
         [APEX_ORG, APEX_STORE_DT, productId])
       expect(batch).toHaveLength(1)
       expect(batch[0].batch_number).toBe('B-2026-001')
       expect(Number(batch[0].quantity_remaining)).toBe(10.5)
-      // PGlite returns date columns as Date objects; compare the calendar date.
-      const expiry = batch[0].expiry_date
-      expect(expiry instanceof Date ? expiry.toISOString().slice(0, 10) : expiry).toBe('2027-06-30')
+      // Cast in SQL: PGlite returns date columns as local-midnight Date
+      // objects, whose ISO form shifts the calendar day outside UTC.
+      expect(batch[0].expiry_date).toBe('2027-06-30')
 
       const movements = await queryAsUser<{ c: string }>(db, APEX_OWNER,
         `SELECT count(*)::text AS c FROM public.stock_movements
@@ -301,6 +305,192 @@ describe('P07 G01 — grocery catalogue & batch stock adapter', () => {
 
       const within5 = await getGroceryExpiringBatches(clientFor(APEX_OWNER), APEX_OWNER, APEX_ORG, APEX_STORE_DT, 5)
       expect(within5.some(b => b.batchNumber === 'B-EXP-10')).toBe(false)
+    })
+  })
+
+  describe('alert, reporting and purchase-return RPC contracts', () => {
+    /** Insert a non-taxable product so sale math stays exact in tests. */
+    async function createPlainProduct(sku: string, sellingPrice: number, purchasePrice: number) {
+      const rows = await queryAsUser<{ id: string }>(db, APEX_OWNER, `
+        INSERT INTO public.products (
+          organization_id, sku, name, unit, is_taxable, gst_rate,
+          default_selling_price, default_purchase_price
+        ) VALUES ($1, $2, $3, 'kg', false, 0, $4, $5) RETURNING id
+      `, [APEX_ORG, sku, sku, sellingPrice, purchasePrice])
+      return rows[0].id
+    }
+
+    it('get_low_stock_alerts returns a product drained to its reorder level', async () => {
+      const productId = await createPlainProduct('LOWSTK-G11', 100, 40)
+      await receiveGroceryStock(clientFor(APEX_OWNER), APEX_OWNER, {
+        organizationId: APEX_ORG,
+        storeId: APEX_STORE_DT,
+        supplierName: 'Grain Traders',
+        invoiceNumber: 'GQ-2014',
+        invoiceDate: '2026-12-24',
+        lines: [{ productId, quantity: 2, unitCost: 40 }],
+      })
+
+      // Sell the full 2 units: on-hand drops to 0 = reorder level (default 0).
+      const sale = await queryAsUser<{ r: { sale_id: string; total: number } }>(db, APEX_OWNER, `
+        SELECT public.post_sale($1, $2, NULL, $3, 'lowstock-g11-sale', $4::jsonb, $5::jsonb, false, NULL) AS r
+      `, [
+        APEX_ORG,
+        APEX_STORE_DT,
+        randomUUID(),
+        JSON.stringify([{ product_id: productId, quantity: 2 }]),
+        JSON.stringify([{ method: 'cash', amount: 200 }]),
+      ])
+      expect(sale[0].r.total).toBe(200)
+
+      const alerts = await queryAsUser<{
+        product_id: string
+        product_name: string
+        quantity_on_hand: string
+        reorder_level: string
+      }>(db, APEX_OWNER, `
+        SELECT * FROM public.get_low_stock_alerts($1, $2)
+      `, [APEX_ORG, APEX_STORE_DT])
+      const row = alerts.find(a => a.product_id === productId)
+      expect(row).toBeDefined()
+      expect(row?.product_name).toBe('LOWSTK-G11')
+      expect(Number(row?.quantity_on_hand)).toBe(0)
+    })
+
+    it('get_finance_reconciliation and get_collections_report execute for the org', async () => {
+      const productId = await createPlainProduct('FIN-G12', 150, 60)
+      await receiveGroceryStock(clientFor(APEX_OWNER), APEX_OWNER, {
+        organizationId: APEX_ORG,
+        storeId: APEX_STORE_DT,
+        supplierName: 'Grain Traders',
+        invoiceNumber: 'GQ-2016',
+        invoiceDate: '2026-12-24',
+        lines: [{ productId, quantity: 3, unitCost: 60 }],
+      })
+
+      const sale = await queryAsUser<{ r: { sale_id: string; total: number } }>(db, APEX_OWNER, `
+        SELECT public.post_sale($1, $2, NULL, $3, 'fin-g12-sale', $4::jsonb, $5::jsonb, false, NULL) AS r
+      `, [
+        APEX_ORG,
+        APEX_STORE_DT,
+        randomUUID(),
+        JSON.stringify([{ product_id: productId, quantity: 2 }]),
+        JSON.stringify([{ method: 'cash', amount: 300 }]),
+      ])
+      const { sale_id: saleId, total } = sale[0].r
+      expect(total).toBe(300)
+
+      // get_finance_reconciliation takes only (p_organization_id, p_store_id).
+      const rec = await queryAsUser<{ r: Record<string, unknown> }>(db, APEX_OWNER, `
+        SELECT public.get_finance_reconciliation($1, $2) AS r
+      `, [APEX_ORG, APEX_STORE_DT])
+      const report = rec[0].r
+      expect(report.organization_id).toBe(APEX_ORG)
+      expect(report.store_id).toBe(APEX_STORE_DT)
+      expect(Number(report.gross_sales)).toBe(300)
+      expect(Number(report.net_sales)).toBe(300)
+      // One unit left at the 60.00 receipt WAC.
+      expect(Number(report.stock_valuation)).toBe(60)
+      expect(report.cogs_basis).toBe('receipt_weighted_average_snapshot')
+
+      // Collections only count confirmed/refunded payments: confirm the cash
+      // tender first, then the report must show it.
+      const [payment] = await queryAsUser<{ id: string }>(db, APEX_OWNER, `
+        SELECT id FROM public.sale_payments
+        WHERE sale_id = $1 AND payment_method = 'cash'
+      `, [saleId])
+      await queryAsUser(db, APEX_OWNER, `
+        SELECT public.reconcile_sale_payment($1, $2, $3, 'POS-G12')
+      `, [APEX_ORG, APEX_STORE_DT, payment.id])
+
+      const collections = await queryAsUser<{
+        payment_method: string
+        gross_collected: string
+        refunded: string
+        net_collected: string
+      }>(db, APEX_OWNER, `
+        SELECT * FROM public.get_collections_report($1, $2)
+      `, [APEX_ORG, APEX_STORE_DT])
+      const cash = collections.find(c => c.payment_method === 'cash')
+      expect(cash).toBeDefined()
+      expect(Number(cash?.gross_collected)).toBe(300)
+      expect(Number(cash?.refunded)).toBe(0)
+      expect(Number(cash?.net_collected)).toBe(300)
+    })
+
+    it('post_purchase_return with the published signature credits the supplier ledger', async () => {
+      const [supplier] = await queryAsUser<{ id: string }>(db, APEX_OWNER, `
+        INSERT INTO public.suppliers (organization_id, name)
+        VALUES ($1, 'Apex Grain Suppliers') RETURNING id
+      `, [APEX_ORG])
+      const productId = await createPlainProduct('RET-G13', 200, 50)
+      await receiveGroceryStock(clientFor(APEX_OWNER), APEX_OWNER, {
+        organizationId: APEX_ORG,
+        storeId: APEX_STORE_DT,
+        supplierName: 'Apex Grain Suppliers',
+        invoiceNumber: 'GQ-2017',
+        invoiceDate: '2026-12-24',
+        lines: [{ productId, quantity: 5, unitCost: 50 }],
+      })
+
+      // Published signature (20261227000004:654):
+      // (p_organization_id, p_store_id, p_supplier_id, p_reason,
+      //  p_idempotency_key, p_request_hash, p_lines[{product_id,quantity,unit_cost}])
+      const key = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'
+      const lines = JSON.stringify([{ product_id: productId, quantity: 2, unit_cost: 50 }])
+      const call = () => queryAsUser<{
+        r: { purchase_return_id: string; return_number: string; total_amount: number; duplicate: boolean }
+      }>(db, APEX_OWNER, `
+        SELECT public.post_purchase_return($1, $2, $3, $4, $5, $6, $7::jsonb) AS r
+      `, [APEX_ORG, APEX_STORE_DT, supplier.id, 'Damaged in transit', key, 'prg-g13-hash', lines])
+
+      const first = await call()
+      expect(first[0].r.duplicate).toBe(false)
+      expect(Number(first[0].r.total_amount)).toBe(100)
+      expect(first[0].r.return_number).toMatch(/^PR-/)
+
+      // Stock decremented 5 → 3 with a return movement.
+      const inv = await queryAsUser<{ quantity_on_hand: string }>(db, APEX_OWNER, `
+        SELECT quantity_on_hand FROM public.store_inventory
+        WHERE organization_id = $1 AND store_id = $2 AND product_id = $3
+      `, [APEX_ORG, APEX_STORE_DT, productId])
+      expect(Number(inv[0].quantity_on_hand)).toBe(3)
+
+      const movement = await queryAsUser<{ quantity_delta: string; source_type: string }>(db, APEX_OWNER, `
+        SELECT quantity_delta, source_type FROM public.stock_movements
+        WHERE organization_id = $1 AND product_id = $2 AND movement_type = 'return'
+      `, [APEX_ORG, productId])
+      expect(movement).toHaveLength(1)
+      expect(Number(movement[0].quantity_delta)).toBe(-2)
+      expect(movement[0].source_type).toBe('purchase_return')
+
+      // Negative supplier-ledger entry credits the payable.
+      const ledger = await queryAsUser<{ entry_type: string; amount: string }>(db, APEX_OWNER, `
+        SELECT entry_type, amount FROM public.supplier_ledger_entries
+        WHERE organization_id = $1 AND supplier_id = $2
+      `, [APEX_ORG, supplier.id])
+      expect(ledger).toHaveLength(1)
+      expect(ledger[0].entry_type).toBe('purchase_return')
+      expect(ledger[0].amount).toBe('-100.00')
+
+      const audits = await queryAsUser<{ action: string }>(db, APEX_OWNER, `
+        SELECT action FROM public.audit_events
+        WHERE organization_id = $1 AND entity_type = 'purchase_return'
+      `, [APEX_ORG])
+      expect(audits).toHaveLength(1)
+      expect(audits[0].action).toBe('posted')
+
+      // Replay with the same key and hash dedupes without double-posting.
+      const replay = await call()
+      expect(replay[0].r.duplicate).toBe(true)
+      expect(replay[0].r.purchase_return_id).toBe(first[0].r.purchase_return_id)
+
+      // Reused key with a different payload is rejected.
+      await expect(queryAsUser(db, APEX_OWNER, `
+        SELECT public.post_purchase_return($1, $2, $3, $4, $5, $6, $7::jsonb)
+      `, [APEX_ORG, APEX_STORE_DT, supplier.id, 'Damaged in transit', key, 'prg-g13-tampered',
+        JSON.stringify([{ product_id: productId, quantity: 3, unit_cost: 50 }])]))
+        .rejects.toMatchObject({ code: '23505' })
     })
   })
 })

@@ -19,7 +19,7 @@ export async function lookupProductByBarcode(
   organizationId: string,
   barcode: string,
 ) {
-  requireAuth()
+  await requireAuth()
 
   const { data, error } = await supabase
     .from('products')
@@ -41,7 +41,7 @@ export async function lookupProductBySku(
   organizationId: string,
   sku: string,
 ) {
-  requireAuth()
+  await requireAuth()
 
   const { data, error } = await supabase
     .from('products')
@@ -64,7 +64,7 @@ export async function searchProducts(
   query: string,
   limit = 10,
 ) {
-  requireAuth()
+  await requireAuth()
 
   const { data, error } = await supabase
     .from('products')
@@ -87,7 +87,7 @@ export async function getProductStock(
   storeId: string,
   productId: string,
 ) {
-  requireAuth()
+  await requireAuth()
 
   const { data, error } = await supabase
     .from('store_inventory')
@@ -130,7 +130,7 @@ export async function postGrocerySale(
     interState?: boolean
   },
 ) {
-  requireAuth()
+  await requireAuth()
 
   // Generate idempotency key and request hash
   const idempotencyKey = crypto.randomUUID()
@@ -174,7 +174,7 @@ export async function getGroceryInvoiceSnapshot(
   storeId: string,
   saleId: string,
 ) {
-  requireAuth()
+  await requireAuth()
 
   const { data, error } = await supabase.rpc('get_invoice_snapshot', {
     p_organization_id: organizationId,

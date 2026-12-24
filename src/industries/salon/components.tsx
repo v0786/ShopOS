@@ -16,6 +16,7 @@ import {
   formatSalonPrice,
   timeToMinutes,
   minutesToTime,
+  validateSalonAppointmentForm,
   type SalonServiceRow,
   type StaffRow,
   type AppointmentRow,
@@ -436,6 +437,8 @@ export function SalonApp({ locale }: SalonAppProps) {
   ])
 
   const handleBook = (form: SalonAppointmentForm) => {
+    // Validation already rejects empty fields; narrow for the typed row.
+    if (!form.staffId) return
     const duration = services.find((s) => s.id === form.serviceId)?.durationMinutes ?? 30
     const startMinutes = timeToMinutes(form.time)
     const endMinutes = startMinutes + duration

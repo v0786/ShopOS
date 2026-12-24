@@ -27,7 +27,7 @@ export async function postGrocerySaleReturn(
     }>
   },
 ) {
-  requireAuth()
+  await requireAuth()
 
   const idempotencyKey = crypto.randomUUID()
   const requestHash = await generateRequestHash(request, idempotencyKey)
@@ -67,7 +67,7 @@ export async function recordGrocerySaleRefund(
     saleReturnId?: string | null
   },
 ) {
-  requireAuth()
+  await requireAuth()
 
   const idempotencyKey = crypto.randomUUID()
   const requestHash = await generateRequestHash(request, idempotencyKey)
@@ -99,7 +99,7 @@ export async function getSaleForReturn(
   storeId: string,
   saleId: string,
 ) {
-  requireAuth()
+  await requireAuth()
 
   const { data: sale, error: saleError } = await supabase
     .from('sales')
@@ -122,7 +122,7 @@ export async function getPurchaseOrderForReturn(
   storeId: string,
   purchaseOrderId: string,
 ) {
-  requireAuth()
+  await requireAuth()
 
   const { data, error } = await supabase
     .from('purchase_orders')
@@ -139,37 +139,128 @@ export async function getPurchaseOrderForReturn(
   return data
 }
 
+/**
+ * Purchase return request. Two accepted shapes:
+ *
+ * - Direct form: maps 1:1 to the published post_purchase_return RPC
+ *   (migration 20261227000004_inventory_stock_and_purchasing.sql:654):
+ *   post_purchase_return(p_organization_id, p_store_id, p_supplier_id,
+ *   p_reason, p_idempotency_key, p_request_hash, p_lines) where p_lines is
+ *   a JSON array of {product_id, quantity, unit_cost}.
+ *
+ * - Purchase-order form (used by the returns UI): the service resolves
+ *   supplier_id and per-line product_id/unit_cost from the purchase order
+ *   before calling the RPC.
+ *
+ * KNOWN GAP (for the orchestrator): the RPC always books a supplier return
+ * (stock out + negative supplier-ledger entry). The legacy 'disposition'
+ * field (restock / damaged / return_to_supplier) has no counterpart in the
+ * published RPC and is ignored.
+ */
+export type GroceryPurchaseReturnRequest =
+  | {
+      organizationId: string
+      storeId: string
+      reason: string
+      /** Supplier record credited by the return. */
+      supplierId: string
+      lines: Array<{ productId: string; quantity: number; unitCost: number }>
+      idempotencyKey?: string
+      requestHash?: string
+    }
+  | {
+      organizationId: string
+      storeId: string
+      reason: string
+      purchaseOrderId: string
+      lines: Array<{
+        purchaseOrderLineId: string
+        quantity: number
+        disposition?: 'restock' | 'damaged' | 'return_to_supplier'
+      }>
+      idempotencyKey?: string
+      requestHash?: string
+    }
+
 /** Post a purchase return via post_purchase_return RPC. */
 export async function postGroceryPurchaseReturn(
-  request: {
-    organizationId: string
-    storeId: string
-    purchaseOrderId: string
-    reason: string
-    lines: Array<{
-      purchaseOrderLineId: string
-      quantity: number
-      disposition: 'restock' | 'damaged' | 'return_to_supplier'
-    }>
-  },
+  request: GroceryPurchaseReturnRequest,
 ) {
-  requireAuth()
+  await requireAuth()
 
-  const idempotencyKey = crypto.randomUUID()
-  const requestHash = await generateRequestHash(request, idempotencyKey)
+  const idempotencyKey = request.idempotencyKey ?? crypto.randomUUID()
+
+  let supplierId: string
+  let rpcLines: Array<{ product_id: string; quantity: number; unit_cost: number }>
+
+  if ('supplierId' in request) {
+    if (request.lines.length === 0) {
+      throw new Error('At least one return line is required')
+    }
+    for (const line of request.lines) {
+      if (!(line.quantity > 0)) {
+        throw new Error('Return line quantity must be positive')
+      }
+    }
+    supplierId = request.supplierId
+    rpcLines = request.lines.map((l) => ({
+      product_id: l.productId,
+      quantity: l.quantity,
+      unit_cost: l.unitCost,
+    }))
+  } else {
+    // Purchase-order form: resolve supplier + product lines from the PO.
+    const { data: po, error: poError } = await supabase
+      .from('purchase_orders')
+      .select('supplier_id')
+      .eq('organization_id', request.organizationId)
+      .eq('store_id', request.storeId)
+      .eq('id', request.purchaseOrderId)
+      .maybeSingle()
+    if (poError) {
+      throw new Error(`Purchase order lookup failed: ${poError.message}`)
+    }
+    if (!po?.supplier_id) {
+      throw new Error('Purchase order not found')
+    }
+    supplierId = po.supplier_id
+
+    if (request.lines.length === 0) {
+      throw new Error('At least one return line is required')
+    }
+    const quantities = new Map(
+      request.lines.map((l) => [l.purchaseOrderLineId, l.quantity]),
+    )
+    const { data: poLines, error: linesError } = await supabase
+      .from('purchase_order_lines')
+      .select('id, product_id, unit_cost')
+      .eq('organization_id', request.organizationId)
+      .eq('purchase_order_id', request.purchaseOrderId)
+      .in('id', [...quantities.keys()])
+    if (linesError) {
+      throw new Error(`Purchase order lines lookup failed: ${linesError.message}`)
+    }
+    if (!poLines || poLines.length !== quantities.size) {
+      throw new Error('One or more purchase order lines were not found')
+    }
+    rpcLines = poLines.map((pl) => ({
+      product_id: pl.product_id,
+      quantity: quantities.get(pl.id) as number,
+      unit_cost: Number(pl.unit_cost),
+    }))
+  }
+
+  const requestHash =
+    request.requestHash ?? (await generateRequestHash(request, idempotencyKey))
 
   const { data, error } = await supabase.rpc('post_purchase_return', {
     p_organization_id: request.organizationId,
     p_store_id: request.storeId,
-    p_purchase_order_id: request.purchaseOrderId,
+    p_supplier_id: supplierId,
     p_reason: request.reason,
     p_idempotency_key: idempotencyKey,
     p_request_hash: requestHash,
-    p_lines: request.lines.map((l) => ({
-      purchase_order_line_id: l.purchaseOrderLineId,
-      quantity: l.quantity,
-      disposition: l.disposition,
-    })),
+    p_lines: rpcLines,
   })
 
   if (error) {
@@ -185,7 +276,7 @@ export async function getExpiringBatchesReport(
   storeId: string,
   withinDays = 30,
 ) {
-  requireAuth()
+  await requireAuth()
 
   const { data, error } = await supabase.rpc('get_expiring_batches', {
     p_organization_id: organizationId,
@@ -205,7 +296,7 @@ export async function getLowStockReport(
   organizationId: string,
   storeId: string,
 ) {
-  requireAuth()
+  await requireAuth()
 
   const { data, error } = await supabase.rpc('get_low_stock_alerts', {
     p_organization_id: organizationId,
@@ -219,20 +310,30 @@ export async function getLowStockReport(
   return data || []
 }
 
-/** Get sales report for a store (reconciled). */
+/**
+ * Get sales report for a store (reconciled).
+ *
+ * get_finance_reconciliation (migration
+ * 20261227000006_finance_scheduling_outbox_files_integrations_reports.sql:619)
+ * accepts only (p_organization_id, p_store_id DEFAULT NULL) — there is no
+ * date-range parameter. fromDate/toDate are kept in the signature for UI
+ * compatibility but are intentionally NOT forwarded; server-side date
+ * filtering is out of scope for this service fix and would require a future
+ * reporting RPC change.
+ */
 export async function getSalesReport(
   organizationId: string,
   storeId: string,
-  fromDate: string,
-  toDate: string,
+  /** Accepted for UI compatibility; not forwarded to the RPC (see note). */
+  _fromDate?: string,
+  /** Accepted for UI compatibility; not forwarded to the RPC (see note). */
+  _toDate?: string,
 ) {
-  requireAuth()
+  await requireAuth()
 
   const { data, error } = await supabase.rpc('get_finance_reconciliation', {
     p_organization_id: organizationId,
     p_store_id: storeId,
-    p_from_date: fromDate,
-    p_to_date: toDate,
   })
 
   if (error) {
@@ -242,20 +343,29 @@ export async function getSalesReport(
   return data
 }
 
-/** Get collections report for a store. */
+/**
+ * Get collections report for a store.
+ *
+ * get_collections_report (migration
+ * 20261227000006_finance_scheduling_outbox_files_integrations_reports.sql:715)
+ * accepts only (p_organization_id, p_store_id DEFAULT NULL) — there is no
+ * date-range parameter. fromDate/toDate are kept in the signature for UI
+ * compatibility but are intentionally NOT forwarded; server-side date
+ * filtering is out of scope for this service fix.
+ */
 export async function getCollectionsReport(
   organizationId: string,
   storeId: string,
-  fromDate: string,
-  toDate: string,
+  /** Accepted for UI compatibility; not forwarded to the RPC (see note). */
+  _fromDate?: string,
+  /** Accepted for UI compatibility; not forwarded to the RPC (see note). */
+  _toDate?: string,
 ) {
-  requireAuth()
+  await requireAuth()
 
   const { data, error } = await supabase.rpc('get_collections_report', {
     p_organization_id: organizationId,
     p_store_id: storeId,
-    p_from_date: fromDate,
-    p_to_date: toDate,
   })
 
   if (error) {
@@ -271,7 +381,7 @@ export async function getSupplierLedger(
   storeId: string,
   supplierId?: string,
 ) {
-  requireAuth()
+  await requireAuth()
 
   let query = supabase
     .from('supplier_ledger_entries')

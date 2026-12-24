@@ -41,6 +41,15 @@ export function Sidebar({
     ...(workspace?.access.has_access && workspace.industry === 'clinic' ? [
       { id: 'clinic', label: 'Clinic', path: '/clinic', module: 'appointments' },
     ].filter(item => workspace.modules.includes(item.module)) : []),
+    ...(workspace?.access.has_access && workspace.industry === 'salon' ? [
+      { id: 'salon', label: 'Salon & Spa', path: '/salon', module: 'appointments' },
+    ].filter(item => workspace.modules.includes(item.module)) : []),
+    ...(workspace?.access.has_access && workspace.industry === 'mobile' ? [
+      { id: 'mobile', label: 'Mobile & Electronics', path: '/mobile', module: 'catalogue' },
+    ].filter(item => workspace.modules.includes(item.module)) : []),
+    ...(workspace?.access.has_access && workspace.industry === 'pharmacy' ? [
+      { id: 'pharmacy', label: 'Pharmacy', path: '/pharmacy', module: 'catalogue' },
+    ].filter(item => workspace.modules.includes(item.module)) : []),
     ...ALL_MODULES.filter(item => workspace?.access.has_access && workspace.modules.includes(item.id))
       .map(item => ({ ...item, path: '/dashboard/' + item.id })),
     ...(workspace ? [{ id: 'setup', label: 'Add business', path: '/onboarding' }] : []),

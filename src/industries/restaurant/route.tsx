@@ -2,40 +2,68 @@
 //
 // Entry point for restaurant/cafe workflows: menu catalogue, item cards with
 // modifiers, and ingredient stock receipt. Wired to shared E04/E05 engines
-// via the restaurant service layer.
-import { useState } from 'react'
+// via the restaurant service layer: the menu catalogue reads real products
+// through getMenuItems() over the Supabase DbClient adapter.
+import { useState, useEffect, useCallback } from 'react'
 import { useWorkspace } from '../../app/providers/workspace-provider'
 import { useNavigate } from '../../app/router'
-import { Button } from '../../shared/ui'
+import { Button, NotificationBanner } from '../../shared/ui'
 import { StatePanel } from '../../shared/patterns'
 import { t } from '../../shared/i18n/translations'
 import { type Locale } from '../../shared/tokens'
+import { dbClient } from '../../lib/dbClient'
+import { authService } from '../../features/auth/authService'
 import {
   MenuCatalogue,
   MenuItemCard,
   MenuCategoryPicker,
   type MenuItemRow,
 } from './index'
+import { getMenuItems } from './service'
 
 export function RestaurantRoute({ locale }: { locale: Locale }) {
-  const ctx = useWorkspace()
+  const context = useWorkspace()
+  const organization = context?.workspace?.organization
+  const store = context?.store
   const navigate = useNavigate()
   const [view, setView] = useState<'menu' | 'categories' | 'receive'>('menu')
   const [selectedItem, setSelectedItem] = useState<MenuItemRow | null>(null)
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null)
-  const [menuItems] = useState<MenuItemRow[]>([
-    { id: '1', name: 'Margherita Pizza', category: 'Pizza', price: 29900, prepTimeMinutes: 12, available: true, modifierCount: 3 },
-    { id: '2', name: 'Chicken Biryani', category: 'Mains', price: 24900, prepTimeMinutes: 20, available: true, modifierCount: 2 },
-    { id: '3', name: 'Masala Chai', category: 'Beverages', price: 4900, prepTimeMinutes: 3, available: true, modifierCount: 1 },
-    { id: '4', name: 'Garlic Naan', category: 'Breads', price: 7900, prepTimeMinutes: 5, available: false, modifierCount: 0 },
-  ])
+  const [menuItems, setMenuItems] = useState<MenuItemRow[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
 
-  if (!ctx) {
+  const loadData = useCallback(async () => {
+    if (!organization || !store) return
+    setLoading(true)
+    setError(null)
+    try {
+      const user = await authService.getCurrentUser()
+      const rows = await getMenuItems(dbClient, user?.id, organization.id, store.id)
+      setMenuItems(rows)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load menu')
+    } finally {
+      setLoading(false)
+    }
+  }, [organization, store])
+
+  useEffect(() => {
+    loadData()
+  }, [loadData])
+
+  // Listen for workspace changes
+  useEffect(() => {
+    const handleWorkspaceChange = () => loadData()
+    window.addEventListener('shopos.workspace-changed', handleWorkspaceChange)
+    return () => window.removeEventListener('shopos.workspace-changed', handleWorkspaceChange)
+  }, [loadData])
+
+  if (!context) {
     return <StatePanel kind="loading" title={t(locale, 'state.loading')} />
   }
-  const { workspace, store } = ctx
 
-  if (!workspace || !store) {
+  if (!organization || !store) {
     return (
       <div className="space-y-4">
         <StatePanel
@@ -68,7 +96,7 @@ export function RestaurantRoute({ locale }: { locale: Locale }) {
             Restaurant & Cafe
           </h1>
           <p className="text-sm text-[var(--udbhav-foregroundSecondary,#57534e)]">
-            {workspace.organization.name} · {store.name}
+            {organization.name} · {store.name}
           </p>
         </div>
         <div className="flex gap-2">
@@ -86,9 +114,17 @@ export function RestaurantRoute({ locale }: { locale: Locale }) {
         </div>
       </div>
 
+      {error && (
+        <NotificationBanner tone="error" title="Error" message={error} />
+      )}
+
       {view === 'menu' && (
         <div className="space-y-4">
-          <MenuCatalogue items={menuItems} locale={locale} onSelect={handleSelectItem} />
+          {loading ? (
+            <StatePanel kind="loading" title={t(locale, 'state.loading')} />
+          ) : (
+            <MenuCatalogue items={menuItems} locale={locale} onSelect={handleSelectItem} />
+          )}
         </div>
       )}
       {selectedItem && (

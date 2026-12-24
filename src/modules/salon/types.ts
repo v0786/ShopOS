@@ -93,10 +93,7 @@ export interface SalonError extends Error {
 }
 
 export function salonError(message: string, status: number, code: string): SalonError {
-  const err = new Error(message) as SalonError
-  err.status = status
-  err.code = code
-  return err
+  return Object.assign(new Error(message), { status, code })
 }
 
 export const SalonErrorCode = {

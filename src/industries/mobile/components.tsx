@@ -11,6 +11,7 @@ import { StatusBadge, NotificationBanner } from '../../shared/ui/Feedback'
 
 import {
   ACCESSORY_TYPES,
+  type MobileBatch,
 } from './types'
 
 export interface MobileProductRow {
@@ -228,7 +229,7 @@ export function MobileAddProduct({
           <SelectField
             label="Accessory Type"
             value={accessoryType ?? ''}
-            options={[{ value: '', label: 'None (device)' }, ...ACCESSORY_TYPES.map((a) => ({ value: a.id, label: a.label }))]}
+            options={[{ value: '', label: 'None (device)' }, ...ACCESSORY_TYPES.map((a) => ({ value: a, label: a }))]}
             onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setAccessoryType(e.target.value || null)}
             hint="Select an accessory type for non-device items"
           />
@@ -340,10 +341,8 @@ export function MobileSerialStock({
 
 export function MobileWarrantyAlerts({
   products,
-  _locale = 'en',
 }: {
   products: Array<{ id: string; name: string; warrantyMonths: number; stockQty: number }>
-  _locale?: string
 }) {
   const expiring = products.filter((p) => p.warrantyMonths > 0 && p.warrantyMonths <= 12 && p.stockQty > 0)
   if (expiring.length === 0) return null

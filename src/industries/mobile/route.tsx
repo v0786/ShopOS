@@ -17,9 +17,14 @@ import {
   MobileWarrantyAlerts,
   type MobileProductRow,
 } from './index'
+import type { MobileBatch } from './types'
 
 export function MobileRoute({ locale }: { locale: Locale }) {
-  const { organization, store, isLoading } = useWorkspace()
+  // The workspace provider exposes { workspaces, workspace, store, select, refresh };
+  // it renders its own loading/error StatePanel, so context is null only pre-load.
+  const context = useWorkspace()
+  const organization = context?.workspace?.organization
+  const store = context?.store
   const navigate = useNavigate()
 
   const [view, setView] = useState<'catalogue' | 'add' | 'serial'>('catalogue')
@@ -28,13 +33,13 @@ export function MobileRoute({ locale }: { locale: Locale }) {
     { id: '2', name: 'Samsung Galaxy S24', sku: 'SGS24-001', brand: 'Samsung', model: 'Galaxy S24', variant: '256GB Onyx Black', imeiRequired: true, serialRequired: false, warrantyMonths: 12, accessoryType: null, stockQty: 3, isLowStock: true },
     { id: '3', name: 'Wireless Charger', sku: 'WC-001', brand: 'Anker', model: 'PowerWave', variant: '15W', imeiRequired: false, serialRequired: false, warrantyMonths: 18, accessoryType: 'charger', stockQty: 50, isLowStock: false },
   ])
-  const [serialStock] = useState<Array<{ productName: string; imei: string; status: 'in_stock' | 'sold'; costBasis: number }>>([
-    { productName: 'iPhone 15 Pro', imei: '351234567890123', status: 'in_stock', costBasis: 85000 },
-    { productName: 'iPhone 15 Pro', imei: '351234567890124', status: 'in_stock', costBasis: 85000 },
-    { productName: 'Samsung Galaxy S24', imei: '359876543210987', status: 'in_stock', costBasis: 70000 },
+  const [serialStock] = useState<MobileBatch[]>([
+    { id: 'unit-1', productId: '1', productName: 'iPhone 15 Pro', imei: '351234567890123', serialNumber: null, status: 'in_stock', costBasis: 85000 },
+    { id: 'unit-2', productId: '1', productName: 'iPhone 15 Pro', imei: '351234567890124', serialNumber: null, status: 'in_stock', costBasis: 85000 },
+    { id: 'unit-3', productId: '2', productName: 'Samsung Galaxy S24', imei: '359876543210987', serialNumber: null, status: 'in_stock', costBasis: 70000 },
   ])
 
-  if (isLoading) {
+  if (!context) {
     return <StatePanel kind="loading" title={t(locale, 'state.loading')} />
   }
   if (!organization || !store) {
@@ -65,7 +70,8 @@ export function MobileRoute({ locale }: { locale: Locale }) {
     serialRequired: boolean
     warrantyMonths: number
     accessoryType: string | null
-    costBasis: number
+    sellingPrice: number
+    purchasePrice: number | null
   }) => {
     setProducts([...products, {
       id: String(Date.now()),
@@ -81,18 +87,6 @@ export function MobileRoute({ locale }: { locale: Locale }) {
       stockQty: 0,
       isLowStock: true,
     }])
-    setView('catalogue')
-  }
-
-  const handleReceiveSerial = (_receipt: {
-    supplierId: string | null
-    lines: {
-      productId: string
-      imei: string | null
-      serialNumber: string | null
-      costBasis: number
-    }[]
-  }) => {
     setView('catalogue')
   }
 
@@ -125,11 +119,18 @@ export function MobileRoute({ locale }: { locale: Locale }) {
       {view === 'catalogue' && (
         <div className="space-y-4">
           <MobileCatalogue products={products} onAdd={() => setView('add')} />
-          <MobileWarrantyAlerts alerts={[]} />
+          <MobileWarrantyAlerts
+            products={products.map((p) => ({
+              id: p.id,
+              name: p.name,
+              warrantyMonths: p.warrantyMonths,
+              stockQty: p.stockQty,
+            }))}
+          />
         </div>
       )}
       {view === 'add' && <MobileAddProduct onSave={handleAddProduct} />}
-      {view === 'serial' && <MobileSerialStock serials={serialStock} onReceive={handleReceiveSerial} />}
+      {view === 'serial' && <MobileSerialStock stock={serialStock} />}
     </div>
   )
 }

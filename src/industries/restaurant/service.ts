@@ -231,6 +231,8 @@ export async function receiveRestaurantStock(
 
 /** Map a joined DB row to a MenuItem (shaped for the UI layer). */
 function mapMenuItemRow(row: any): MenuItemRow {
+  const modifiers = Array.isArray(row.modifiers) ? row.modifiers : []
+  const recipeUnits = Array.isArray(row.recipeUnits) ? row.recipeUnits : []
   return {
     id: row.id,
     name: row.name,
@@ -238,7 +240,14 @@ function mapMenuItemRow(row: any): MenuItemRow {
     price: Number(row.defaultSellingPrice ?? 0),
     prepTimeMinutes: Number(row.prepTimeMinutes ?? 0),
     available: Boolean(row.available),
-    modifierCount: Array.isArray(row.modifiers) ? row.modifiers.length : 0,
+    modifierCount: modifiers.length,
+    modifiers,
+    recipeUnits: recipeUnits.map((ru: any) => ({
+      productId: String(ru.productId),
+      quantity: Number(ru.quantity),
+      unit: String(ru.unit ?? 'piece'),
+      wastagePercent: Number(ru.wastagePercent ?? 0),
+    })),
   }
 }
 

@@ -14,10 +14,14 @@ import { type Locale } from '../../shared/tokens'
 import { SalonApp } from './components'
 
 export function SalonRoute({ locale }: { locale: Locale }) {
-  const { organization, store, isLoading } = useWorkspace()
+  // The workspace provider exposes { workspaces, workspace, store, select, refresh };
+  // it renders its own loading/error StatePanel, so context is null only pre-load.
+  const context = useWorkspace()
+  const organization = context?.workspace?.organization
+  const store = context?.store
   const navigate = useNavigate()
 
-  if (isLoading) {
+  if (!context) {
     return <StatePanel kind="loading" title={t(locale, 'state.loading')} />
   }
   if (!organization || !store) {

@@ -19,12 +19,18 @@ function requireActor(actorId: string | null | undefined): string {
 
 /**
  * Normalize a database date value to a plain YYYY-MM-DD string. PGlite
- * returns date columns as Date objects (UTC midnight); PostgREST returns
- * ISO strings.
+ * returns date columns as Date objects built at LOCAL midnight, so ISO
+ * conversion would shift the calendar day in non-UTC timezones; format the
+ * local parts instead. PostgREST returns ISO strings.
  */
 export function toDateString(value: unknown): string | null {
   if (value == null) return null
-  if (value instanceof Date) return value.toISOString().slice(0, 10)
+  if (value instanceof Date) {
+    const year = value.getFullYear()
+    const month = String(value.getMonth() + 1).padStart(2, '0')
+    const day = String(value.getDate()).padStart(2, '0')
+    return `${year}-${month}-${day}`
+  }
   return String(value).slice(0, 10)
 }
 

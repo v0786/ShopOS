@@ -20,6 +20,7 @@ import {
   type ListStaffInput,
   type RescheduleSalonAppointmentInput,
   type SalonAppointment,
+  type SalonError,
   type SalonService,
   type StaffMember,
   salonError,
@@ -141,7 +142,7 @@ export async function listStaff(
   sql += ` ORDER BY name ASC`
 
   try {
-    const { rows } = await db.query<SalonStaff>(sql, params)
+    const { rows } = await db.query<StaffMember>(sql, params)
     return rows.map(mapStaffRow)
   } catch (err) {
     throw dbError(err, 'Failed to list staff')
