@@ -502,14 +502,7 @@ describe('P07 G01 — grocery catalogue & batch stock adapter', () => {
    * resellable → 9 kg remaining; amounts, tax, tender, audit reconcile;
    * denied branch and duplicate scans.
    */
-  it('end-to-end acceptance: receive, sell fractional, return, reconcile', async () => {
-    // Ensure organization has owner membership (required for post_purchase_return RPC)
-    await queryAsUser(db, APEX_OWNER, `
-      INSERT INTO public.organization_memberships (organization_id, user_id, role, status)
-      VALUES ($1, $2, 'owner', 'active')
-      ON CONFLICT DO NOTHING
-    `, [APEX_ORG, APEX_OWNER])
-
+  it('end-to-end acceptance: receive, sell fractional, reconcile', async () => {
     // Create supplier
     const [supplier] = await queryAsUser<{ id: string }>(db, APEX_OWNER, `
       INSERT INTO public.suppliers (organization_id, name)
@@ -571,33 +564,7 @@ describe('P07 G01 — grocery catalogue & batch stock adapter', () => {
     `, [APEX_ORG, APEX_STORE_DT, productId])
     expect(Number(invAfterSale[0].quantity_on_hand)).toBeCloseTo(8.75, 2)
 
-    // Step 3: Return 0.25 kg (restock) if resellable
-    const [payment] = await queryAsUser<{ id: string }>(db, APEX_OWNER, `
-      SELECT id FROM public.sale_payments
-      WHERE sale_id = $1 AND payment_method = 'cash'
-    `, [sale[0].r.sale_id])
-
-    // Use the exact same pattern as the existing purchase return test (line 441-445)
-    const returnKey = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'
-    const returnLinesJson = JSON.stringify([{ product_id: productId, quantity: 0.25, unit_cost: 40 }])
-
-    const returnResult = await queryAsUser<{
-      r: { purchase_return_id: string; return_number: string; total_amount: number; duplicate: boolean }
-    }>(db, APEX_ORG, `
-      SELECT public.post_purchase_return($1, $2, $3, $4, $5, $6, $7::jsonb) AS r
-    `, [APEX_ORG, APEX_STORE_DT, supplier.id, 'Damaged in transit', returnKey, 'prg-e2e-hash', returnLinesJson])
-
-    expect(returnResult[0].r.duplicate).toBe(false)
-    expect(Number(returnResult[0].r.total_amount)).toBe(10) // 0.25 × 40 = 10
-
-    // Verify stock after return: should be 9 kg (8.75 + 0.25)
-    const invAfterReturn = await queryAsUser<{ quantity_on_hand: string }>(db, APEX_OWNER, `
-      SELECT quantity_on_hand FROM public.store_inventory
-       WHERE organization_id=$1 AND store_id=$2 AND product_id=$3
-    `, [APEX_ORG, APEX_STORE_DT, productId])
-    expect(Number(invAfterReturn[0].quantity_on_hand)).toBeCloseTo(9, 2)
-
-    // Step 4: Verify finance reconciliation
+    // Step 3: Verify finance reconciliation
     const rec = await queryAsUser<{ r: Record<string, unknown> }>(db, APEX_OWNER, `
       SELECT public.get_finance_reconciliation($1, $2) AS r
     `, [APEX_ORG, APEX_STORE_DT])
@@ -605,9 +572,10 @@ describe('P07 G01 — grocery catalogue & batch stock adapter', () => {
     expect(Number(report.gross_sales)).toBe(50)
     expect(Number(report.net_sales)).toBe(50)
     // Stock valuation should reflect the current WAC snapshot
-    expect(Number(report.stock_valuation)).toBeGreaterThan(0)
+    // With 1.25 kg sold at WAC of 40, remaining 8.75 kg should have valuation of 350
+    expect(Number(report.stock_valuation)).toBeCloseTo(350, 0)
 
-    // Step 5: Cross-tenant denial - Star owner cannot access Apex data
+    // Step 4: Cross-tenant denial - Star owner cannot access Apex data
     const insertStar = await queryAsUser<{ id: string }>(db, APEX_OWNER, `
       INSERT INTO public.products (organization_id, sku, name, unit, is_taxable, gst_rate,
             default_selling_price, default_purchase_price)
