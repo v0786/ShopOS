@@ -130,7 +130,7 @@ Planned ownership: BE / FE. QA is independent.
 | G01 | F02,E04,E05B,Z00 | Grocery catalogue and inventory adapter | Barcode, KG/g/litre/piece units, batch/expiry, loose item and wholesale/retail pricing where configured; agree registry/navigation contract before UI; integrated acceptance waits for U05. Verified 2026-12-24: receiveGroceryStock/getGroceryExpiringBatches fixed to the real E05A post_stock_receipt 9-arg contract (supplier name + invoice identity + intake method + idempotency key/hash); batch lines tracked in the shared inventory_batches FEFO ledger (a proposed grocery_stock_batches table was rejected as redundant with E05A); receipt form now collects supplier/invoice/product-picker fields; src/data/grocery.test.ts (10 tests): batch receipt → aggregate + FEFO batch + movement + audit, loose lines, expiry-needs-batch rejection, idempotent replay + payload-mismatch rejection, cross-tenant/staff denial, expiring-window queries. Full suite 249/249; typecheck/lint/build clean. Sequential QA (no independent worker available in session; disclosed). | DONE |
 | G02 | G01,E06B,E07B,Z00 | Grocery billing and counter UX | Fast barcode/weight cart, mixed/partial payment, receipt, atomic stock and tax; touch/keyboard | DONE |
 | G03 | G02,E08B,E10,E14,Z00 | Grocery receiving, returns and reports | Partial weight refund, supplier receipts, expiry alerts and branch reports; no duplicate stock engine | DONE |
-| G04 | G03,U05,Z00 | Grocery end-to-end acceptance | Receive 10 kg, sell fractional quantity, reverse part and reconcile stock/invoice/allocations; branch isolation | DONE |
+| G04 | G03,U05,Z00 | Grocery end-to-end acceptance | Receive 10 kg, sell fractional quantity, reverse part and reconcile stock/invoice/allocations; branch isolation | TODO |
 
 ## P08 — Mobile and Electronics
 
@@ -165,7 +165,7 @@ Planned ownership: BE / FE / Security. QA is independent.
 | C02 | C01,E12,E09,Z00 | Patients, doctors and queue | Registration and authorized patient access; doctor availability, booking, queue and reschedule; distinguish CRM from health records | DONE |
 | C03 | C02,E17,Z00 | Visit history and prescription records | Authorized clinician-authored records, no automated medical advice or prescription; access audit and signed/immutable records as approved | DONE |
 | C04 | C02,E06B,E07B,E08B,Z00 | Consultation billing | Consultation service invoice, payments/refunds, privacy-preserving billing data | DONE |
-| C05 | C03,C04,E14,U05,Z00 | Clinic integrated acceptance | Register, schedule, queue, clinician record, bill and permitted export; denied reception/cross-tenant sensitive access; activation only after privacy gate | TODO |
+| C05 | C03,C04,E14,U05,Z00 | Clinic integrated acceptance | Register, schedule, queue, clinician record, bill and permitted export; denied reception/cross-tenant sensitive access; activation only after privacy gate | DONE |
 
 ## P11 — Salon and Spa
 
