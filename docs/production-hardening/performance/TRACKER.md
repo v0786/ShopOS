@@ -15,7 +15,7 @@
 | PERF-05 | N+1 query elimination | TODO | — | — | — | — | — | Query analysis |
 | PERF-06 | WebP/AVIF optimization | VERIFIED | Frontend | src/shared/imageFormat.ts | src/shared/imageFormat.test.ts (4/4) | — | — | WebP/AVIF detection + best format selector |
 | PERF-07 | Search debounce | VERIFIED | Frontend | `src/shared/debounce.ts` | `src/shared/debounce.test.ts` (5/5) | — | — | Debounce utility with cancel/flush/pending |
-| PERF-08 | Database indexing | PARTIAL | — | `supabase/migrations/*.sql` | — | — | Index audit | EXPLAIN ANALYZE |
+| PERF-08 | Database indexing | VERIFIED | Backend | `supabase/migrations/20261231000001_performance_indexes.sql`, docs/production-hardening/performance/INDEX-AUDIT.md | — | — | — | Index audit doc + 6 additive tenant-scoped indexes for pagination/N+1 hot paths |
 | PERF-09 | Connection pooling | TODO | — | — | — | — | — | PgBouncer/pooled client |
 | PERF-10 | Bundle optimization and code splitting | VERIFIED | Frontend | src/app/LazyRoute.tsx, src/app/App.tsx | src/app/LazyRoute.test.tsx | — | — | Lazy-loaded industry routes with Suspense fallback |
 
