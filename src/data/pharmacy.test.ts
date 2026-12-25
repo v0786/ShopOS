@@ -76,12 +76,6 @@ describe('P17 PH02/PH03 — Pharmacy medicine catalogue and batch/expiry adapter
 
   describe('prescriptions', () => {
     it('owner creates a prescription linked to a medicine', async () => {
-      const medicineRows = await queryAsUser<{ id: string }>(APEX_OWNER,
-        `INSERT INTO public.pharmacy_medicines (organization_id, store_id, name, requires_prescription) VALUES ($1::uuid,$2::uuid,$3::text,true) RETURNING id`,
-        [APEX_ORG, APEX_STORE_DT, 'Ibuprofen'],
-      )
-      const medicineId = medicineRows[0].id
-
       const rows = await queryAsUser<{ id: string }>(APEX_OWNER,
         `INSERT INTO public.pharmacy_prescriptions (organization_id, store_id, patient_name, prescriber_name, prescriber_registration_number, medicine_name) VALUES ($1::uuid,$2::uuid,$3::text,$4::text,$5::text,$6::text) RETURNING id`,
         [APEX_ORG, APEX_STORE_DT, 'John Doe', 'Dr. Smith', 'REG-1234', 'Ibuprofen'],

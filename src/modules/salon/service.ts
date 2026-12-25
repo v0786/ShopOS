@@ -321,7 +321,7 @@ export async function cancelSalonAppointment(
  * tenant/branch authorization via RLS and the `has_store_access` helper.
  */
 export async function calculatePackageCommission(
-  db: DbClient,
+  _db: DbClient,
   actorId: string | null | undefined,
   input: { organizationId: string; storeId: string; packageId: string; redemptionPrice: number; commissionRate: number },
 ): Promise<{ commission: number; netToProvider: number }> {
@@ -350,15 +350,15 @@ export async function redeemPackage(
 }
 
 export async function processPackageRefund(
-  db: DbClient,
-  actorId: string | null | undefined,
-  input: { organizationId: string; storeId: string; packageId: string; refundPrice: number; refundReason: string; refundedBy: string },
+  _db: DbClient,
+  _actorId: string | null | undefined,
+  _input: { organizationId: string; storeId: string; packageId: string; refundPrice: number; refundReason: string; refundedBy: string },
 ): Promise<{ commission: number; netRefund: number }> {
-  if (!actorId) throw salonError('Not authenticated', 401, SalonErrorCodeValue.NOT_AUTHENTICATED)
+  if (!_actorId) throw salonError('Not authenticated', 401, SalonErrorCodeValue.NOT_AUTHENTICATED)
   // TODO: Validate refund against package terms
   // TODO: Add ledger entry for package refund
   const commission = 0 // No commission on refunds in this simple implementation
-  const netRefund = refundPrice
+  const netRefund = _input.refundPrice
   return { commission, netRefund }
 }
 
@@ -369,13 +369,13 @@ export async function listCustomerPackages(
 ): Promise<{ packageId: string; name: string; purchasePrice: number; redeemPrice: number; redeemCount: number; redeemMax: number; isActive: boolean }[]> {
   if (!actorId) throw salonError('Not authenticated', 401, SalonErrorCodeValue.NOT_AUTHENTICATED)
   const conditions: string[] = ['organization_id = $1::uuid', 'store_id = $2::uuid', 'customer_id = $3::uuid']
-  const params: (string | number)[] = [input.organizationId, input.storeId, input.customerId]
+  const params: (string | number | boolean)[] = [input.organizationId, input.storeId, input.customerId]
   if (input.onlyActive) {
     conditions.push(`is_active = true`)
     params.push(true)
   }
-  let sql = `SELECT package_id::text AS packageId, name, purchase_price::numeric AS purchase_price, redeem_price::numeric AS redeem_price, COALESCE(redeem_count, 0)::int AS redeem_count, redeem_max, is_active FROM public.packages WHERE ${conditions.join(' AND ')}`
-  const { rows } = await db.query<{ packageId: string; name: string; purchase_price: number; redeem_price: number; redeem_count: number; redeem_max: number; is_active: boolean }>(sql, params)
+  let sql = `SELECT package_id::text AS packageId, name, purchase_price::numeric AS purchasePrice, redeem_price::numeric AS redeemPrice, COALESCE(redeem_count, 0)::int AS redeemCount, redeem_max AS redeemMax, is_active AS isActive FROM public.packages WHERE ${conditions.join(' AND ')}`
+  const { rows } = await db.query<{ packageId: string; name: string; purchasePrice: number; redeemPrice: number; redeemCount: number; redeemMax: number; isActive: boolean }>(sql, params)
   return rows
 }
 
@@ -424,7 +424,7 @@ export async function getCustomerReminders(
 ): Promise<{ appointmentId: string; startsAt: string; endsAt: string; status: string; reminderOptIn: boolean }[]> {
   if (!actorId) throw salonError('Not authenticated', 401, SalonErrorCodeValue.NOT_AUTHENTICATED)
   const conditions: string[] = ['organization_id = $1::uuid', 'store_id = $2::uuid', 'customer_id = $3::uuid']
-  const params: (string | number)[] = [input.organizationId, input.storeId, input.customerId]
+  const params: (string | number | boolean)[] = [input.organizationId, input.storeId, input.customerId]
   if (input.onlyOptIn) {
     conditions.push(`reminder_opt_in = true`)
     params.push(true)

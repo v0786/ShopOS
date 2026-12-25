@@ -504,7 +504,7 @@ describe('P07 G01 — grocery catalogue & batch stock adapter', () => {
    */
   it('end-to-end acceptance: receive, sell fractional, reconcile', async () => {
     // Create supplier
-    const [supplier] = await queryAsUser<{ id: string }>(db, APEX_OWNER, `
+    const [_supplier] = await queryAsUser<{ id: string }>(db, APEX_OWNER, `
       INSERT INTO public.suppliers (organization_id, name)
       VALUES ($1, 'Test Wholesale') RETURNING id
     `, [APEX_ORG])
