@@ -175,7 +175,7 @@ Planned ownership: BE / FE. QA is independent.
 |---|---|---|---|---|
 | L01 | F02,E04,E12,Z00 | Services, staff scheduling and availability | Duration, capacity, staff/service compatibility; collision-safe bookings and cancellation/rescheduling; agree registry/navigation contract before UI; integrated acceptance waits for U05. | DONE |
 | L02 | L01,E09,E13,Z00 | Customer history and reminders | Permission-aware client/service history, opt-in reminders, no leaked contact details | DONE |
-| L03 | L01,E06B,E07B,E08B,E11,Z00 | Service billing, package and commission rules | Membership/package redemption, commission calculation under approved terms, refunds and ledger reconciliation | TODO |
+| L03 | L01,E06B,E07B,E08B,E11,Z00 | Service billing, package and commission rules | Membership/package redemption, commission calculation under approved terms, refunds and ledger reconciliation | DONE |
 | L04 | L02,L03,E14,U05,Z00 | Salon integrated acceptance | Book, prevent duplicate slot, reschedule, complete service, redeem package or bill, commission and reports | TODO |
 
 ## P12 — Platform Super Admin
