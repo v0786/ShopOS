@@ -1,0 +1,32 @@
+# ShopOS — PH-PERF Performance Optimization Tracker
+
+**Branch:** `hardening/performance`  
+**Plan:** `docs/production-hardening/performance/PLAN.md`  
+**Master tracker:** `docs/production-hardening/MASTER-TRACKER.md`
+
+## Task status summary
+
+| Task | Requirement | Status | Owner | Files | Tests | Git | Blocker | Next |
+|------|-------------|--------|-------|-------|-------|-----|---------|------|
+| PERF-01 | Redis caching and invalidation | TODO | — | — | — | — | — | Audit → design → implement |
+| PERF-02 | Server-side pagination | PARTIAL | — | `src/app/routes/platform.tsx` | — | — | Extend to dashboard/industry views | Audit all list endpoints |
+| PERF-03 | Brotli compression | TODO | — | — | — | — | — | Vite/compression config |
+| PERF-04 | Image lazy loading | TODO | — | — | — | — | — | Audit image usage |
+| PERF-05 | N+1 query elimination | TODO | — | — | — | — | — | Query analysis |
+| PERF-06 | WebP/AVIF optimization | TODO | — | — | — | — | — | Image pipeline |
+| PERF-07 | Search debounce | VERIFIED | Frontend | `src/shared/debounce.ts` | `src/shared/debounce.test.ts` (5/5) | — | — | Debounce utility with cancel/flush/pending |
+| PERF-08 | Database indexing | PARTIAL | — | `supabase/migrations/*.sql` | — | — | Index audit | EXPLAIN ANALYZE |
+| PERF-09 | Connection pooling | TODO | — | — | — | — | — | PgBouncer/pooled client |
+| PERF-10 | Bundle optimization and code splitting | TODO | — | — | — | — | — | Vite split config |
+
+## Per-task execution record (copy for each active item)
+
+- Task ID:
+- Actual owner / collaborator / QA reviewer:
+- Dependencies verified:
+- Exact files/tables/paths reserved:
+- Acceptance checklist and exact test commands:
+- Baseline measurement (before):
+- Post-implementation measurement (after):
+- Commit SHA / test pass/fail counts:
+- Status, risks, blocker, next action:
