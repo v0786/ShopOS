@@ -1,0 +1,184 @@
+/*
+ * ShopOS by Udbhav — Design Tokens
+ * All semantic colors, spacing, radii, typography, and shadows are exposed
+ * as --udbhav-ds-* custom properties. Light and dark themes swap these variables.
+ */
+
+:root {
+  /* Palette — Light Theme (Warm Neutral Canvas + Restrained Emerald) */
+  --udbhav-ds-canvas: #f6f5f1;
+  --udbhav-ds-surface: #ffffff;
+  --udbhav-ds-surface-raised: #fdfcfa;
+  --udbhav-ds-surface-sunken: #efede7;
+  --udbhav-ds-border: #e3e0d8;
+  --udbhav-ds-border-strong: #c9c4b8;
+
+  --udbhav-ds-text: #1c1b18;
+  --udbhav-ds-text-muted: #5a574f;
+  --udbhav-ds-text-subtle: #6e6a61;
+  --udbhav-ds-text-inverse: #fdfcfa;
+
+  /* Brand — Emerald (WCAG AA compliant on white & light canvas) */
+  --udbhav-ds-primary: #046c4e;
+  --udbhav-ds-primary-hover: #03543d;
+  --udbhav-ds-primary-active: #024230;
+  --udbhav-ds-primary-soft: #e6f4ee;
+  --udbhav-ds-primary-border: #b3dac8;
+  --udbhav-ds-primary-text: #03543d;
+
+  /* Semantic Feedback (always paired with explicit text labels & icons) */
+  --udbhav-ds-success: #15803d;
+  --udbhav-ds-success-soft: #eaf6ee;
+  --udbhav-ds-success-border: #b7ddc4;
+  --udbhav-ds-success-text: #14532d;
+
+  --udbhav-ds-warning: #b45309;
+  --udbhav-ds-warning-soft: #fdf3e3;
+  --udbhav-ds-warning-border: #ebd09e;
+  --udbhav-ds-warning-text: #78350f;
+
+  --udbhav-ds-error: #b91c1c;
+  --udbhav-ds-error-soft: #fceceb;
+  --udbhav-ds-error-border: #e8b7b5;
+  --udbhav-ds-error-text: #7f1d1d;
+
+  --udbhav-ds-info: #0f5f7a;
+  --udbhav-ds-info-soft: #e7f3f7;
+  --udbhav-ds-info-border: #b5d6e1;
+  --udbhav-ds-info-text: #0c4a5e;
+
+  --udbhav-ds-neutral-soft: #efede7;
+  --udbhav-ds-neutral-border: #d8d4ca;
+  --udbhav-ds-neutral-text: #45423c;
+
+  /* Focus Ring */
+  --udbhav-ds-focus-ring: #046c4e;
+
+  /* Overlay */
+  --udbhav-ds-backdrop: rgba(24, 23, 20, 0.48);
+
+  /* Typography */
+  --udbhav-ds-font-sans: "Plus Jakarta Sans", "Noto Sans Devanagari", system-ui, -apple-system, sans-serif;
+  --udbhav-ds-font-mono: "IBM Plex Mono", "Noto Sans Devanagari", ui-monospace, monospace;
+
+  --udbhav-ds-text-xs: 0.75rem;     /* 12px */
+  --udbhav-ds-text-sm: 0.875rem;    /* 14px */
+  --udbhav-ds-text-base: 0.9375rem; /* 15px */
+  --udbhav-ds-text-lg: 1.0625rem;   /* 17px */
+  --udbhav-ds-text-xl: 1.25rem;     /* 20px */
+  --udbhav-ds-text-2xl: 1.625rem;   /* 26px */
+  --udbhav-ds-text-3xl: 2.25rem;    /* 36px */
+
+  --udbhav-ds-leading-tight: 1.2;
+  --udbhav-ds-leading-normal: 1.5;
+  --udbhav-ds-leading-relaxed: 1.65;
+
+  /* Spacing Scale (4px base unit) */
+  --udbhav-ds-space-1: 0.25rem;
+  --udbhav-ds-space-2: 0.5rem;
+  --udbhav-ds-space-3: 0.75rem;
+  --udbhav-ds-space-4: 1rem;
+  --udbhav-ds-space-5: 1.25rem;
+  --udbhav-ds-space-6: 1.5rem;
+  --udbhav-ds-space-8: 2rem;
+  --udbhav-ds-space-10: 2.5rem;
+  --udbhav-ds-space-12: 3rem;
+
+  /* Touch Targets */
+  --udbhav-ds-touch-min: 44px;
+
+  /* Radii (calm, crisp retail architecture) */
+  --udbhav-ds-radius-xs: 4px;
+  --udbhav-ds-radius-sm: 6px;
+  --udbhav-ds-radius-md: 8px;
+  --udbhav-ds-radius-lg: 12px;
+  --udbhav-ds-radius-xl: 16px;
+  --udbhav-ds-radius-full: 9999px;
+
+  /* Elevation (subtle, single-level discipline) */
+  --udbhav-ds-shadow-none: none;
+  --udbhav-ds-shadow-xs: 0 1px 2px rgba(28, 27, 24, 0.04);
+  --udbhav-ds-shadow-sm: 0 2px 6px rgba(28, 27, 24, 0.06);
+  --udbhav-ds-shadow-md: 0 8px 24px rgba(28, 27, 24, 0.09);
+  --udbhav-ds-shadow-lg: 0 18px 40px rgba(28, 27, 24, 0.14);
+
+  /* Motion */
+  --udbhav-ds-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --udbhav-ds-duration-fast: 140ms;
+  --udbhav-ds-duration-base: 200ms;
+
+  /* Layout */
+  --udbhav-ds-sidebar-width: 256px;
+  --udbhav-ds-topbar-height: 60px;
+}
+
+.dark {
+  /* Palette — Dark Theme (Warm Charcoal-Emerald Neutrals) */
+  --udbhav-ds-canvas: #0f1412;
+  --udbhav-ds-surface: #161d1a;
+  --udbhav-ds-surface-raised: #1c2622;
+  --udbhav-ds-surface-sunken: #0b0f0d;
+  --udbhav-ds-border: #26332e;
+  --udbhav-ds-border-strong: #3a4c45;
+
+  --udbhav-ds-text: #f1f3f0;
+  --udbhav-ds-text-muted: #a6b2ac;
+  --udbhav-ds-text-subtle: #889690;
+  --udbhav-ds-text-inverse: #0f1412;
+
+  --udbhav-ds-primary: #2bb88a;
+  --udbhav-ds-primary-hover: #44c99d;
+  --udbhav-ds-primary-active: #1ea377;
+  --udbhav-ds-primary-soft: #132c23;
+  --udbhav-ds-primary-border: #215140;
+  --udbhav-ds-primary-text: #6ee0b8;
+
+  --udbhav-ds-success: #4ade80;
+  --udbhav-ds-success-soft: #11291c;
+  --udbhav-ds-success-border: #1e4d34;
+  --udbhav-ds-success-text: #86efac;
+
+  --udbhav-ds-warning: #fbbf24;
+  --udbhav-ds-warning-soft: #2a2010;
+  --udbhav-ds-warning-border: #5a4218;
+  --udbhav-ds-warning-text: #fcd34d;
+
+  --udbhav-ds-error: #f87171;
+  --udbhav-ds-error-soft: #2e1515;
+  --udbhav-ds-error-border: #612626;
+  --udbhav-ds-error-text: #fca5a5;
+
+  --udbhav-ds-info: #5cc4e6;
+  --udbhav-ds-info-soft: #10252e;
+  --udbhav-ds-info-border: #1e4a5c;
+  --udbhav-ds-info-text: #93dcf2;
+
+  --udbhav-ds-neutral-soft: #1f2925;
+  --udbhav-ds-neutral-border: #32403a;
+  --udbhav-ds-neutral-text: #c7d1cc;
+
+  --udbhav-ds-focus-ring: #44c99d;
+  --udbhav-ds-backdrop: rgba(4, 8, 6, 0.72);
+
+  --udbhav-ds-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --udbhav-ds-shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.32);
+  --udbhav-ds-shadow-md: 0 10px 28px rgba(0, 0, 0, 0.44);
+  --udbhav-ds-shadow-lg: 0 22px 48px rgba(0, 0, 0, 0.56);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root,
+  .dark {
+    --udbhav-ds-duration-fast: 0ms;
+    --udbhav-ds-duration-base: 0ms;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

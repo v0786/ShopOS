@@ -9,10 +9,11 @@ import { type Locale } from '../shared/tokens'
 import { t } from '../shared/i18n/translations'
 import { StatePanel } from '../shared/patterns'
 import { Shell } from './shell/Shell'
-import { LandingRoute } from './routes/landing'
-import { LoginRoute } from './routes/login'
-import { RegisterRoute } from './routes/register'
-import { ForgotPasswordRoute } from './routes/forgot-password'
+import { LandingScreen } from '../design-system/screens/LandingScreen'
+import { SignInScreen } from '../design-system/screens/SignInScreen'
+import { CreateAccountScreen } from '../design-system/screens/CreateAccountScreen'
+import { ForgotPasswordScreen } from '../design-system/screens/ForgotPasswordScreen'
+import { VerifyEmailScreen } from '../design-system/screens/VerifyEmailScreen'
 import { DashboardRoute } from './routes/dashboard'
 import { OnboardingRoute } from './routes/onboarding'
 import { LazyRoute } from './LazyRoute'
@@ -103,10 +104,11 @@ function AppRoutes() {
   }
 
   if (!session || !userId) {
-    if (pathname === '/login') return <LoginRoute locale={locale} />
-    if (pathname === '/register') return <RegisterRoute locale={locale} />
-    if (pathname === '/forgot-password') return <ForgotPasswordRoute locale={locale} />
-    return <LandingRoute locale={locale} />
+    if (pathname === '/login') return <SignInScreen locale={locale} />
+    if (pathname === '/register') return <CreateAccountScreen locale={locale} />
+    if (pathname === '/forgot-password') return <ForgotPasswordScreen locale={locale} />
+    if (pathname === '/verify-email') return <VerifyEmailScreen />
+    return <LandingScreen locale={locale} theme={theme} toggleTheme={toggleTheme} />
   }
   const shell = {
     session, locale, theme, toggleTheme,

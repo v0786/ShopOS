@@ -46,6 +46,8 @@ export function applyTheme(theme: 'light' | 'dark'): ThemeTokens {
       existing.setProperty(prop, value)
     }
     root.setAttribute('data-theme', theme)
+    // The design-system token stylesheet scopes dark values under .dark.
+    root.classList.toggle('dark', theme === 'dark')
   }
 
   return tokens

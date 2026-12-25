@@ -1,4 +1,6 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+@import "../design-system/tokens.css";
 
 @layer base {
   body {
@@ -17,5 +19,24 @@
   button.min-h-9 {
     min-height: 44px;
     min-width: 44px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.udbhav-mono {
+  font-family: var(--udbhav-ds-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  .no-print {
+    display: none !important;
   }
 }
