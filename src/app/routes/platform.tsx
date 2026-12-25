@@ -4,19 +4,20 @@ import { t } from '../../shared/i18n/translations'
 import { StatePanel } from '../../shared/patterns'
 import type { Locale } from '../../shared/tokens'
 import { Button, Dialog, StatusBadge, TextField } from '../../shared/ui'
+import { normalizePagination } from '../../shared/pagination'
 import { platformLabels } from '../../modules/platform/labels'
 import {
   getOverview, performAction, PlatformDenied,
   type Action, type Overview, type PlatformWorkspace,
 } from '../../modules/platform/service'
 
-const pageSize = 25
+const DEFAULT_PAGE_SIZE = 25
 type Selection = { workspace: PlatformWorkspace; action: Action }
 
 export function PlatformRoute({ locale, onDenied }: { locale: Locale; onDenied: () => void }) {
   const labels = platformLabels(locale)
   const [search, setSearch] = useState('')
-  const [query, setQuery] = useState({ search: '', offset: 0 })
+  const [query, setQuery] = useState({ search: '', page: 1, pageSize: DEFAULT_PAGE_SIZE })
   const [overview, setOverview] = useState<Overview>()
   const [error, setError] = useState(false)
   const [selection, setSelection] = useState<Selection>()
@@ -30,6 +31,8 @@ export function PlatformRoute({ locale, onDenied }: { locale: Locale; onDenied: 
     }
   }, [saving])
 
+  const { page, pageSize, offset } = normalizePagination(query)
+
   const reload = (next: typeof query) => {
     setOverview(undefined)
     setError(false)
@@ -38,7 +41,7 @@ export function PlatformRoute({ locale, onDenied }: { locale: Locale; onDenied: 
 
   useEffect(() => {
     let current = true
-    void getOverview(query.search, query.offset).then(
+    void getOverview(query.search, offset).then(
       data => { if (current) setOverview(data) },
       failure => {
         if (!current) return
@@ -47,7 +50,7 @@ export function PlatformRoute({ locale, onDenied }: { locale: Locale; onDenied: 
       },
     )
     return () => { current = false }
-  }, [query, onDenied])
+  }, [query, offset, onDenied])
 
   const confirm = async () => {
     if (!selection || saving || reason.trim().length < 5) return
@@ -86,7 +89,7 @@ export function PlatformRoute({ locale, onDenied }: { locale: Locale; onDenied: 
       <form className="flex flex-wrap items-end gap-2" onSubmit={event => {
         event.preventDefault()
         setNotice('')
-        reload({ search: search.trim(), offset: 0 })
+        reload({ ...query, search: search.trim(), page: 1 })
       }}>
         <div className="min-w-0 flex-1">
           <TextField type="search" label={labels.search} value={search} maxLength={100}
@@ -141,11 +144,11 @@ export function PlatformRoute({ locale, onDenied }: { locale: Locale; onDenied: 
           ))}
           {overview.matched > pageSize && (
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <Button variant="secondary" disabled={query.offset === 0}
-                onClick={() => reload({ ...query, offset: query.offset - pageSize })}>{labels.previous}</Button>
-              <span>{query.offset + 1}–{query.offset + overview.workspaces.length} / {overview.matched}</span>
-              <Button variant="secondary" disabled={query.offset + pageSize >= overview.matched}
-                onClick={() => reload({ ...query, offset: query.offset + pageSize })}>{labels.next}</Button>
+              <Button variant="secondary" disabled={page === 1}
+                onClick={() => reload({ ...query, page: page - 1 })}>{labels.previous}</Button>
+              <span>{offset + 1}–{offset + overview.workspaces.length} / {overview.matched}</span>
+              <Button variant="secondary" disabled={offset + pageSize >= overview.matched}
+                onClick={() => reload({ ...query, page: page + 1 })}>{labels.next}</Button>
             </div>
           )}
         </>

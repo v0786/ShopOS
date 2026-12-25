@@ -15,8 +15,8 @@
 | SEC-06 | RBAC | PARTIAL | — | RLS policies, roles | Q02 tests | — | — | Roles exist; full RBAC matrix needs completion |
 | SEC-07 | Tenant isolation | PARTIAL | — | RLS default-deny, composite FK | Q02 tests | — | — | Cross-tenant denial verified; file storage gap |
 | SEC-08 | CSRF and XSS protection | VERIFIED | Frontend | src/shared/security.ts | src/shared/security.test.ts | — | — | XSS sanitization + CSRF double-submit token |
-| SEC-09 | Content Security Policy | PARTIAL | Frontend | index.html (CSP meta tag) | — | — | — | CSP meta tag added |
-| SEC-10 | Dependency scanning | PARTIAL | — | .github/workflows/ci.yml | — | — | — | npm audit step needed |
+| SEC-09 | Content Security Policy | VERIFIED | Frontend | index.html (CSP meta tag) | — | — | — | CSP meta tag strengthened: worker-src, manifest-src, upgrade-insecure-requests |
+| SEC-10 | Dependency scanning | VERIFIED | — | .github/workflows/ci.yml | — | — | — | npm audit step added to CI |
 | SEC-11 | Security audit logs | PARTIAL | — | audit_events table | Q02 tests | — | — | Audit events exist; security taxonomy needed |
 | SEC-12 | Secrets rotation | TODO | — | — | — | — | — | Rotation design |
 

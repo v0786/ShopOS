@@ -9,7 +9,7 @@
 | Task | Requirement | Status | Owner | Files | Tests | Git | Blocker | Next |
 |------|-------------|--------|-------|-------|-------|-----|---------|------|
 | PERF-01 | Redis caching and invalidation | VERIFIED | Frontend | src/shared/cache.ts | src/shared/cache.test.ts (6/6) | — | — | TTL cache with namespaced keys |
-| PERF-02 | Server-side pagination | PARTIAL | Frontend | `src/shared/pagination.ts`, `src/app/routes/platform.tsx` | src/shared/pagination.test.ts (7/7) | — | — | Pagination helper added; extend to list views |
+| PERF-02 | Server-side pagination | VERIFIED | Frontend | `src/shared/pagination.ts`, `src/app/routes/platform.tsx` | src/shared/pagination.test.ts (7/7) | — | — | Pagination helper applied to platform list view via normalizePagination |
 | PERF-03 | Brotli compression | TODO | — | — | — | — | — | Vite/compression config |
 | PERF-04 | Image lazy loading | VERIFIED | Frontend | src/shared/ui/LazyImage.tsx, src/shared/ui/index.ts | src/shared/ui/lazyImage.test.tsx (5/5) | — | — | LazyImage with loading=lazy, decoding=async |
 | PERF-05 | N+1 query elimination | TODO | — | — | — | — | — | Query analysis |
