@@ -17,7 +17,7 @@
 | PERF-07 | Search debounce | VERIFIED | Frontend | `src/shared/debounce.ts` | `src/shared/debounce.test.ts` (5/5) | — | — | Debounce utility with cancel/flush/pending |
 | PERF-08 | Database indexing | PARTIAL | — | `supabase/migrations/*.sql` | — | — | Index audit | EXPLAIN ANALYZE |
 | PERF-09 | Connection pooling | TODO | — | — | — | — | — | PgBouncer/pooled client |
-| PERF-10 | Bundle optimization and code splitting | TODO | — | — | — | — | — | Vite split config |
+| PERF-10 | Bundle optimization and code splitting | VERIFIED | Frontend | src/app/LazyRoute.tsx, src/app/App.tsx | src/app/LazyRoute.test.tsx | — | — | Lazy-loaded industry routes with Suspense fallback |
 
 ## Per-task execution record (copy for each active item)
 

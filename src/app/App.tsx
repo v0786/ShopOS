@@ -12,14 +12,7 @@ import { Shell } from './shell/Shell'
 import { LoginRoute } from './routes/login'
 import { DashboardRoute } from './routes/dashboard'
 import { OnboardingRoute } from './routes/onboarding'
-import { GroceryRoute } from '../industries/grocery/route'
-import { RestaurantRoute } from '../industries/restaurant/route'
-import { ClinicRoute } from '../industries/clinic/route'
-import { PharmacyRoute } from '../industries/pharmacy/route'
-import { SalonRoute } from '../industries/salon'
-import { MobileRoute } from '../industries/mobile'
-import { GroceryPosRoute } from '../industries/grocery/pos.route'
-import { GroceryReturnsRoute } from '../industries/grocery/returns.route'
+import { LazyRoute } from './LazyRoute'
 import { authService } from '../features/auth/authService'
 import { WorkspaceProvider, useWorkspace } from './providers/workspace-provider'
 
@@ -140,24 +133,40 @@ function WorkspaceRoute({ locale }: { locale: Locale }) {
   }
   const { workspace } = context
   if (workspace.industry === 'grocery' && workspace.access.has_access) {
-    if (pathname === '/grocery' && workspace.modules.includes('stock')) return <GroceryRoute locale={locale} />
-    if (pathname === '/grocery/pos' && workspace.modules.includes('sales')) return <GroceryPosRoute />
-    if (pathname === '/grocery/returns' && workspace.modules.includes('sales')) return <GroceryReturnsRoute />
+    if (pathname === '/grocery' && workspace.modules.includes('stock')) {
+      return <LazyRoute loader={() => import('../industries/grocery/route')} locale={locale} />
+    }
+    if (pathname === '/grocery/pos' && workspace.modules.includes('sales')) {
+      return <LazyRoute loader={() => import('../industries/grocery/pos.route')} />
+    }
+    if (pathname === '/grocery/returns' && workspace.modules.includes('sales')) {
+      return <LazyRoute loader={() => import('../industries/grocery/returns.route')} />
+    }
   }
   if (workspace.industry === 'restaurant' && workspace.access.has_access) {
-    if (pathname === '/restaurant' && workspace.modules.includes('catalogue')) return <RestaurantRoute locale={locale} />
+    if (pathname === '/restaurant' && workspace.modules.includes('catalogue')) {
+      return <LazyRoute loader={() => import('../industries/restaurant/route')} locale={locale} />
+    }
   }
   if (workspace.industry === 'clinic' && workspace.access.has_access) {
-    if (pathname === '/clinic') return <ClinicRoute locale={locale} />
+    if (pathname === '/clinic') {
+      return <LazyRoute loader={() => import('../industries/clinic/route')} locale={locale} />
+    }
   }
   if (workspace.industry === 'pharmacy' && workspace.access.has_access) {
-    if (pathname === '/pharmacy') return <PharmacyRoute locale={locale} />
+    if (pathname === '/pharmacy') {
+      return <LazyRoute loader={() => import('../industries/pharmacy/route')} locale={locale} />
+    }
   }
   if (workspace.industry === 'salon' && workspace.access.has_access) {
-    if (pathname === '/salon' && workspace.modules.includes('appointments')) return <SalonRoute locale={locale} />
+    if (pathname === '/salon' && workspace.modules.includes('appointments')) {
+      return <LazyRoute loader={() => import('../industries/salon')} locale={locale} />
+    }
   }
   if (workspace.industry === 'mobile' && workspace.access.has_access) {
-    if (pathname === '/mobile' && workspace.modules.includes('catalogue')) return <MobileRoute locale={locale} />
+    if (pathname === '/mobile' && workspace.modules.includes('catalogue')) {
+      return <LazyRoute loader={() => import('../industries/mobile')} locale={locale} />
+    }
   }
   return <DashboardRoute locale={locale} />
 }
