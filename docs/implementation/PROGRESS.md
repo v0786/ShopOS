@@ -6,7 +6,7 @@
 |---|---|
 | Repository baseline | Tooling + 20 ordered additive migrations (`20261013000001`–`20261229000001`) + shared engine services (`src/modules/`) + E01–E18 registry (`src/modules/registry.ts`) + D01–D04 design system (`src/shared/`). |
 | Phase 0 shared-backend gate Z00 | **DONE** — verified on combined migration chain (`6f3c111`). |
-| Delivery parent tasks marked DONE | **52/90** including U01–U05 and SA01–SA04 and excluding F01. |
+| Delivery parent tasks marked DONE | **53/96** including U01–U05 and SA01–SA04 and excluding F01. |
 | Historical documentary completion | F01 — catalogue intake; excluded from delivery progress. |
 | Reuse evidence (F06) | Recorded in `docs/REUSE-ASSESSMENT.md` §10 (`ffa36d9` / `a477675`). No external code or new dependencies added. |
 | Tests/build/deployment | Clean isolated P06 tree (`HEAD` + P06 files): `npm run typecheck` passed, `npm run lint` exited 0 with 5 warnings, `VITEST_MAX_WORKERS=1 npm run build` passed (17/17 files, 212/212 tests, zero skipped) and built Vite production bundle. No production deployment or live provider writes. |
@@ -64,7 +64,7 @@ The [D04 accessibility review](D04.md) covers the dashboard shell, form controls
 - `20261229000004_restaurant_menu_schema.sql` (P09 R01: menu_categories, modifier_groups, recipe_units + product menu/branch columns)
 
 **Open owner decisions (safe defaults active until resolved):**
-- Live payment provider route for subscriptions (P13/S02): Razorpay vs Cashfree vs direct UPI.
+- Live payment provider route for subscriptions (P13/S02): Cashfree DONE; S04 sandbox adapter implementation pending DEP01 staging verification and owner confirmation of Cashfree test credentials.
 - Clinic regulatory/privacy scope (P10/C01) before activating clinical workflows.
 - Default production tax/credit/negative-stock flags remain safe (`tax_enabled = false`, `credit_policy_enabled = false`, `allow_negative_stock = false`).
 - External notifications (E13) and integrations (E18) remain `sandbox` / `disabled`.
@@ -134,7 +134,7 @@ The [D04 accessibility review](D04.md) covers the dashboard shell, form controls
 
 ## Owner decisions recorded · 2026-12-24
 
-- **D-013** Subscription payment provider: **Cashfree** (owner). S02 IN_PROGRESS pending settlement/confirmation/renewal/tax/refund policy confirmations; S04 sandbox adapter to be designed on current E15/E18 contracts.
+- **D-013** Subscription payment provider: **Cashfree** (owner). S02 **DONE** — all policy decisions D-013.1–D-013.7 accepted. S04 sandbox adapter implementation pending DEP01 staging verification. Cashfree sandbox adapter architecture recorded in `src/modules/payments/cashfree-sandbox.service.ts`.
 - **D-014** Staging stack: **Supabase + Vercel** (owner). DEP01 IN_PROGRESS until the owner-created staging environment is verified against the checklist.
 - **D-015** Clinic (DPDP Act 2023 + clinical records rules, 7-year retention) and pharmacy (Drugs & Cosmetics Act/Rules, Schedule H/H1/X, 2-year retention, activation OFF) regulatory scopes **confirmed as documented** → C01 and PH01 DONE; C02/PH02 proceed with synthetic data only.
 - **D-016** Messaging/OTP: **sandbox retained** (owner) → I02 DONE; live channels and OTP deferred to a future launch decision; no real sends without approval + I05 verification.

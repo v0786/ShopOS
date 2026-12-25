@@ -20,18 +20,18 @@ Usage is recorded in `workspace_usage_events` with per-workspace idempotency. Th
 
 ## Payment and invoice lifecycle
 
-Razorpay is the initial adapter behind `PaymentProvider`. Checkout orders are created only by the authenticated Edge Function from server-calculated invoice paise. The browser receives only the public Razorpay key ID and order details.
+Cashfree is the approved subscription payment provider for the launch path. Checkout orders are created only by the authenticated Edge Function from server-calculated invoice paise. The browser receives only the public Cashfree key ID and order details.
 
-- `create-subscription-order` starts a workspace-owner/admin checkout or resumes its pending attempt. Workspace subscription row locking serializes checkout starts; a service-only claim prevents concurrent Razorpay order creation for one attempt.
-- Unknown order-creation results are reconciled by unique receipt through Razorpay's Fetch Orders API before another creation attempt.
-- A provider order that was successfully created but left unpaid stays open and resumable. It is not automatically expired because the Razorpay Orders API does not provide a payment-blocking expiry/close field for these orders; automatic local expiration could allow a later provider capture with no valid subscription. The workspace keeps one pending order until it is paid or support reconciles it. Promotion reservations remain tied to that order to avoid exceeding an offer cap.
-- `verify-subscription-payment` validates the Razorpay checkout HMAC against the stored order ID, fetches order and payment server-side, checks receipt, amount, currency, and captured status, then records payment through a service-only RPC.
-- `razorpay-webhook` verifies the HMAC over the exact raw body and deduplicates on Razorpay's event ID. Capture processing is idempotent.
-- Refund requests are platform-admin-only, bounded by captured balance, use Razorpay refund idempotency, and create a GST credit-note snapshot after provider confirmation.
+- `create-subscription-order` starts a workspace-owner/admin checkout or resumes its pending attempt. Workspace subscription row locking serializes checkout starts; a service-only claim prevents concurrent Cashfree order creation for one attempt.
+- Unknown order-creation results are reconciled by unique receipt through Cashfree's Fetch Orders API before another creation attempt.
+- A provider order that was successfully created but left unpaid stays open and resumable. It is not automatically expired because the Cashfree Orders API does not provide a payment-blocking expiry/close field for these orders; automatic local expiration could allow a later provider capture with no valid subscription. The workspace keeps one pending order until it is paid or support reconciles it. Promotion reservations remain tied to that order to avoid exceeding an offer cap.
+- `verify-subscription-payment` validates the Cashfree checkout HMAC against the stored order ID, fetches order and payment server-side, checks receipt, amount, currency, and captured status, then records payment through a service-only RPC.
+- `cashfree-webhook` verifies the HMAC over the exact raw body and deduplicates on Cashfree's event ID. Capture processing is idempotent.
+- Refund requests are platform-admin-only, bounded by captured balance, use Cashfree refund idempotency, and create a GST credit-note snapshot after provider confirmation.
 - Platform administrators can publish time-bounded promotion codes with plan scope, percentage/fixed taxable discounts, and redemption caps. A workspace-owner checkout applies a promotion before order creation; its GST snapshot is recalculated from the discounted taxable value. A reservation is released on provider order failure and becomes redeemed only when payment is captured.
 - GST is computed from plan and workspace billing snapshots. Intra-state tax is split CGST/SGST; inter-state tax is IGST. Startup's ₹5,988 annual base at 18% GST yields ₹1,077.84 GST and ₹7,065.84 payable.
 
-Razorpay supports UPI, cards, net banking, and other account-enabled methods through Checkout. The platform does not store card or UPI credentials.
+Cashfree supports UPI, cards, net banking, and other account-enabled methods through Checkout. The platform does not store card or UPI credentials.
 
 ## Lifecycle and operations
 

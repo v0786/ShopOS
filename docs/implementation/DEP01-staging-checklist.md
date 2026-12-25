@@ -50,15 +50,17 @@ create (isolated from any production project):
 
 ## 4. Acceptance checklist for DEP01 DONE
 
-- [ ] Owner records hosting choice + creates isolated staging project (gate).
-- [ ] Full 29-migration chain applied to staging; schema verification recorded.
+- [x] Owner approved Supabase + Vercel staging stack (D-014, 2026-12-24)
+- [ ] Owner creates isolated staging Supabase project (separate from production)
+- [ ] Owner creates Vercel staging deployment pointing at staging Supabase URL
+- [ ] Full 29-migration chain applied to staging; schema verification recorded
 - [ ] Staging web deploy serves the app against staging Supabase; login +
-      onboarding smoke passes with synthetic data.
-- [ ] Environment variables configured per §2.6; secret scan of the deployed
-      bundle shows public keys only.
-- [ ] CI green on the deployed commit.
+      onboarding smoke passes with synthetic data
+- [ ] Environment variables configured per §2.6; secret scan of deployed bundle
+      shows public keys only (no service_role in client build)
+- [ ] CI green on the deployed commit (GitHub Actions workflow verified)
 - [ ] This checklist updated with actual staging URLs (non-secret), project
-      ref, and verification evidence; linked from `docs/implementation/PROGRESS.md`.
+      ref, and verification evidence; linked from `docs/implementation/PROGRESS.md`
 
 ## 5. Downstream
 

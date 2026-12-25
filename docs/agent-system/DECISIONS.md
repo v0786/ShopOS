@@ -131,8 +131,31 @@ The owner approved test cases for GST/non-GST with inclusive/exclusive prices, i
 
 - **Status:** Accepted (owner decision via orchestrator question, 2026-12-24).
 - **Decision:** Cashfree is the approved subscription payment provider for the launch path (three-month trial + Startup ₹5,988/year plus GST). The review at `docs/implementation/S02-payment-provider-decision-review.md` recommended Razorpay (documented historical adapter); the owner chose Cashfree instead. No Cashfree code, credentials or hosted calls exist in the repository; S04 must implement the sandbox adapter on the current E15/E18 contracts (server-calculated paise, HMAC/webhook verification with dedupe, idempotent capture) before any real-money integration.
-- **Remaining S02 gate:** settlement, confirmation, renewal, tax and refund policy details are proposed as documented defaults in `docs/billing.md` (annual renewal, configurable grace, admin-only refunds bounded by captured balance with GST credit notes, 18% GST from billing snapshots) and need explicit owner confirmation before S02 is marked DONE.
-- **Follow-up:** orchestrator to prepare the Cashfree sandbox adapter contract for S04 once staging (D-014) exists.
+
+### D-013.1 — Payment provider
+- **Decision:** Cashfree is the approved payment provider. Remove outdated Razorpay-specific implementation references.
+
+### D-013.2 — Settlement
+- **Decision:** Use Cashfree's standard contracted settlement cycle and fee structure. Settlement must go to the registered and verified business bank account. Keep actual settlement timing, fees and bank configuration pending until merchant onboarding is completed. Do not assume or hardcode provider charges.
+
+### D-013.3 — Payment confirmation
+- **Decision:** Approved. Use Cashfree-specific webhook signature verification, server-side payment status verification, webhook deduplication, idempotency, amount validation and transaction reconciliation. Never trust frontend payment success alone.
+
+### D-013.4 — Renewal
+- **Decision:** Use annual manual subscriptions initially, with a configurable default grace period of 15 days. Send renewal reminders 30, 15, 7 and 1 day before expiry. Allow normal operations during the grace period. After grace expiry, restrict paid operations while preserving read-only access and data export. Restore access after successful renewal. Do not automatically delete customer business data.
+
+### D-013.5 — Tax
+- **Decision:** Startup annual subscription pricing is ₹5,988 before applicable GST. Configure an initial GST rate of 18%, subject to statutory applicability and accountant verification. Implement CGST/SGST and IGST using seller and customer billing snapshots and applicable place-of-supply rules. Keep tax rates and seller GST registration details configurable.
+
+### D-013.6 — Refund
+- **Decision:** Approved. Only authorized platform administrators may initiate refunds. Refunds must not exceed the remaining captured payment balance. Support full and partial refunds, mandatory refund reasons, provider confirmation, audit logs and applicable credit-note generation.
+
+### D-013.7 — Credentials
+- **Decision:** Use Cashfree sandbox credentials only during development. Ask me for credentials when required and provide instructions for securely configuring them through environment variables or a secrets manager. Never commit credentials to GitHub.
+
+- **Remaining S02 gate:** All decisions D-013.1 through D-013.7 are now accepted. S02 may be marked DONE pending DEP01 staging verification and S04 sandbox adapter implementation on current E15/E18 contracts.
+
+- **Follow-up:** orchestrator to prepare the Cashfree sandbox adapter contract for S04 once staging (D-014) exists. Record decisions in `docs/billing.md` and task tracker.
 
 ## D-014 — Staging stack: Supabase + Vercel (owner, 2026-12-24)
 
