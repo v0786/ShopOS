@@ -55,6 +55,7 @@ export interface NotificationBannerProps {
   title: string
   message?: string
   onDismiss?: () => void
+  className?: string
 }
 
 /** Accessible toast/notification banner using assertive alert for errors and polite status otherwise. */
@@ -63,13 +64,14 @@ export function NotificationBanner({
   title,
   message,
   onDismiss,
+  className,
 }: NotificationBannerProps) {
   const t = TONE_MAP[tone]
   return (
     <div
       role={tone === 'error' ? 'alert' : 'status'}
       aria-live={tone === 'error' ? 'assertive' : 'polite'}
-      className="flex items-start justify-between gap-3 rounded-md p-3 text-sm"
+      className={`flex items-start justify-between gap-3 rounded-md p-3 text-sm${className ? ` ${className}` : ''}`}
       style={{
         backgroundColor: t.bgVar,
         color: 'var(--udbhav-foreground, #1c1917)',

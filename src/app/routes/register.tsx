@@ -1,6 +1,6 @@
 // Register route — new user sign up via Supabase Auth.
 import { useState } from 'react'
-import { useNavigate, usePathname } from '../router'
+import { useNavigate } from '../router'
 import { Button } from '../../shared/ui'
 import { TextField } from '../../shared/ui/Field'
 import { StatusBadge } from '../../shared/ui/Feedback'
@@ -20,7 +20,6 @@ export function RegisterRoute({ locale }: RegisterRouteProps) {
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const navigate = useNavigate()
-  const pathname = usePathname()
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -34,7 +33,7 @@ export function RegisterRoute({ locale }: RegisterRouteProps) {
     }
 
     try {
-      await authService.signUp(name.trim(), email.trim(), password)
+      await authService.signUp({ fullName: name.trim(), email: email.trim(), password })
       navigate('/verify-email', { replace: true })
     } catch (err: any) {
       setError(err?.message ?? t(locale, 'state.error'))

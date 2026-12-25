@@ -1,6 +1,6 @@
 // Forgot password route — password reset request.
 import { useState } from 'react'
-import { useNavigate, usePathname } from '../router'
+import { useNavigate } from '../router'
 import { Button } from '../../shared/ui'
 import { TextField } from '../../shared/ui/Field'
 import { NotificationBanner } from '../../shared/ui/Feedback'
@@ -15,21 +15,21 @@ export interface ForgotPasswordRouteProps {
 export function ForgotPasswordRoute({ locale }: ForgotPasswordRouteProps) {
   const [email, setEmail] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const navigate = useNavigate()
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError(null)
+    setNotice(null)
     setLoading(true)
 
     try {
       await authService.resetPassword(email.trim())
-      NotificationBanner.show(t(locale, 'auth.resetSent'), t(locale, 'auth.resetSentMessage'), 'info')
-      setTimeout(() => navigate('/login', { replace: true }), 3000)
+      setNotice(t(locale, 'auth.resetSentMessage'))
     } catch (err: any) {
       setError(err?.message ?? t(locale, 'state.error'))
-      NotificationBanner.show(t(locale, 'auth.resetFailed'), err?.message ?? 'Unknown error', 'error')
     } finally {
       setLoading(false)
     }
@@ -43,7 +43,10 @@ export function ForgotPasswordRoute({ locale }: ForgotPasswordRouteProps) {
         </h1>
 
         {error && (
-          <NotificationBanner tone="error" title={t(locale, 'state.error')} message={error} className="mb-4" />
+          <NotificationBanner tone="error" title={t(locale, 'auth.resetFailed')} message={error} className="mb-4" />
+        )}
+        {notice && (
+          <NotificationBanner tone="info" title={t(locale, 'auth.resetSent')} message={notice} className="mb-4" />
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">

@@ -13,7 +13,14 @@ const features = [
   { titleKey: 'landing.featureAppointments' as const, descKey: 'landing.featureAppointmentsDesc' as const, icon: '◷' },
 ]
 
-const industries = ['Pharmacy', 'Clinics', 'Salons', 'Grocery', 'Restaurant', 'Mobile repairs']
+const industries = [
+  'landing.pharmacy',
+  'landing.clinic',
+  'landing.salon',
+  'landing.grocery',
+  'landing.restaurant',
+  'landing.mobile',
+] as const
 const trust = ['GST compliant', 'UPI & cash', 'Hindi / Marathi / English', 'Offline-friendly drafts', 'Your data stays yours']
 
 export function LandingRoute({ locale }: LandingRouteProps) {
@@ -112,8 +119,8 @@ export function LandingRoute({ locale }: LandingRouteProps) {
         <div style={{ maxWidth: 1120, margin: '0 auto', padding: '28px 24px', borderRadius: 20, background: 'var(--udbhav-surface, #f7f8f7)', border: '1px solid var(--udbhav-border)' }}>
           <p style={{ margin: 0, fontSize: 13, fontWeight: 700, color: 'var(--udbhav-text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>{t(locale, 'landing.forIndustries')}</p>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 16 }}>
-            {industries.map((name) => (
-              <span key={name} style={{ padding: '10px 16px', borderRadius: 999, background: 'var(--udbhav-surface-raised, #fff)', border: '1px solid var(--udbhav-border)', fontSize: 14, fontWeight: 600, color: 'var(--udbhav-text)' }}>{name}</span>
+            {industries.map((key) => (
+              <span key={key} style={{ padding: '10px 16px', borderRadius: 999, background: 'var(--udbhav-surface-raised, #fff)', border: '1px solid var(--udbhav-border)', fontSize: 14, fontWeight: 600, color: 'var(--udbhav-text)' }}>{t(locale, key)}</span>
             ))}
           </div>
         </div>
@@ -136,8 +143,8 @@ export function LandingRoute({ locale }: LandingRouteProps) {
         <div style={{ maxWidth: 1120, margin: '0 auto', display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 16, alignItems: 'center', color: 'var(--udbhav-text-muted)', fontSize: 14 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><span style={{ fontWeight: 800, color: 'var(--udbhav-text)' }}>ShopOS</span><span>·</span><span>{t(locale, 'landing.footerTagline')}</span></div>
           <div style={{ display: 'flex', gap: 16 }}>
-            <button onClick={() => navigate('/login')} style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', font: 'inherit', padding: 4 }}>Sign in</button>
-            <button onClick={() => navigate('/register')} style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', font: 'inherit', padding: 4 }}>Create account</button>
+            <button onClick={() => navigate('/login')} style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', font: 'inherit', padding: 4 }}>{t(locale, 'landing.signIn')}</button>
+            <button onClick={() => navigate('/register')} style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', font: 'inherit', padding: 4 }}>{t(locale, 'landing.startFree')}</button>
           </div>
         </div>
       </footer>

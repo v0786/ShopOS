@@ -10,6 +10,9 @@ import { t } from '../shared/i18n/translations'
 import { StatePanel } from '../shared/patterns'
 import { Shell } from './shell/Shell'
 import { LandingRoute } from './routes/landing'
+import { LoginRoute } from './routes/login'
+import { RegisterRoute } from './routes/register'
+import { ForgotPasswordRoute } from './routes/forgot-password'
 import { DashboardRoute } from './routes/dashboard'
 import { OnboardingRoute } from './routes/onboarding'
 import { LazyRoute } from './LazyRoute'
@@ -99,7 +102,12 @@ function AppRoutes() {
     )
   }
 
-  if (!session || !userId) return <LandingRoute locale={locale} />
+  if (!session || !userId) {
+    if (pathname === '/login') return <LoginRoute locale={locale} />
+    if (pathname === '/register') return <RegisterRoute locale={locale} />
+    if (pathname === '/forgot-password') return <ForgotPasswordRoute locale={locale} />
+    return <LandingRoute locale={locale} />
+  }
   const shell = {
     session, locale, theme, toggleTheme,
     platformAdmin: status === 'allowed',
