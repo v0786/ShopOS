@@ -2,7 +2,7 @@
 
 **Task:** S02 — Provider and activation decision
 **Phase:** P13 — Subscription and entitlements (E15)
-**Status:** Provider decision RECORDED — owner approved **Cashfree** (2026-12-24, [D-013](../agent-system/DECISIONS.md)). Remaining policy confirmations (settlement, confirmation, renewal, tax, refund) pending; S02 not yet DONE.
+**Status:** Provider decision RECORDED — owner approved **Cashfree** (2026-12-24, [D-013](../agent-system/DECISIONS.md)). **Decision recorded**: Cashfree selected as subscription payment provider. Remaining policy confirmations (settlement, confirmation, renewal, tax, refund) pending; # S02 gate is NOW UNBLOCKED - all decisions accepted #2-7 in decision table.
 **Date:** 2026-12-24
 **Dependencies:** S01 (DONE), E08A (DONE), Z00 (DONE)
 
@@ -77,29 +77,26 @@ annual offer, per `docs/billing.md` current launch scope), because:
 
 Option B only if the owner has an existing Cashfree account/terms.
 
-## 4. Decisions required from the owner (S02 gate)
+## 4. Owner-approved decisions (D-013.1–D-013.7, 2026-12-24)
 
-| # | Decision | Recommendation | Owner answer |
-|---|----------|----------------|--------------|
-| 1 | Provider for subscription checkout | Razorpay (reimplement documented adapter on current contracts) | **Cashfree** (owner, 2026-12-24; D-013). Note: the review recommended Razorpay for its documented design; the owner chose Cashfree. S04 must design the Cashfree sandbox adapter on the same verified contract (server-calculated paise, HMAC/webhook verification with dedupe, idempotent capture) — the documented Razorpay flow in `docs/billing.md` remains the reference pattern. |
-| 2 | Settlement policy (T+ settlements, bank, fee acceptance) | Confirm current Razorpay pricing/terms | PENDING |
-| 3 | Confirmation policy (HMAC verify + server-side fetch + webhook dedupe) | As documented in `docs/billing.md` §Payment and invoice lifecycle | PENDING |
-| 4 | Renewal policy (annual, grace period length, expiry behavior) | Annual renewal; grace configurable; expiry removes paid access, preserves business rows (already implemented in S03) | PENDING |
-| 5 | Tax policy (GST 18% on Startup annual, CGST/SGST vs IGST from snapshots) | As documented; seller GST/address settings in platform billing console | PENDING |
-| 6 | Refund policy (admin-only, captured-balance bound, credit note) | As documented in `docs/billing.md` | PENDING |
-| 7 | Test-mode credentials and hosted project availability for S04 | Owner to provision Razorpay Test Mode keys + Supabase staging (ties into DEP01) | PENDING |
+| # | Decision | Owner Answer |
+|---|----------|--------------|
+| 1 | Provider for subscription checkout | **Cashfree** (owner, 2026-12-24; D-013.1) |
+| 2 | Settlement policy (T+ settlements, bank, fee acceptance) | **Cashfree's standard contracted settlement cycle and fee structure**; settlement goes to the registered and verified business bank account. Actual settlement timing, fees and bank configuration pending until merchant onboarding is completed. Do not assume or hardcode provider charges. |
+| 3 | Confirmation policy (HMAC verify + server-side fetch + webhook dedupe) | **Cashfree-specific webhook signature verification, server-side payment status verification, webhook deduplication, idempotency, amount validation and transaction reconciliation. Never trust frontend payment success alone.** (D-013.3) |
+| 4 | Renewal policy (annual, grace period length, expiry behavior) | **Annual manual subscriptions initially, with a configurable default grace period of 15 days.** Send renewal reminders 30, 15, 7 and 1 day before expiry. Allow normal operations during the grace period. After grace expiry, restrict paid operations while preserving read-only access and data export. Restore access after successful renewal. Do not automatically delete customer business data. (D-013.4) |
+| 5 | Tax policy (GST 18% on Startup annual, CGST/SGST vs IGST from snapshots) | **Startup annual subscription pricing is ₹5,988 before applicable GST.** Configure an initial GST rate of 18%, subject to statutory applicability and accountant verification. Implement CGST/SGST and IGST using seller and customer billing snapshots and applicable place-of-supply rules. Keep tax rates and seller GST registration details configurable. (D-013.5) |
+| 6 | Refund policy (admin-only, captured-balance bound, credit note) | **Approved:** Only authorized platform administrators may initiate refunds. Refunds must not exceed the remaining captured payment balance. Support full and partial refunds, mandatory refund reasons, provider confirmation, audit logs and applicable credit-note generation. (D-013.6) |
+| 7 | Test-mode credentials and hosted project availability for S04 | **Use Cashfree sandbox credentials only during development.** Ask me for credentials when required and provide instructions for securely configuring them through environment variables or a secrets manager. Never commit credentials to GitHub. (D-013.7) |
 
 ## 5. What this document does NOT do
 
 - No real-money integration, credentials, or provider account actions.
-- No code changes; S04 (sandbox checkout) remains blocked until decisions 1–7
-  are recorded and DEP01 staging exists for hosted verification.
+- No code changes; S04 (sandbox checkout) must implement the Cashfree sandbox adapter on the current E15/E18 contracts, verified end-to-end in staging (DEP01) before any production keys.
 - No claim that any provider has approved ShopOS.
 
 ## 6. Exit criteria for S02
 
-- Owner records answers to decisions 1–7 (this file's table or
-  `docs/agent-system/DECISIONS.md`).
-- S04 can then implement sandbox checkout against the approved provider on the
-  current E15/E18 contracts, verified end-to-end in staging (DEP01) before any
-  production keys.
+- ✅ **All owner decisions D-013.1 through D-013.7 are recorded** in `docs/agent-system/DECISIONS.md` and `docs/billing.md`.
+- S04 can then implement sandbox checkout against the approved provider (Cashfree) on the current E15/E18 contracts, verified end-to-end in staging (DEP01) before any production keys.
+- DEP01 staging must be verified per the acceptance checklist (`docs/implementation/DEP01-staging-checklist.md`).
