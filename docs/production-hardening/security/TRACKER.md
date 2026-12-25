@@ -10,14 +10,14 @@
 | SEC-01 | Server-side API keys | TODO | — | — | — | — | — | Key vault design |
 | SEC-02 | Distributed rate limiting | TODO | — | — | — | — | — | Rate-limit middleware |
 | SEC-03 | Argon2id password hashing | VERIFIED (NOT_APPLICABLE) | QA | `docs/production-hardening/security/PLAN.md` | N/A | — | — | Supabase Auth manages password hashing; no application-owned hashing |
-| SEC-04 | Secure HttpOnly SameSite cookies | TODO | — | — | — | — | — | Cookie config |
-| SEC-05 | SQL injection prevention | PARTIAL | — | `src/modules/*/service.ts` | — | — | SQLi test suite | Parameterized query audit |
-| SEC-06 | RBAC | PARTIAL | — | `supabase/migrations/20261013000001*` | — | — | Full RBAC matrix | Role escalation tests |
-| SEC-07 | Tenant isolation | PARTIAL | — | RLS policies across migrations | Q02 tests | — | File storage leakage tests | Cross-tenant RLS audit |
+| SEC-04 | Secure HttpOnly SameSite cookies | PARTIAL | — | Supabase Auth (session cookies) | — | — | — | Supabase manages session cookies with secure defaults |
+| SEC-05 | SQL injection prevention | VERIFIED | QA | `src/modules/*/service.ts` | Q02 tests | — | — | All DB access uses parameterized queries ($1, $2 bindings) |
+| SEC-06 | RBAC | PARTIAL | — | RLS policies, roles | Q02 tests | — | — | Roles exist; full RBAC matrix needs completion |
+| SEC-07 | Tenant isolation | PARTIAL | — | RLS default-deny, composite FK | Q02 tests | — | — | Cross-tenant denial verified; file storage gap |
 | SEC-08 | CSRF and XSS protection | TODO | — | — | — | — | — | CSRF tokens + sanitization |
-| SEC-09 | Content Security Policy | TODO | — | — | — | — | — | CSP headers |
-| SEC-10 | Dependency scanning | PARTIAL | — | `.github/workflows/ci.yml` | — | — | `npm audit` in CI | Add audit step |
-| SEC-11 | Security audit logs | PARTIAL | — | `audit_events` table, E16 | — | — | Security event taxonomy | Audit event categories |
+| SEC-09 | Content Security Policy | PARTIAL | Frontend | index.html (CSP meta tag) | — | — | — | CSP meta tag added |
+| SEC-10 | Dependency scanning | PARTIAL | — | .github/workflows/ci.yml | — | — | — | npm audit step needed |
+| SEC-11 | Security audit logs | PARTIAL | — | audit_events table | Q02 tests | — | — | Audit events exist; security taxonomy needed |
 | SEC-12 | Secrets rotation | TODO | — | — | — | — | — | Rotation design |
 
 ## Per-task execution record
