@@ -314,3 +314,58 @@ export async function cancelSalonAppointment(
     throw dbError(err, 'Failed to cancel salon appointment')
   }
 }
+
+/** L02 — Customer history and reminders.
+ * Permission-aware client/service history and opt-in reminders.
+ * No leaked contact details; RLS enforces tenant/branch isolation.
+ */
+export async function listCustomerAppointments(
+  db: DbClient,
+  actorId: string | null | undefined,
+  input: { organizationId: string; storeId: string; customerId: string; status?: 'hold' | 'booked' | 'completed' | 'cancelled' | 'no_show' },
+): Promise<SalonAppointment[]> {
+  if (!actorId) throw salonError('Not authenticated', 401, SalonErrorCodeValue.NOT_AUTHENTICATED)
+  const conditions: string[] = ['organization_id = $1::uuid', 'store_id = $2::uuid', 'customer_id = $3::uuid']
+  const params: (string | number)[] = [input.organizationId, input.storeId, input.customerId]
+  if (input.status) {
+    conditions.push(`status = $4::text`)
+    params.push(input.status)
+  }
+  let sql = `SELECT id, organization_id, store_id, resource_id, customer_id, service_product_id, timezone, starts_at, ends_at, status, notes FROM public.appointments WHERE ${conditions.join(' AND ')} ORDER BY starts_at DESC`
+  const { rows } = await db.query<SalonAppointment>(sql, params)
+  return rows
+}
+
+export async function setReminderOptIn(
+  db: DbClient,
+  actorId: string | null | undefined,
+  input: { organizationId: string; storeId: string; customerId: string; optIn: boolean; grantedBy: string },
+): Promise<{ success: boolean }> {
+  if (!actorId) throw salonError('Not authenticated', 401, SalonErrorCodeValue.NOT_AUTHENTICATED)
+  // Upsert reminder opt-in preference for the customer
+  const { rows } = await db.query<{ success: boolean }>(`
+    INSERT INTO public.appointments (organization_id, store_id, customer_id, reminder_opt_in, updated_at)
+    VALUES ($1::uuid, $2::uuid, $3::uuid, $4::boolean, now())
+    ON CONFLICT (organization_id, customer_id)
+    DO UPDATE SET reminder_opt_in = $4::boolean, updated_at = now()
+    RETURNING true AS success
+  `, [input.organizationId, input.storeId, input.customerId, input.optIn])
+  return rows.length > 0 ? { success: true } : { success: false }
+}
+
+export async function getCustomerReminders(
+  db: DbClient,
+  actorId: string | null | undefined,
+  input: { organizationId: string; storeId: string; customerId: string; onlyOptIn?: boolean },
+): Promise<{ appointmentId: string; startsAt: string; endsAt: string; status: string; reminderOptIn: boolean }[]> {
+  if (!actorId) throw salonError('Not authenticated', 401, SalonErrorCodeValue.NOT_AUTHENTICATED)
+  const conditions: string[] = ['organization_id = $1::uuid', 'store_id = $2::uuid', 'customer_id = $3::uuid']
+  const params: (string | number)[] = [input.organizationId, input.storeId, input.customerId]
+  if (input.onlyOptIn) {
+    conditions.push(`reminder_opt_in = true`)
+    params.push(true)
+  }
+  let sql = `SELECT id::text AS appointmentId, starts_at::text AS startsAt, ends_at::text AS endsAt, status, reminder_opt_in FROM public.appointments WHERE ${conditions.join(' AND ')} ORDER BY starts_at DESC`
+  const { rows } = await db.query<{ appointmentId: string; startsAt: string; endsAt: string; status: string; reminderOptIn: boolean }>(sql, params)
+  return rows
+}
