@@ -18,7 +18,7 @@
 | SEC-09 | Content Security Policy | VERIFIED | Frontend | index.html (CSP meta tag) | — | — | — | CSP meta tag strengthened: worker-src, manifest-src, upgrade-insecure-requests |
 | SEC-10 | Dependency scanning | VERIFIED | — | .github/workflows/ci.yml | — | — | — | npm audit step added to CI |
 | SEC-11 | Security audit logs | VERIFIED | Backend | src/shared/security-events.ts | src/shared/security-events.test.ts | — | — | Security event taxonomy + record_audit_event payload builder, secrets stripped |
-| SEC-12 | Secrets rotation | TODO | — | — | — | — | — | Rotation design |
+| SEC-12 | Secrets rotation | PARTIAL | — | docs/production-hardening/security/ROTATION-DESIGN.md | — | — | — | Rotation design documented: env-based keys, secrets manager, versioned rotation; no hardcoded credentials |
 
 ## Per-task execution record
 
