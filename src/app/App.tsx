@@ -9,7 +9,7 @@ import { type Locale } from '../shared/tokens'
 import { t } from '../shared/i18n/translations'
 import { StatePanel } from '../shared/patterns'
 import { Shell } from './shell/Shell'
-import { LoginRoute } from './routes/login'
+import { LandingRoute } from './routes/landing'
 import { DashboardRoute } from './routes/dashboard'
 import { OnboardingRoute } from './routes/onboarding'
 import { LazyRoute } from './LazyRoute'
@@ -99,7 +99,7 @@ function AppRoutes() {
     )
   }
 
-  if (!session || !userId) return <LoginRoute locale={locale} />
+  if (!session || !userId) return <LandingRoute locale={locale} />
   const shell = {
     session, locale, theme, toggleTheme,
     platformAdmin: status === 'allowed',
