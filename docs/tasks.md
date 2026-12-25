@@ -130,7 +130,7 @@ Planned ownership: BE / FE. QA is independent.
 | G01 | F02,E04,E05B,Z00 | Grocery catalogue and inventory adapter | Barcode, KG/g/litre/piece units, batch/expiry, loose item and wholesale/retail pricing where configured; agree registry/navigation contract before UI; integrated acceptance waits for U05. Verified 2026-12-24: receiveGroceryStock/getGroceryExpiringBatches fixed to the real E05A post_stock_receipt 9-arg contract (supplier name + invoice identity + intake method + idempotency key/hash); batch lines tracked in the shared inventory_batches FEFO ledger (a proposed grocery_stock_batches table was rejected as redundant with E05A); receipt form now collects supplier/invoice/product-picker fields; src/data/grocery.test.ts (10 tests): batch receipt → aggregate + FEFO batch + movement + audit, loose lines, expiry-needs-batch rejection, idempotent replay + payload-mismatch rejection, cross-tenant/staff denial, expiring-window queries. Full suite 249/249; typecheck/lint/build clean. Sequential QA (no independent worker available in session; disclosed). | DONE |
 | G02 | G01,E06B,E07B,Z00 | Grocery billing and counter UX | Fast barcode/weight cart, mixed/partial payment, receipt, atomic stock and tax; touch/keyboard | DONE |
 | G03 | G02,E08B,E10,E14,Z00 | Grocery receiving, returns and reports | Partial weight refund, supplier receipts, expiry alerts and branch reports; no duplicate stock engine | DONE |
-| G04 | G03,U05,Z00 | Grocery end-to-end acceptance | Receive 10 kg, sell fractional quantity, reverse part and reconcile stock/invoice/allocations; branch isolation | TODO |
+| G04 | G03,U05,Z00 | Grocery end-to-end acceptance | Receive 10 kg, sell fractional quantity, reverse part and reconcile stock/invoice/allocations; branch isolation | DONE |
 
 ## P08 — Mobile and Electronics
 
@@ -176,7 +176,7 @@ Planned ownership: BE / FE. QA is independent.
 | L01 | F02,E04,E12,Z00 | Services, staff scheduling and availability | Duration, capacity, staff/service compatibility; collision-safe bookings and cancellation/rescheduling; agree registry/navigation contract before UI; integrated acceptance waits for U05. | DONE |
 | L02 | L01,E09,E13,Z00 | Customer history and reminders | Permission-aware client/service history, opt-in reminders, no leaked contact details | DONE |
 | L03 | L01,E06B,E07B,E08B,E11,Z00 | Service billing, package and commission rules | Membership/package redemption, commission calculation under approved terms, refunds and ledger reconciliation | DONE |
-| L04 | L02,L03,E14,U05,Z00 | Salon integrated acceptance | Book, prevent duplicate slot, reschedule, complete service, redeem package or bill, commission and reports | TODO |
+| L04 | L02,L03,E14,U05,Z00 | Salon integrated acceptance | Book, prevent duplicate slot, reschedule, complete service, redeem package or bill, commission and reports — branch/industry/module/entitlement denial matrix, standalone tracked-receipt blocking | DONE |
 
 ## P12 — Platform Super Admin
 
@@ -223,7 +223,7 @@ Planned ownership: QA / Security. QA is independent.
 | Q01 | — | Test strategy and fixtures | Test strategy written at implementation/Q01-test-strategy.md: test layers, exact commands, synthetic two-tenant matrix, security/negative scenarios, financial/inventory correctness, risk prioritization, fixture integrity rules. | DONE |
 | Q02 | F04,DB04,A04 | RLS and auth security suite | Verified in src/modules/phase0.integration.test.ts + src/data/database.test.ts: cross-tenant/unassigned-branch/deactivated/anon/role-elevation denials, direct record_audit_event revoked, audit_events immutability, IMEI double-sale denial, zero secrets check. | DONE |
 | Q03 | EQA | Financial/inventory correctness suite | Verified in src/modules/tax/calculation.test.ts (9/9) + src/modules/phase0.integration.test.ts (6/6): BigInt paise rounding, inclusive/exclusive GST, CGST/SGST/IGST, fractional qty, WAC, idempotency hash mismatch, partial return, over-refund denial, cash variance, report reconciliation. | DONE |
-| Q04 | G04,M04,R05,C05,L04,Z00 | Five-industry integrated regression | Real server and UI scenarios, test data isolated, accessibility/responsive/localization, industry config behavior | TODO |
+| Q04 | G04,M04,R05,C05,L04,Z00 | Five-industry integrated regression | Real server and UI scenarios, test data isolated, accessibility/responsive/localization, industry config behavior | DONE |
 | Q05 | SA04,S06,I05,Q02,Q03,Z00 | Security and integrations regression | Platform role, entitlement, sandbox verify, offline conflicts, sensitive-data tests and dependency/secret review | TODO |
 | Q06 | Q04,Q05,Z00 | Performance and release QA | Define approved benchmark targets/test environment; run measured POS/auth/report load and browser performance, backup recovery rehearsal with synthetic data | TODO |
 
