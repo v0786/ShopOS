@@ -12,7 +12,7 @@
 | PH-SEC | `hardening/security` | SEC-01…SEC-12 (12) | 0 | 4 | 7 | 0 | 1 |
 | PH-REL | `hardening/reliability` | REL-01…REL-12 (12) | 2 | 0 | 10 | 0 | 0 |
 | PH-UX | `hardening/ui-ux` | UX-01…UX-10 (10) | 0 | 5 | 5 | 0 | 0 |
-| PH-SCALE | `hardening/scalability` | SCALE-01…SCALE-10 (10) | 0 | 1 | 9 | 0 | 0 |
+| PH-SCALE | `hardening/scalability` | SCALE-01…SCALE-10 (10) | 1 | 0 | 9 | 0 | 0 |
 | PH-BIZ | `hardening/business-integrity` | BIZ-01…BIZ-10 (10) | 0 | 10 | 0 | 0 | 0 |
 | **Total** | | **64** | **0** | **25** | **38** | **0** | **1** |
 

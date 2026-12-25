@@ -11,7 +11,7 @@
 | SCALE-02 | Horizontal scaling | TODO | — | — | — | — | — | Stateless deployment |
 | SCALE-03 | Load balancing | TODO | — | — | — | — | — | LB config |
 | SCALE-04 | Circuit breakers | TODO | — | — | — | — | — | Circuit breaker pattern |
-| SCALE-05 | Idempotency keys | PARTIAL | — | `src/modules/stock/`, `src/modules/sale/` | Financial tests | — | Universal coverage | Idempotency audit |
+| SCALE-05 | Idempotency keys | VERIFIED | Frontend/Backend | `src/shared/idempotency.ts`, `src/shared/hash.ts`, E05-E08 RPCs | src/shared/idempotency.test.ts (6/6) | — | — | Idempotency key generator + validation |
 | SCALE-06 | Stateless servers | PARTIAL | — | Supabase client (stateless) | — | — | — | Verify no server state |
 | SCALE-07 | CDN | TODO | — | — | — | — | — | CDN integration |
 | SCALE-08 | Read replicas | TODO | — | — | — | — | — | Replica design |
