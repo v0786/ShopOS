@@ -49,16 +49,34 @@ function dbError(err: unknown, fallbackMessage: string): SalonError {
       SalonErrorCodeValue.SLOT_CONFLICT,
     )
   }
+  if (code === '42501') {
+    return salonError(
+      'You do not have access to this workspace or branch',
+      403,
+      SalonErrorCodeValue.NOT_AUTHORIZED,
+    )
+  }
+  if (code === '28000') {
+    return salonError('Not authenticated', 401, SalonErrorCodeValue.NOT_AUTHENTICATED)
+  }
   return salonError(fallbackMessage, 500, SalonErrorCodeValue.DATABASE)
 }
 
-/** Map a products row to a SalonService. */
+/**
+ * Map a products row to a SalonService.
+ *
+ * The shared catalogue (E04) has no dedicated salon duration/capacity
+ * columns: `prep_time_minutes` is the only per-product duration field, so it
+ * doubles as the service duration (salon products set it when the service is
+ * created). Capacity is not modelled per product — a salon books one staff
+ * member per slot — so it defaults to 1.
+ */
 function mapServiceRow(row: any): SalonService {
   return {
     id: row.id,
     organizationId: row.organization_id,
     name: row.name,
-    durationMinutes: Number(row.duration_minutes ?? row.durationMinutes ?? 30),
+    durationMinutes: Number(row.prep_time_minutes ?? row.duration_minutes ?? 30),
     capacity: Number(row.capacity ?? 1),
     price: Number(row.default_selling_price ?? row.price ?? 0),
     isActive: Boolean(row.is_active),
@@ -99,7 +117,10 @@ export async function listSalonServices(
 ): Promise<SalonService[]> {
   requireActor(actorId)
 
-  let sql = `SELECT id, organization_id, name, duration_minutes, capacity,
+  // Salon services are E04 catalogue products flagged as services. Only real
+  // products columns are selected; duration comes from prep_time_minutes and
+  // capacity defaults to 1 (see mapServiceRow).
+  let sql = `SELECT id, organization_id, name, prep_time_minutes,
                     default_selling_price, is_active
              FROM public.products
              WHERE organization_id = $1::uuid

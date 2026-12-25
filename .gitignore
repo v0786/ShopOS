@@ -10,3 +10,8 @@ yarn-error.log*
 pnpm-debug.log*
 .DS_Store
 .turbo
+
+# Ruflo local secrets and runtime data
+.claude-flow/data/
+.claude-flow/logs/
+.claude-flow/sessions/

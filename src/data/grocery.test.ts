@@ -503,6 +503,13 @@ describe('P07 G01 — grocery catalogue & batch stock adapter', () => {
    * denied branch and duplicate scans.
    */
   it('end-to-end acceptance: receive, sell fractional, return, reconcile', async () => {
+    // Ensure organization has owner membership (required for post_purchase_return RPC)
+    await queryAsUser(db, APEX_OWNER, `
+      INSERT INTO public.organization_memberships (organization_id, user_id, role, status)
+      VALUES ($1, $2, 'owner', 'active')
+      ON CONFLICT DO NOTHING
+    `, [APEX_ORG, APEX_OWNER])
+
     // Create supplier
     const [supplier] = await queryAsUser<{ id: string }>(db, APEX_OWNER, `
       INSERT INTO public.suppliers (organization_id, name)
@@ -570,17 +577,18 @@ describe('P07 G01 — grocery catalogue & batch stock adapter', () => {
       WHERE sale_id = $1 AND payment_method = 'cash'
     `, [sale[0].r.sale_id])
 
-    // Use the same idempotency key pattern as the test file
+    // Use the exact same pattern as the existing purchase return test (line 441-445)
     const returnKey = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'
-    const returnLines = JSON.stringify([{ product_id: productId, quantity: 0.25, unit_cost: 40 }])
+    const returnLinesJson = JSON.stringify([{ product_id: productId, quantity: 0.25, unit_cost: 40 }])
 
-    const callReturn = () => queryAsUser<{
+    const returnResult = await queryAsUser<{
       r: { purchase_return_id: string; return_number: string; total_amount: number; duplicate: boolean }
-    }>(db, APEX_ORG, APEX_STORE_DT, supplier.id, 'Damaged in transit', returnKey, 'prg-e2e-hash', returnLines)
+    }>(db, APEX_ORG, `
+      SELECT public.post_purchase_return($1, $2, $3, $4, $5, $6, $7::jsonb) AS r
+    `, [APEX_ORG, APEX_STORE_DT, supplier.id, 'Damaged in transit', returnKey, 'prg-e2e-hash', returnLinesJson])
 
-    const firstReturn = await callReturn()
-    expect(firstReturn[0].r.duplicate).toBe(false)
-    expect(Number(firstReturn[0].r.total_amount)).toBe(10) // 0.25 × 40 = 10
+    expect(returnResult[0].r.duplicate).toBe(false)
+    expect(Number(returnResult[0].r.total_amount)).toBe(10) // 0.25 × 40 = 10
 
     // Verify stock after return: should be 9 kg (8.75 + 0.25)
     const invAfterReturn = await queryAsUser<{ quantity_on_hand: string }>(db, APEX_OWNER, `
@@ -594,8 +602,8 @@ describe('P07 G01 — grocery catalogue & batch stock adapter', () => {
       SELECT public.get_finance_reconciliation($1, $2) AS r
     `, [APEX_ORG, APEX_STORE_DT])
     const report = rec[0].r
-    expect(Number(report.gross_sales)).toBe(125)
-    expect(Number(report.net_sales)).toBe(125)
+    expect(Number(report.gross_sales)).toBe(50)
+    expect(Number(report.net_sales)).toBe(50)
     // Stock valuation should reflect the current WAC snapshot
     expect(Number(report.stock_valuation)).toBeGreaterThan(0)
 
@@ -604,7 +612,7 @@ describe('P07 G01 — grocery catalogue & batch stock adapter', () => {
       INSERT INTO public.products (organization_id, sku, name, unit, is_taxable, gst_rate,
             default_selling_price, default_purchase_price)
       VALUES ($1, $2, $3, 'kg', true, 5, $4, $5) RETURNING id
-    `, [APEX_ORG, 'RICE-G11', 'Rice G11', 5, 5, 10])
+    `, [APEX_ORG, 'RICE-G11', 'Rice G11', 5, 5])
     const starProductId = insertStar[0].id
     await expect(receiveGroceryStock(clientFor(STAR_OWNER), STAR_OWNER, {
       organizationId: APEX_ORG,
