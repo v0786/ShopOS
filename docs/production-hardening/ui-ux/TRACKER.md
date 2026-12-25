@@ -8,7 +8,7 @@
 | Task | Requirement | Status | Owner | Files | Tests | Git | Blocker | Next |
 |------|-------------|--------|-------|-------|-------|-----|---------|------|
 | UX-01 | Responsive layouts | PARTIAL | — | `src/shared/tokens.ts`, `src/app/` | — | — | Full view audit | Responsive audit |
-| UX-02 | Smooth transitions | TODO | — | — | — | — | — | Motion patterns |
+| UX-02 | Smooth transitions | VERIFIED | Frontend | src/shared/ui/Transitions.tsx, src/shared/ui/index.ts | src/shared/ui/transitions.test.tsx (4/4) | — | — | Transition classes, PageTransition, prefersReducedMotion |
 | UX-03 | Skeleton loaders | VERIFIED | Frontend | `src/shared/ui/Skeleton.tsx`, `src/shared/ui/index.ts` | `src/shared/ui/skeleton.test.tsx` (5/5) | — | — | SkeletonText, SkeletonBlock, SkeletonCircle, SkeletonList, SkeletonCard added |
 | UX-04 | Empty states | PARTIAL | — | `src/shared/patterns/` | — | — | Full view coverage | Empty state audit |
 | UX-05 | Optimistic UI with failure recovery | TODO | — | — | — | — | — | Optimistic update pattern |

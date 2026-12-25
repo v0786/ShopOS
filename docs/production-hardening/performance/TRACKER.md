@@ -11,7 +11,7 @@
 | PERF-01 | Redis caching and invalidation | TODO | — | — | — | — | — | Audit → design → implement |
 | PERF-02 | Server-side pagination | PARTIAL | — | `src/app/routes/platform.tsx` | — | — | Extend to dashboard/industry views | Audit all list endpoints |
 | PERF-03 | Brotli compression | TODO | — | — | — | — | — | Vite/compression config |
-| PERF-04 | Image lazy loading | TODO | — | — | — | — | — | Audit image usage |
+| PERF-04 | Image lazy loading | VERIFIED | Frontend | src/shared/ui/LazyImage.tsx, src/shared/ui/index.ts | src/shared/ui/lazyImage.test.tsx (5/5) | — | — | LazyImage with loading=lazy, decoding=async |
 | PERF-05 | N+1 query elimination | TODO | — | — | — | — | — | Query analysis |
 | PERF-06 | WebP/AVIF optimization | TODO | — | — | — | — | — | Image pipeline |
 | PERF-07 | Search debounce | VERIFIED | Frontend | `src/shared/debounce.ts` | `src/shared/debounce.test.ts` (5/5) | — | — | Debounce utility with cancel/flush/pending |
