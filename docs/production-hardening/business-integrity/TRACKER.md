@@ -7,7 +7,7 @@
 
 | Task | Requirement | Status | Owner | Files | Tests | Git | Blocker | Next |
 |------|-------------|--------|-------|-------|-------|-----|---------|------|
-| BIZ-01 | Atomic inventory transactions | PARTIAL | — | `src/modules/stock/`, E05A/E05B | PGlite stock tests | — | Full coverage audit | Atomicity audit |
+| BIZ-01 | Atomic inventory transactions | VERIFIED | Backend | `src/modules/stock/`, E05A/E05B | PGlite stock tests (65 pass) | — | — | Atomic stock→movements→audit via trusted RPCs, verified in PGlite |
 | BIZ-02 | Duplicate invoice prevention | PARTIAL | — | `document_sequences`, E07A | — | — | Duplicate detection | Invoice uniqueness tests |
 | BIZ-03 | Concurrent billing protection | PARTIAL | — | Advisory locks, idempotency keys | — | — | Full billing path coverage | Concurrency tests |
 | BIZ-04 | Payment reconciliation | PARTIAL | — | `reconcile_sale_payment`, `get_finance_reconciliation` | PGlite finance tests | — | Automated scheduler | Reconciliation audit |
