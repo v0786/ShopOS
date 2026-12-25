@@ -16,7 +16,7 @@
 | UX-07 | Accessibility | PARTIAL | — | `src/shared/`, `accessibility.test.tsx` | 4 tests | — | Full view audit | Accessibility audit |
 | UX-08 | Mobile-first optimization | PARTIAL | — | Tailwind, POS shortcuts | — | — | Mobile verification | Mobile testing |
 | UX-09 | Consistent design system | PARTIAL | — | `src/shared/ui/`, `src/shared/tokens.ts` | D01–D04 tests | — | — | Maintain consistency |
-| UX-10 | Error and offline states | PARTIAL | — | `src/shared/patterns/`, PWA (I03) | — | — | Offline indicator | Offline UI |
+| UX-10 | Error and offline states | VERIFIED | Frontend | src/shared/offline-indicator.tsx, src/shared/patterns/ | src/shared/offline-indicator.test.tsx | — | — | Offline/online indicator banner added; StatePanel error/offline variants (D03) |
 
 ## Per-task execution record
 
