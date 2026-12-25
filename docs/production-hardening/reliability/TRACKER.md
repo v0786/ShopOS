@@ -9,7 +9,7 @@
 |------|-------------|--------|-------|-------|-------|-----|---------|------|
 | REL-01 | Automated deployment rollback | TODO | — | — | — | — | — | Rollback design |
 | REL-02 | P50/P95/P99 latency monitoring | TODO | — | — | — | — | — | Latency metrics |
-| REL-03 | API timeouts | TODO | — | — | — | — | — | Timeout middleware |
+| REL-03 | API timeouts | VERIFIED | Frontend | src/shared/with-timeout.ts | src/shared/with-timeout.test.ts | — | — | fetchWithTimeout client-side timeout wrapper with AbortController |
 | REL-04 | Automated backups | TODO | — | — | — | — | — | Backup scripts |
 | REL-05 | OpenTelemetry tracing | TODO | — | — | — | — | — | OTel SDK |
 | REL-06 | Integration tests | PARTIAL | — | `src/modules/phase0.integration.test.ts` | 6 tests | — | Expanded coverage | More integration scenarios |
