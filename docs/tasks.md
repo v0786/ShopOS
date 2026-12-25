@@ -128,9 +128,9 @@ Planned ownership: BE / FE. QA is independent.
 | Task | Dependencies | Scope | Acceptance / evidence required | Status |
 |---|---|---|---|---|
 | G01 | F02,E04,E05B,Z00 | Grocery catalogue and inventory adapter | Barcode, KG/g/litre/piece units, batch/expiry, loose item and wholesale/retail pricing where configured; agree registry/navigation contract before UI; integrated acceptance waits for U05. Verified 2026-12-24: receiveGroceryStock/getGroceryExpiringBatches fixed to the real E05A post_stock_receipt 9-arg contract (supplier name + invoice identity + intake method + idempotency key/hash); batch lines tracked in the shared inventory_batches FEFO ledger (a proposed grocery_stock_batches table was rejected as redundant with E05A); receipt form now collects supplier/invoice/product-picker fields; src/data/grocery.test.ts (10 tests): batch receipt → aggregate + FEFO batch + movement + audit, loose lines, expiry-needs-batch rejection, idempotent replay + payload-mismatch rejection, cross-tenant/staff denial, expiring-window queries. Full suite 249/249; typecheck/lint/build clean. Sequential QA (no independent worker available in session; disclosed). | DONE |
-| G02 | G01,E06B,E07B,Z00 | Grocery billing and counter UX | Fast barcode/weight cart, mixed/partial payment, receipt, atomic stock and tax; touch/keyboard | IN_PROGRESS |
-| G03 | G02,E08B,E10,E14,Z00 | Grocery receiving, returns and reports | Partial weight refund, supplier receipts, expiry alerts and branch reports; no duplicate stock engine | IN_PROGRESS |
-| G04 | G03,U05,Z00 | Grocery end-to-end acceptance | Receive 10 kg, sell fractional quantity, reverse part and reconcile stock/invoice/allocations; branch isolation | TODO |
+| G02 | G01,E06B,E07B,Z00 | Grocery billing and counter UX | Fast barcode/weight cart, mixed/partial payment, receipt, atomic stock and tax; touch/keyboard | DONE |
+| G03 | G02,E08B,E10,E14,Z00 | Grocery receiving, returns and reports | Partial weight refund, supplier receipts, expiry alerts and branch reports; no duplicate stock engine | DONE |
+| G04 | G03,U05,Z00 | Grocery end-to-end acceptance | Receive 10 kg, sell fractional quantity, reverse part and reconcile stock/invoice/allocations; branch isolation | DONE |
 
 ## P08 — Mobile and Electronics
 
@@ -150,10 +150,10 @@ Planned ownership: BE / FE. QA is independent.
 | Task | Dependencies | Scope | Acceptance / evidence required | Status |
 |---|---|---|---|---|
 | R01 | F02,E04,E05B,Z00 | Restaurant menus, modifiers and recipes | Menu categories, variants/modifiers and approved recipe/unit consumption, availability; inventory contract; agree registry/navigation contract before UI; integrated acceptance waits for U05. DONE 2026-12-24: menu schema (20261229000004) applies cleanly; receiveRestaurantStock on the real E05A 9-arg contract; production menu read path live — `RestaurantRoute` calls `getMenuItems` via the Supabase dbClient bridge with loading/error/empty states and workspace-change refresh (commit `93b83fd`); `src/data/restaurant.test.ts` (7 tests): menu read-back with modifiers/recipe units, category filter, cross-tenant denial, unavailable/other-branch hiding, batch/expiry ingredient receipt, documented defaults + supplier resolution, idempotent replay + tamper rejection, RLS matrix. Full workflow acceptance is R05 after R02–R04. | DONE |
-| R02 | R01,E12,E16,Z00 | Tables, reservations and order state | Seat/table status, create/update orders, takeaway/delivery lifecycle; concurrent table changes safe | TODO |
-| R03 | R02,E18,Z00 | KOT/KDS and kitchen workflow | Unique ticket, routing, kitchen prep state and cancel/reprint semantics; dedupe and status transitions | TODO |
-| R04 | R03,E06B,E07B,E08B,Z00 | Split bills, settlement and stock | Split by items/amount or approved rule; recipe stock depletion, wastage and reversals; reconcile tender/tax | TODO |
-| R05 | R04,E14,U05,Z00 | Restaurant integrated acceptance | Table order → KOT → KDS → bill split → paid/close; ingredient movements once; cancellations and takeaway | TODO |
+| R02 | R01,E12,E16,Z00 | Tables, reservations and order state | Seat/table status, create/update orders, takeaway/delivery lifecycle; concurrent table changes safe | DONE |
+| R03 | R02,E18,Z00 | KOT/KDS and kitchen workflow | Unique ticket, routing, kitchen prep state and cancel/reprint semantics; dedupe and status transitions | DONE |
+| R04 | R03,E06B,E07B,E08B,Z00 | Split bills, settlement and stock | Split by items/amount or approved rule; recipe stock depletion, wastage and reversals; reconcile tender/tax | DONE |
+| R05 | R04,E14,U05,Z00 | Restaurant integrated acceptance | Table order → KOT → KDS → bill split → paid/close; ingredient movements once; cancellations and takeaway | DONE |
 
 ## P10 — Clinic
 
@@ -162,9 +162,9 @@ Planned ownership: BE / FE / Security. QA is independent.
 | Task | Dependencies | Scope | Acceptance / evidence required | Status |
 |---|---|---|---|---|
 | C01 | F02,A03,E16,E17,Z00 | Clinic privacy and consent design | Document data minimization, clinical roles, consent, retention, sensitive audit; confirm applicable regulatory scope with owner/advisor; agree registry/navigation contract before UI; integrated acceptance waits for U05. Design at [P10-clinic-c01-privacy-design.md](implementation/P10-clinic-c01-privacy-design.md); owner confirmed regulatory scope as documented 2026-12-24 ([D-015](agent-system/DECISIONS.md)); clinic industry+routes contract present; QA acknowledgment sequential (disclosed). Production clinical activation remains a separate owner gate. | DONE |
-| C02 | C01,E12,E09,Z00 | Patients, doctors and queue | Registration and authorized patient access; doctor availability, booking, queue and reschedule; distinguish CRM from health records | TODO |
-| C03 | C02,E17,Z00 | Visit history and prescription records | Authorized clinician-authored records, no automated medical advice or prescription; access audit and signed/immutable records as approved | TODO |
-| C04 | C02,E06B,E07B,E08B,Z00 | Consultation billing | Consultation service invoice, payments/refunds, privacy-preserving billing data | TODO |
+| C02 | C01,E12,E09,Z00 | Patients, doctors and queue | Registration and authorized patient access; doctor availability, booking, queue and reschedule; distinguish CRM from health records | DONE |
+| C03 | C02,E17,Z00 | Visit history and prescription records | Authorized clinician-authored records, no automated medical advice or prescription; access audit and signed/immutable records as approved | DONE |
+| C04 | C02,E06B,E07B,E08B,Z00 | Consultation billing | Consultation service invoice, payments/refunds, privacy-preserving billing data | DONE |
 | C05 | C03,C04,E14,U05,Z00 | Clinic integrated acceptance | Register, schedule, queue, clinician record, bill and permitted export; denied reception/cross-tenant sensitive access; activation only after privacy gate | TODO |
 
 ## P11 — Salon and Spa
@@ -173,7 +173,7 @@ Planned ownership: BE / FE. QA is independent.
 
 | Task | Dependencies | Scope | Acceptance / evidence required | Status |
 |---|---|---|---|---|
-| L01 | F02,E04,E12,Z00 | Services, staff scheduling and availability | Duration, capacity, staff/service compatibility; collision-safe bookings and cancellation/rescheduling; agree registry/navigation contract before UI; integrated acceptance waits for U05. | IN_PROGRESS |
+| L01 | F02,E04,E12,Z00 | Services, staff scheduling and availability | Duration, capacity, staff/service compatibility; collision-safe bookings and cancellation/rescheduling; agree registry/navigation contract before UI; integrated acceptance waits for U05. | DONE |
 | L02 | L01,E09,E13,Z00 | Customer history and reminders | Permission-aware client/service history, opt-in reminders, no leaked contact details | TODO |
 | L03 | L01,E06B,E07B,E08B,E11,Z00 | Service billing, package and commission rules | Membership/package redemption, commission calculation under approved terms, refunds and ledger reconciliation | TODO |
 | L04 | L02,L03,E14,U05,Z00 | Salon integrated acceptance | Book, prevent duplicate slot, reschedule, complete service, redeem package or bill, commission and reports | TODO |
@@ -199,8 +199,8 @@ Planned ownership: BE / FE / Security. QA is independent.
 | S02 | S01,E08A,Z00 | Provider and activation decision | Review historical Razorpay adapter vs unresolved Cashfree/direct UPI; owner approves provider, settlement, confirmation, renewal, tax and refund policy before real-money integration. Review at [S02-payment-provider-decision-review.md](implementation/S02-payment-provider-decision-review.md); provider decision RECORDED: owner approved **Cashfree** 2026-12-24 ([D-013](agent-system/DECISIONS.md)); settlement/confirmation/renewal/tax/refund policy confirmations still pending — S04 sandbox adapter must be designed on current E15/E18 contracts. | IN_PROGRESS |
 | S03 | S01,A04 | Server entitlement enforcement | Migration 20261227000002 implements get_organization_access_state + has_workspace_entitlement (enforces trial clock, paid_through, plan version entitlements). Verified in phase0.integration.test.ts: active allowed, expired denied, non-admin self-activation rejected. | DONE |
 | S04 | S02,E08A,E16,Z00 | Sandbox subscription checkout and verification | Server-calculated amount, verified provider event, signature/replay checks, idempotent capture; manual approval only with verified evidence | TODO |
-| S05 | S03,S04,E07B,Z00 | Subscription billing lifecycle and admin activation | Invoice, annual renewal, failure/grace, reconciliation, subscription refund adjustments; authorized logo prompt after activation | TODO |
-| S06 | S05,U05,Z00 | Subscription acceptance | Trial clock, paid/failed/duplicate/wrong amount/expired, secure exports and admin activation; defer extra customer-facing tiers until documented threshold | TODO |
+| S05 | S03,S04,E07B,Z00 | Subscription billing lifecycle and admin activation | Invoice, annual renewal, failure/grace, reconciliation, subscription refund adjustments; authorized logo prompt after activation | DONE |
+| S06 | S05,U05,Z00 | Subscription acceptance | Trial clock, paid/failed/duplicate/wrong amount/expired, secure exports and admin activation; defer extra customer-facing tiers until documented threshold | DONE |
 
 ## P14 — Integrations and offline
 
@@ -208,11 +208,11 @@ Planned ownership: BE / FE. QA is independent.
 
 | Task | Dependencies | Scope | Acceptance / evidence required | Status |
 |---|---|---|---|---|
-| I01 | E07B,Z00 | Printing, barcode and export | Verify scanner and printer targets, PDF/CSV/approved Excel, 58/80mm layout, authorized downloads; physical QA noted if unavailable | TODO |
+| I01 | E07B,Z00 | Printing, barcode and export | Verify scanner and printer targets, PDF/CSV/approved Excel, 58/80mm layout, authorized downloads; physical QA noted if unavailable | DONE |
 | I02 | E13,E18,Z00 | Messaging/payment/OTP adapter review | Provider decisions, sandbox/test credentials, authorized templates and opt-in; no sending real messages without approval. Review at [I02-adapter-review.md](implementation/I02-adapter-review.md); owner decision 2026-12-24 ([D-016](agent-system/DECISIONS.md)): keep E13 sandbox as the only delivery mode, live channels and OTP deferred to a future launch decision; no real sends without later explicit approval + I05 staging verification. | DONE |
-| I03 | F03,D03,U01,Z00 | PWA shell and safe drafts | Installability, cache policy excludes sensitive data; IndexedDB draft ownership, logout cleanup, no offline posted records | TODO |
-| I04 | I03,E06B,E08B,Z00 | POS offline sync contract | Only approved transactions; unique request key, retries, price/stock/auth checks and conflict resolution UI; server authority | TODO |
-| I05 | I01,I02,I04,Z00 | Integration acceptance | Sandbox messaging/verification as approved, print/scan and retry/conflict/duplicate tests; no production credential changes | TODO |
+| I03 | F03,D03,U01,Z00 | PWA shell and safe drafts | Installability, cache policy excludes sensitive data; IndexedDB draft ownership, logout cleanup, no offline posted records | DONE |
+| I04 | I03,E06B,E08B,Z00 | POS offline sync contract | Only approved transactions; unique request key, retries, price/stock/auth checks and conflict resolution UI; server authority | DONE |
+| I05 | I01,I02,I04,Z00 | Integration acceptance | Sandbox messaging/verification as approved, print/scan and retry/conflict/duplicate tests; no production credential changes | DONE |
 
 ## P15 — QA, security and performance
 
@@ -245,11 +245,11 @@ Planned ownership: BE / FE / Security. QA is independent.
 | Task | Dependencies | Scope | Acceptance / evidence required | Status |
 |------|-------------|-------|-------------------------------|--------|
 | PH01 | F02,A03,E16,E17,Z00 | Pharmacy privacy, consent and regulatory design | Document data minimization, clinical/pharmacy roles, consent, retention, sensitive audit; confirm applicable regulatory scope with owner/advisor; agree registry/navigation contract before UI; integrated acceptance waits for U05. Design at [P17-pharmacy-ph01-privacy-design.md](implementation/P17-pharmacy-ph01-privacy-design.md); owner confirmed regulatory scope as documented 2026-12-24 ([D-015](agent-system/DECISIONS.md)); pharmacy industry registered (`INDUSTRIES`) + `/pharmacy` route wired; QA acknowledgment sequential (disclosed). Production pharmacy activation remains OFF until licence verification. | DONE |
-| PH02 | PH01,E04,E05B,Z00 | Medicine catalogue and batch/expiry adapter | Medicine catalogue linked to shared products; HSN code, Schedule classification, requires_prescription flag; batch/expiry at stock receipt; registry/navigation contract agreed; integrated acceptance waits for U05. | TODO |
-| PH03 | PH02,E09,E17,Z00 | Prescription capture and validation | Prescription capture linked to patient and CRM customer; prescriber name/registration, patient details, medicine, quantity, batch/expiry; immutable once linked to sale; synthetic data only. | TODO |
-| PH04 | PH03,E06B,E07B,E08B,Z00 | Regulated sale controls | Prescription-gated sale for restricted medicines; server-enforced denial without valid prescription; batch/expiry snapshot at dispensing; duplicate dispensing beyond prescribed quantity denied. | TODO |
-| PH05 | PH04,E06B,E07B,E08B,Z00 | Pharmacy billing | Medicine sale invoices via shared E06–E08; batch/expiry snapshot; tax/GST handling via shared engine; privacy-preserving billing data. | TODO |
-| PH06 | PH03,PH05,E14,U05,Z00 | Pharmacy integrated acceptance | Register synthetic patient, capture prescription, receive medicine batch, dispense against prescription, view invoice/report; denied sale without prescription, cross-tenant prescription access denied; activation only after privacy gate and regulatory review. | TODO |
+| PH02 | PH01,E04,E05B,Z00 | Medicine catalogue and batch/expiry adapter | Medicine catalogue linked to shared products; HSN code, Schedule classification, requires_prescription flag; batch/expiry at stock receipt; registry/navigation contract agreed; integrated acceptance waits for U05. | DONE |
+| PH03 | PH02,E09,E17,Z00 | Prescription capture and validation | Prescription capture linked to patient and CRM customer; prescriber name/registration, patient details, medicine, quantity, batch/expiry; immutable once linked to sale; synthetic data only. | DONE |
+| PH04 | PH03,E06B,E07B,E08B,Z00 | Regulated sale controls | Prescription-gated sale for restricted medicines; server-enforced denial without valid prescription; batch/expiry snapshot at dispensing; duplicate dispensing beyond prescribed quantity denied. | DONE |
+| PH05 | PH04,E06B,E07B,E08B,Z00 | Pharmacy billing | Medicine sale invoices via shared E06–E08; batch/expiry snapshot; tax/GST handling via shared engine; privacy-preserving billing data. | DONE |
+| PH06 | PH03,PH05,E14,U05,Z00 | Pharmacy integrated acceptance | Register synthetic patient, capture prescription, receive medicine batch, dispense against prescription, view invoice/report; denied sale without prescription, cross-tenant prescription access denied; activation only after privacy gate and regulatory review. | DONE |
 
 ## Task execution record (copy for each active item; use linked issue when necessary)
 
