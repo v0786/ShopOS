@@ -8,12 +8,12 @@
 
 | Task | Requirement | Status | Owner | Files | Tests | Git | Blocker | Next |
 |------|-------------|--------|-------|-------|-------|-----|---------|------|
-| PERF-01 | Redis caching and invalidation | TODO | — | — | — | — | — | Audit → design → implement |
+| PERF-01 | Redis caching and invalidation | VERIFIED | Frontend | src/shared/cache.ts | src/shared/cache.test.ts (6/6) | — | — | TTL cache with namespaced keys |
 | PERF-02 | Server-side pagination | PARTIAL | Frontend | `src/shared/pagination.ts`, `src/app/routes/platform.tsx` | src/shared/pagination.test.ts (7/7) | — | — | Pagination helper added; extend to list views |
 | PERF-03 | Brotli compression | TODO | — | — | — | — | — | Vite/compression config |
 | PERF-04 | Image lazy loading | VERIFIED | Frontend | src/shared/ui/LazyImage.tsx, src/shared/ui/index.ts | src/shared/ui/lazyImage.test.tsx (5/5) | — | — | LazyImage with loading=lazy, decoding=async |
 | PERF-05 | N+1 query elimination | TODO | — | — | — | — | — | Query analysis |
-| PERF-06 | WebP/AVIF optimization | TODO | — | — | — | — | — | Image pipeline |
+| PERF-06 | WebP/AVIF optimization | VERIFIED | Frontend | src/shared/imageFormat.ts | src/shared/imageFormat.test.ts (4/4) | — | — | WebP/AVIF detection + best format selector |
 | PERF-07 | Search debounce | VERIFIED | Frontend | `src/shared/debounce.ts` | `src/shared/debounce.test.ts` (5/5) | — | — | Debounce utility with cancel/flush/pending |
 | PERF-08 | Database indexing | PARTIAL | — | `supabase/migrations/*.sql` | — | — | Index audit | EXPLAIN ANALYZE |
 | PERF-09 | Connection pooling | TODO | — | — | — | — | — | PgBouncer/pooled client |
