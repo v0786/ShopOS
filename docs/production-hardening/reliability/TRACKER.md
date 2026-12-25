@@ -13,8 +13,8 @@
 | REL-04 | Automated backups | TODO | — | — | — | — | — | Backup scripts |
 | REL-05 | OpenTelemetry tracing | TODO | — | — | — | — | — | OTel SDK |
 | REL-06 | Integration tests | PARTIAL | — | `src/modules/phase0.integration.test.ts` | 6 tests | — | Expanded coverage | More integration scenarios |
-| REL-07 | Structured logging | TODO | — | — | — | — | — | Structured logger |
-| REL-08 | Health and readiness checks | TODO | — | — | — | — | — | /health endpoint |
+| REL-07 | Structured logging | VERIFIED | Frontend | src/shared/logger.ts | src/shared/logger.test.ts (6/6) | — | — | JSON-structured logger with levels, scoped logger |
+| REL-08 | Health and readiness checks | VERIFIED | Frontend | src/shared/health.ts | src/shared/health.test.ts (6/6) | — | — | healthCheck(), readinessCheck(), Supabase + auth checks |
 | REL-09 | Error monitoring | TODO | — | — | — | — | — | Error tracking |
 | REL-10 | Disaster recovery | TODO | — | — | — | — | — | DR plan |
 | REL-11 | Graceful shutdown | TODO | — | — | — | — | — | Signal handling |
