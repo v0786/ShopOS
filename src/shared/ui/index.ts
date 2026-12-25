@@ -16,3 +16,4 @@ export {
   type NotificationBannerProps,
   type StatusTone,
 } from './Feedback'
+export { StatCard, type StatCardProps, type StatCardVariants } from '../components/StatCard'

@@ -35,35 +35,82 @@ export function LoginRoute({ locale }: LoginRouteProps) {
   }
 
   return (
-    <div className="flex items-center justify-center min-h-full bg-[var(--udbhav-backgroundSecondary,#fafafa)] p-4 sm:p-8">
-      <div className="w-full max-w-md rounded-lg border border-[var(--udbhav-border,#e7e5e4)] bg-[var(--udbhav-surface,#ffffff)] p-6 shadow-md">
-        <h1 className="mb-4 text-center text-base font-semibold" style={{ color: 'var(--udbhav-foreground,#1c1917)' }}>
-          Sign in
-        </h1>
+    <div className="flex min-h-screen flex-col items-center justify-center py-12 bg-[var(--udbhav-background,#ffffff)]">
+      <div className="w-full max-w-md rounded-lg border border-[var(--udbhav-border,#e7e5e4)] bg-[var(--udbhav-surface,#ffffff)] p-6 shadow-sm max-w-xl">
+        <div className="flex items-center justify-between mb-6">
+          <h1 className="text-2xl font-bold" style={{ color: 'var(--udbhav-foreground,#1c1917)' }}>
+            {t(locale, 'auth.signIn')}
+          </h1>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => navigate('/onboarding', { replace: true })}
+            className="hidden sm:block"
+          >
+            {t(locale, 'auth.skip')}
+          </Button>
+        </div>
+
         {error && (
-          <NotificationBanner tone="error" title={t(locale, 'state.error')} message={error} />
+          <NotificationBanner
+            tone="error"
+            title={t(locale, 'state.error')}
+            message={error}
+            className="mb-4"
+          />
         )}
-        <form onSubmit={handleSubmit} className="space-y-3 mt-4">
+
+        <form onSubmit={handleSubmit} className="space-y-4">
           <TextField
-            label="Email"
+            label={t(locale, 'auth.email')}
             type="email"
             autoComplete="username"
             required
             value={email}
             onChange={(e) => setEmail(e.currentTarget.value)}
+            disabled={loading}
           />
           <TextField
-            label="Password"
+            label={t(locale, 'auth.password')}
             type="password"
             autoComplete="current-password"
             required
             value={password}
             onChange={(e) => setPassword(e.currentTarget.value)}
+            disabled={loading}
           />
-          <Button type="submit" variant="primary" fullWidth loading={loading} disabled={loading}>
-            Sign in
+
+          <Button
+            type="submit"
+            variant="primary"
+            fullWidth
+            loading={loading}
+            disabled={loading}
+            className="py-3 rounded-md font-medium"
+          >
+            {loading ? t(locale, 'auth.signingIn') : t(locale, 'auth.signIn')}
           </Button>
+
+          <div className="text-center mt-4 text-sm">
+            <a
+              href="javascript:void(0)"
+              onClick={() => navigate('/forgot-password', { replace: true })}
+              className="text-[var(--udbhav-foregroundSecondary,#57534e)] hover:text-[var(--udbhav-primary,#15803d)] transition-colors"
+            >
+              {t(locale, 'auth.forgotPassword')}
+            </a>
+          </div>
         </form>
+
+        <div className="mt-6 text-center text-xs text-[var(--udbhav-foregroundSecondary,#57534e)]">
+          {t(locale, 'auth.noAccount')} <a
+            href="javascript:void(0)"
+            onClick={() => navigate('/register', { replace: true })}
+            className="text-[var(--udbhav-primary,#15803d)] font-medium hover:underline"
+          >
+            {t(locale, 'auth.signUp')}
+          </a>
+        </div>
       </div>
     </div>
   )
