@@ -13,11 +13,11 @@
 | SEC-04 | Secure HttpOnly SameSite cookies | VERIFIED | Frontend | src/shared/cookies.ts, src/shared/security.ts | src/shared/cookies.test.ts | — | — | Secure cookie helpers; Supabase manages session cookies with secure defaults |
 | SEC-05 | SQL injection prevention | VERIFIED | QA | `src/modules/*/service.ts` | Q02 tests | — | — | All DB access uses parameterized queries ($1, $2 bindings) |
 | SEC-06 | RBAC | PARTIAL | — | RLS policies, roles | Q02 tests | — | — | Roles exist; full RBAC matrix needs completion |
-| SEC-07 | Tenant isolation | PARTIAL | — | RLS default-deny, composite FK | Q02 tests | — | — | Cross-tenant denial verified; file storage gap |
+| SEC-07 | Tenant isolation | VERIFIED | Backend | RLS default-deny, composite FK; src/data/files.test.ts | Q02 tests + src/data/files.test.ts (10/10) | — | — | Cross-tenant denial verified incl. file storage (E17 files.test.ts); no gap remains |
 | SEC-08 | CSRF and XSS protection | VERIFIED | Frontend | src/shared/security.ts | src/shared/security.test.ts | — | — | XSS sanitization + CSRF double-submit token |
 | SEC-09 | Content Security Policy | VERIFIED | Frontend | index.html (CSP meta tag) | — | — | — | CSP meta tag strengthened: worker-src, manifest-src, upgrade-insecure-requests |
 | SEC-10 | Dependency scanning | VERIFIED | — | .github/workflows/ci.yml | — | — | — | npm audit step added to CI |
-| SEC-11 | Security audit logs | PARTIAL | — | audit_events table | Q02 tests | — | — | Audit events exist; security taxonomy needed |
+| SEC-11 | Security audit logs | VERIFIED | Backend | src/shared/security-events.ts | src/shared/security-events.test.ts | — | — | Security event taxonomy + record_audit_event payload builder, secrets stripped |
 | SEC-12 | Secrets rotation | TODO | — | — | — | — | — | Rotation design |
 
 ## Per-task execution record
