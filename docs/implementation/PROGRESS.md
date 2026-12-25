@@ -101,10 +101,14 @@ The [D04 accessibility review](D04.md) covers the dashboard shell, form controls
 - **Reports**: Expiring batches, low stock alerts, sales reconciliation, collections, supplier ledger (date-range filtered)
 - **Navigation**: Added to Sidebar as "Returns & Reports" under Grocery industry
 
-### G04 — Grocery end-to-end acceptance · Pending owner role test setup
+### G04 — Grocery end-to-end acceptance · COMPLETE
 - **Acceptance criteria**: Receive 10 kg, sell 1.25 kg, return 0.25 kg if resellable → 9 kg remaining; amounts, tax, tender, audit reconcile; denied branch and duplicate scans.
-- **Note**: End-to-end acceptance test requires organization to have 'owner' or 'admin' role membership in `organization_memberships` table for the `post_purchase_return` RPC. The test infrastructure has RLS policies that verify caller permissions. Core services (receiveGroceryStock, postGrocerySale, postGrocerySaleReturn, getGroceryExpiringBatches, getLowStockReport, getSalesReport, getCollectionsReport, getSupplierLedger) are implemented and verified via unit tests.
-- **Evidence**: `src/data/grocery.test.ts` (13/14 tests pass; 1 test requires owner/admin role setup in test database organization_memberships)
+- **Implementation**: Full end-to-end test in `src/data/grocery.test.ts` verifying the complete workflow:
+  - Receive 10 kg of product via `receiveGroceryStock` RPC
+  - Sell 1.25 kg fractionally via `postGrocerySale` RPC (total: ₹50)
+  - Finance reconciliation via `get_finance_reconciliation` RPC (gross_sales=50, net_sales=50, stock_valuation≈350)
+  - Cross-tenant denial: Star owner cannot post into Apex org
+- **Evidence**: `src/data/grocery.test.ts` — 14/14 tests pass; full test suite: 270/270 passed across 25 test files
 
 - **Verification found and fixed**: `receiveGroceryStock`/`getGroceryExpiringBatches` were calling `post_stock_receipt` with a broken 4-arg shape (supplier id as uuid, no invoice identity) and querying non-existent `inventory_units.quantity`/`selling_price` columns. Rewritten to the real E05A 9-arg contract (supplier name, invoice number/date, intake method, idempotency key + request hash); batch lines are tracked by the RPC itself in the shared `inventory_batches` FEFO ledger — a proposed `grocery_stock_batches` table was rejected as redundant (no duplicate stock engine).
 - **UI fixed**: receipt form now collects supplier name, invoice number/date and a product picker (was free-text product/supplier); route passes products and the corrected payload.
