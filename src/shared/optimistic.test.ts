@@ -1,7 +1,7 @@
 /**
  * UX-05 — Optimistic UI unit tests.
  */
-import { describe, expect, it, afterEach } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { OptimisticUI, optimisticUpdate } from './optimistic'
 
 describe('Optimistic UI (UX-05)', () => {

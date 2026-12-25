@@ -13,9 +13,22 @@ import { type Locale } from '../shared/tokens'
 import { t } from '../shared/i18n/translations'
 
 interface LazyRouteProps {
-  loader: () => Promise<{ default: ComponentType<Record<string, unknown>> }>
+  loader: () => Promise<Record<string, unknown>>
   locale?: Locale
   fallbackElement?: React.ReactNode
+}
+
+/** Resolve the route component from a dynamic-import module (default or first named export). */
+function resolveComponent(mod: Record<string, unknown>): ComponentType<Record<string, unknown>> {
+  const defaultExport = (mod as { default?: unknown }).default
+  if (defaultExport && typeof defaultExport === 'function') {
+    return defaultExport as ComponentType<Record<string, unknown>>
+  }
+  const named = Object.values(mod).find(
+    (v): v is ComponentType<Record<string, unknown>> => typeof v === 'function',
+  )
+  if (named) return named
+  throw new Error('LazyRoute: module exports no renderable component')
 }
 
 /** Render a lazily-loaded route with a loading fallback. */
@@ -26,7 +39,10 @@ export function LazyRoute({
 }: LazyRouteProps) {
   const LazyComponent: React.LazyExoticComponent<
     ComponentType<Record<string, unknown>>
-  > = lazy(loader as () => Promise<{ default: ComponentType<Record<string, unknown>> }>)
+  > = lazy(async () => {
+    const mod = await loader()
+    return { default: resolveComponent(mod) }
+  })
 
   const props: Record<string, unknown> = {}
   if (locale) props.locale = locale
