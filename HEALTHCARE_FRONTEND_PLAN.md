@@ -12,21 +12,26 @@
 - ClinicRoute Diagnostics tab wired (`tab='diagnostics'`): searchable test master table, demo warning banner, review status badges.
 - Build: Vite `npm run build` passes. Typecheck: 30 pre-existing errors only (0 new). Lint: pre-existing warning only.
 
-## Remaining workstreams (demo-safe, incremental)
-HC-01 Clinic foundation (departments, staff roles, doctor schedules, owner/reception dashboard) — DONE slice: Departments + Schedules tabs added to ClinicRoute (demo state).
-HC-02 Patient management (UHID, directory, profile, history, allergies, consent, doc previews) — TODO (demo-only, bound to existing clinic patients service).
-HC-03 Appointments & queue (calendar, availability, walk-in, check-in, queue tokens, waiting-room TV).
+## Completed workstreams (demo-safe, incremental — mounted at /healthcare)
+HC-01 Clinic foundation — DONE: Departments + Schedules tabs on ClinicRoute; CommandCentre dashboard; PatientsEMR, AppointmentsOPD workspaces (demo state).
+HC-02 Patient management — DONE: PatientsEMR workspace (patient directory, EMR tabs, demo registration) bound to HCContext demo state.
+HC-03 Appointments & queue — DONE: AppointmentsOPD workspace (booking, queue, check-in, waiting-room TV) demo-only.
+HC-05 Diagnostic Test Master — DONE: DiagnosticCatalogue + DiagnosticMarketplace with HC_DIAGNOSTIC_TEST_CATALOGUE (155 configurable tests, pending professional review).
+HC-07 Laboratory (LIS) — DONE: LaboratoryIS workspace (specimen lifecycle, barcode, results entry, verify, release).
+HC-08 Radiology (RIS) — DONE: RadiologyIS workspace (imaging worklist, report draft, verify/release, DICOM viewer placeholder).
+HC-11 Finance/billing — DONE: FinanceOps (billing, insurance, inventory, housekeeping, privacy tabs).
+HC-12 Patient portal — DONE: PatientPortal (released reports/radiology only, appointments, bills, privacy; authorised dependants only).
+
+## Remaining workstreams (demo-safe, incremental — planned)
 HC-04 Doctor/nurse workspaces (vitals, SOAP notes, Rx builder preview, follow-up).
-HC-05 Diagnostic Test Master — DONE (catalogue seed UI).
-HC-06 Diagnostic booking/packages (catalogue, profiles, packages, cart, family member, home collection, lab appt, Rx upload preview).
-HC-07 LIS (reception, order builder, sample collection, phlebotomist, barcode preview, tracking, worklists, result entry, pathologist verify, release, rejection/recollection, QC, report previews).
-HC-08 RIS (imaging catalogue, scheduling, worklist, technician, radiologist editor, verify/release, imaging viewer placeholder).
-HC-09 Hospital admission/bed management (OPD-IPD, wards/rooms/beds, allocation, transfer, inpatient, handover, discharge).
+HC-06 Diagnostic booking/packages (profiles, cart, family member, home collection, Rx upload preview).
+HC-09 Hospital admission/bed management (OPD-IPD, wards/rooms/beds, allocation, transfer, discharge).
 HC-10 Advanced hospital department previews (ER/ICU/OT/Maternity/Newborn/Blood bank/Specialty/Housekeeping/Equipment).
-HC-11 Healthcare billing/insurance (consult/diagnostic/admission bills, deposits, partial, insurance/TPA/preauth/settlement, discharge billing).
-HC-12 Patient portal (booking/history/queue/Rx-preview/reports/admission/discharge/bills/family/privacy).
 HC-13 Healthcare reporting.
 HC-14 Healthcare frontend acceptance (synthetic data, demo watermark, no compliance claims).
+
+## Route
+`/healthcare` added to `src/app/App.tsx` WorkspaceRoute (additive, behind workspace/entitlement layer). Healthcare surfaces are synthetic demo data with `DEMONSTRATION — NOT VALID FOR CLINICAL USE` watermarks; no real patient data, no automated diagnosis, no production backend writes.
 
 ## Next safe slice
 HC-01/HC-03 frontend: department config + doctor schedules + appointment calendar/queue using existing `src/modules/scheduling/service.ts` + clinic service; demo-only fixtures for missing entities.

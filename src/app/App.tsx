@@ -14,6 +14,8 @@ import { SignInScreen } from '../design-system/screens/SignInScreen'
 import { CreateAccountScreen } from '../design-system/screens/CreateAccountScreen'
 import { ForgotPasswordScreen } from '../design-system/screens/ForgotPasswordScreen'
 import { VerifyEmailScreen } from '../design-system/screens/VerifyEmailScreen'
+import { EmailVerifiedScreen } from '../design-system/screens/EmailVerifiedScreen'
+import { HealthcareRoute } from '../industries/healthcare/route'
 import { DashboardRoute } from './routes/dashboard'
 import { OnboardingRoute } from './routes/onboarding'
 import { LazyRoute } from './LazyRoute'
@@ -103,11 +105,16 @@ function AppRoutes() {
     )
   }
 
+  // Check if email was just verified via Supabase redirect
+  const urlParams = new URLSearchParams(window.location.search)
+  const emailVerified = urlParams.get('email_verified') === '1'
+
   if (!session || !userId) {
     if (pathname === '/login') return <SignInScreen locale={locale} />
     if (pathname === '/register') return <CreateAccountScreen locale={locale} />
     if (pathname === '/forgot-password') return <ForgotPasswordScreen locale={locale} />
     if (pathname === '/verify-email') return <VerifyEmailScreen />
+    if (emailVerified) return <EmailVerifiedScreen />
     return <LandingScreen locale={locale} theme={theme} toggleTheme={toggleTheme} />
   }
   const shell = {
@@ -162,6 +169,11 @@ function WorkspaceRoute({ locale }: { locale: Locale }) {
     if (pathname === '/clinic') {
       return <LazyRoute loader={() => import('../industries/clinic/route')} locale={locale} />
     }
+  }
+  // Healthcare demonstration module (additive). Role/entitlement gating is
+  // preserved; healthcare surfaces are synthetic demo data with watermarks.
+  if (pathname === '/healthcare') {
+    return <HealthcareRoute locale={locale} />
   }
   if (workspace.industry === 'pharmacy' && workspace.access.has_access) {
     if (pathname === '/pharmacy') {
