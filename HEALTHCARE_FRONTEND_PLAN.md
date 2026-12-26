@@ -13,8 +13,8 @@
 - Build: Vite `npm run build` passes. Typecheck: 30 pre-existing errors only (0 new). Lint: pre-existing warning only.
 
 ## Remaining workstreams (demo-safe, incremental)
-HC-01 Clinic foundation (departments, staff roles, doctor schedules, owner/reception dashboard).
-HC-02 Patient management (UHID, directory, profile, history, allergies, consent, doc previews).
+HC-01 Clinic foundation (departments, staff roles, doctor schedules, owner/reception dashboard) — DONE slice: Departments + Schedules tabs added to ClinicRoute (demo state).
+HC-02 Patient management (UHID, directory, profile, history, allergies, consent, doc previews) — TODO (demo-only, bound to existing clinic patients service).
 HC-03 Appointments & queue (calendar, availability, walk-in, check-in, queue tokens, waiting-room TV).
 HC-04 Doctor/nurse workspaces (vitals, SOAP notes, Rx builder preview, follow-up).
 HC-05 Diagnostic Test Master — DONE (catalogue seed UI).
