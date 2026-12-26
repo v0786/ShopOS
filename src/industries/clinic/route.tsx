@@ -54,8 +54,16 @@ export function ClinicRoute({ locale }: { locale: Locale }) {
   const store = context?.store
   const role = context?.workspace?.role
 
-  const [tab, setTab] = useState<'dashboard' | 'patients' | 'doctors' | 'visits' | 'prescriptions' | 'diagnostics'>('dashboard')
+  const [tab, setTab] = useState<'dashboard' | 'patients' | 'doctors' | 'visits' | 'prescriptions' | 'diagnostics' | 'departments' | 'schedules'>('dashboard')
   const [diagnosticQuery, setDiagnosticQuery] = useState('')
+  const [departments, setDepartments] = useState<any[]>([])
+  const [departmentForm, setDepartmentForm] = useState<{ name: string; description: string }>({ name: '', description: '' })
+  const [departmentError, setDepartmentError] = useState('')
+  const [addDepartmentOpen, setAddDepartmentOpen] = useState(false)
+  const [schedules, setSchedules] = useState<any[]>([])
+  const [scheduleForm, setScheduleForm] = useState<{ doctorId: string; dayOfWeek: number; startTime: string; endTime: string }>({ doctorId: '', dayOfWeek: 1, startTime: '09:00', endTime: '17:00' })
+  const [scheduleError, setScheduleError] = useState('')
+  const [addScheduleOpen, setAddScheduleOpen] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [stats, setStats] = useState<ClinicDashboardStats>({
@@ -171,6 +179,32 @@ export function ClinicRoute({ locale }: { locale: Locale }) {
     }
   }
 
+  const handleAddDepartment = async () => {
+    setDepartmentError('')
+    if (!departmentForm.name?.trim()) { setDepartmentError('Department name is required'); return }
+    try {
+      const next = { id: `dept-${Date.now()}`, name: departmentForm.name, description: departmentForm.description, organizationId: organization.id, storeId: store.id }
+      setDepartments([...departments, next])
+      setAddDepartmentOpen(false)
+      setDepartmentForm({ name: '', description: '' })
+    } catch (err) {
+      setDepartmentError(err instanceof Error ? err.message : 'Failed to add department')
+    }
+  }
+
+  const handleAddSchedule = async () => {
+    setScheduleError('')
+    if (!scheduleForm.doctorId) { setScheduleError('Select a doctor'); return }
+    try {
+      const next = { id: `sched-${Date.now()}`, doctorId: scheduleForm.doctorId, doctorName: doctors.find((d: any) => d.id === scheduleForm.doctorId)?.name, dayOfWeek: scheduleForm.dayOfWeek, startTime: scheduleForm.startTime, endTime: scheduleForm.endTime }
+      setSchedules([...schedules, next])
+      setAddScheduleOpen(false)
+      setScheduleForm({ doctorId: '', dayOfWeek: 1, startTime: '09:00', endTime: '17:00' })
+    } catch (err) {
+      setScheduleError(err instanceof Error ? err.message : 'Failed to add schedule')
+    }
+  }
+
   const handleAddVisit = async () => {
     setVisitError('')
     if (!visitForm.patientId) { setVisitError('Patient is required'); return }
@@ -231,6 +265,12 @@ export function ClinicRoute({ locale }: { locale: Locale }) {
           </Button>
           <Button variant="ghost" size="sm" onClick={() => setTab('diagnostics')}>
             Diagnostics
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => setTab('departments')}>
+            Departments
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => setTab('schedules')}>
+            Schedules
           </Button>
         </div>
       </div>
@@ -473,6 +513,122 @@ export function ClinicRoute({ locale }: { locale: Locale }) {
           />
         </div>
       )}
+
+      {tab === 'departments' && (
+        <div className="space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-semibold" style={{ color: 'var(--udbhav-foreground,#1c1917)' }}>
+                Departments
+              </h2>
+              <p className="text-xs text-[var(--udbhav-foregroundSecondary,#57534e)]">
+                Configure clinic departments. Demo state — persist to real backend when departments RPC is available.
+              </p>
+            </div>
+            {canWrite && (
+              <Button variant="primary" size="sm" onClick={() => { setAddDepartmentOpen(true); setDepartmentError(''); setDepartmentForm({ name: '', description: '' }) }}>
+                + Department
+              </Button>
+            )}
+          </div>
+          <div className="bg-white rounded-xl border border-[#e5e7eb] overflow-hidden">
+            <DataTable
+              caption="Clinic departments"
+              columns={[
+                { key: 'name', header: 'Name', render: (r: any) => r.name },
+                { key: 'description', header: 'Description', render: (r: any) => r.description ?? '—' },
+              ]}
+              rows={departments}
+              getRowKey={(r: any) => r.id ?? r.name}
+              emptyMessage="No departments configured."
+            />
+          </div>
+        </div>
+      )}
+
+      {tab === 'schedules' && (
+        <div className="space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-semibold" style={{ color: 'var(--udbhav-foreground,#1c1917)' }}>
+                Doctor Schedules
+              </h2>
+              <p className="text-xs text-[var(--udbhav-foregroundSecondary,#57534e)]">
+                Configure recurring doctor availability. Demo state — bind to real schedule RPC when available.
+              </p>
+            </div>
+            {canWrite && (
+              <Button variant="primary" size="sm" onClick={() => { setAddScheduleOpen(true); setScheduleError(''); setScheduleForm({ doctorId: '', dayOfWeek: 1, startTime: '09:00', endTime: '17:00' }) }}>
+                + Schedule
+              </Button>
+            )}
+          </div>
+          <div className="bg-white rounded-xl border border-[#e5e7eb] overflow-hidden">
+            <DataTable
+              caption="Doctor schedules"
+              columns={[
+                { key: 'doctor', header: 'Doctor', render: (r: any) => r.doctorName ?? r.doctor ?? '—' },
+                { key: 'day', header: 'Day', render: (r: any) => ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][r.dayOfWeek ?? 0] ?? '—' },
+                { key: 'start', header: 'Start', render: (r: any) => r.startTime ?? '—' },
+                { key: 'end', header: 'End', render: (r: any) => r.endTime ?? '—' },
+              ]}
+              rows={schedules}
+              getRowKey={(r: any) => r.id ?? `${r.doctor}-${r.dayOfWeek}`}
+              emptyMessage="No schedules configured."
+            />
+          </div>
+        </div>
+      )}
+
+      <Dialog open={addDepartmentOpen} onClose={() => setAddDepartmentOpen(false)} title="Add department">
+        <TextField
+          label="Department name"
+          value={departmentForm.name}
+          onChange={(e) => setDepartmentForm({ ...departmentForm, name: e.target.value })}
+          error={departmentError && 'Name is required'}
+          required
+        />
+        <TextField
+          label="Description"
+          value={departmentForm.description}
+          onChange={(e) => setDepartmentForm({ ...departmentForm, description: e.target.value })}
+        />
+        <div className="mt-4 flex justify-end gap-2">
+          <Button variant="ghost" size="sm" onClick={() => { setAddDepartmentOpen(false); setDepartmentError(''); setDepartmentForm({ name: '', description: '' }) }}>
+            Cancel
+          </Button>
+          <Button variant="primary" size="sm" onClick={handleAddDepartment}>
+            Save department
+          </Button>
+        </div>
+      </Dialog>
+
+      <Dialog open={addScheduleOpen} onClose={() => setAddScheduleOpen(false)} title="Add doctor schedule">
+        <SelectField
+          label="Doctor"
+          value={scheduleForm.doctorId}
+          onChange={(e) => setScheduleForm({ ...scheduleForm, doctorId: e.target.value })}
+          error={scheduleError && 'Select a doctor'}
+          required
+          options={[
+            { value: '', label: 'Select doctor...' },
+            ...doctors.map((d: any) => ({ value: d.id, label: d.name })),
+          ]}
+        />
+        <div className="grid grid-cols-3 gap-3 mt-3">
+          <TextField type="number" min="0" max="6" label="Day (0=Sun)" value={String(scheduleForm.dayOfWeek)} onChange={(e) => setScheduleForm({ ...scheduleForm, dayOfWeek: Number(e.target.value) || 0 })} />
+          <TextField type="time" label="Start" value={scheduleForm.startTime} onChange={(e) => setScheduleForm({ ...scheduleForm, startTime: e.target.value })} />
+          <TextField type="time" label="End" value={scheduleForm.endTime} onChange={(e) => setScheduleForm({ ...scheduleForm, endTime: e.target.value })} />
+        </div>
+        <div className="mt-4 flex justify-end gap-2">
+          <Button variant="ghost" size="sm" onClick={() => { setAddScheduleOpen(false); setScheduleError(''); setScheduleForm({ doctorId: '', dayOfWeek: 1, startTime: '09:00', endTime: '17:00' }) }}>
+            Cancel
+          </Button>
+          <Button variant="primary" size="sm" onClick={handleAddSchedule}>
+            Save schedule
+          </Button>
+        </div>
+      </Dialog>
 
       {/* Add doctor dialog */}
       <Dialog open={addDoctorOpen} onClose={() => setAddDoctorOpen(false)} title="Add doctor">
