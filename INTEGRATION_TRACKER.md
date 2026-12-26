@@ -10,7 +10,7 @@
 | INT-005 | Foundation UI primitives | DONE (partial) | Drawer focus-trap a11y fix pushed (`3796911`). Dialog focus trap already present. | Motion primitives additive evaluation. |
 | INT-006 | Industry theme tokens | DONE (slice) | Added `--udbhav-ds-industry-*` additive tokens to `src/design-system/tokens.css` (10 industries + public/premium). No existing token overwritten. | Build/typecheck/lint pass. |
 | INT-007 | Diagnostic Test Master (HC-05) | DONE | `DIAGNOSTIC_TEST_CATALOGUE.json` (167 tests) + `src/industries/clinic/diagnosticCatalogue.seed.ts` + ClinicRoute Diagnostics tab (demo-only). | HC-01/HC-03 next. |
-| INT-008 | Authenticated app shell | TODO | Wrap existing real routes with migrated shell compatible with App.tsx routing. | After foundations stable. |
+| INT-008 | Authenticated app shell | ALREADY_IMPLEMENTED | `src/app/shell/Shell.tsx` + `Sidebar`/`Header` + `WorkspaceProvider` + entitlement gating already exist in `App.tsx`. No duplicate shell needed. | None — preserve; extend only per industry screens. |
 | INT-009 | Dashboard merge | TODO | Real workspace metrics only. | Map to `getDashboard`. |
 | INT-010 | Pharmacy/regulatory gates | BLOCKED_POLICY | Pharmacy UI exists but activation/compliance gated. | No activation; owner/regulatory decision. |
 | INT-011 | Sync/import/hardware/help/legal | BACKEND_REQUIRED / OWNER_DECISION | No fake backends. | Build only after contracts/decisions. |
