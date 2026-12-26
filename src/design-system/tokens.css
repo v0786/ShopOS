@@ -164,6 +164,22 @@
   --udbhav-ds-shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.32);
   --udbhav-ds-shadow-md: 0 10px 28px rgba(0, 0, 0, 0.44);
   --udbhav-ds-shadow-lg: 0 22px 48px rgba(0, 0, 0, 0.56);
+
+  /* Layer C — Adaptive industry accent tokens (additive; never overrides
+     semantic success/warning/error/info/offline/locked tokens). Used by
+     industry dashboard shells, status accents and chart accents. */
+  --udbhav-ds-industry-grocery: #16a34a;      /* lime/emerald */
+  --udbhav-ds-industry-restaurant: #0e7490;   /* turquoise/teal */
+  --udbhav-ds-industry-clinic: #c2410c;       /* peach/coral/rust */
+  --udbhav-ds-industry-pharmacy: #0891b2;     /* mint/cyan/medical blue */
+  --udbhav-ds-industry-salon: #c084fc;        /* champagne/dusty rose/plum */
+  --udbhav-ds-industry-electronics: #4f46e5;  /* indigo/electric blue/violet */
+  --udbhav-ds-industry-finance: #475569;      /* slate/exec navy/muted gold */
+  --udbhav-ds-industry-inventory: #b45309;    /* amber/graphite */
+  --udbhav-ds-industry-admin: #a89a8c;        /* taupe/charcoal */
+  --udbhav-ds-industry-platform: #6d28d9;     /* obsidian/violet */
+  --udbhav-ds-industry-public: #2563eb;       /* sky/electric blue */
+  --udbhav-ds-industry-premium: #c5a572;      /* champagne */
 }
 
 @media (prefers-reduced-motion: reduce) {
