@@ -36,6 +36,7 @@ import {
   type ClinicQueueEntry,
   type ClinicDashboardStats,
 } from './index'
+import { DIAGNOSTIC_TEST_CATALOGUE, DIAGNOSTIC_TEST_CATALOGUE_META } from './diagnosticCatalogue.seed'
 
 function statusBadge(status: string) {
   const tone: 'success' | 'warning' | 'error' | 'info' =
@@ -53,7 +54,8 @@ export function ClinicRoute({ locale }: { locale: Locale }) {
   const store = context?.store
   const role = context?.workspace?.role
 
-  const [tab, setTab] = useState<'dashboard' | 'patients' | 'doctors' | 'visits' | 'prescriptions'>('dashboard')
+  const [tab, setTab] = useState<'dashboard' | 'patients' | 'doctors' | 'visits' | 'prescriptions' | 'diagnostics'>('dashboard')
+  const [diagnosticQuery, setDiagnosticQuery] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [stats, setStats] = useState<ClinicDashboardStats>({
@@ -226,6 +228,9 @@ export function ClinicRoute({ locale }: { locale: Locale }) {
           </Button>
           <Button variant="ghost" size="sm" onClick={() => setTab('prescriptions')}>
             Prescriptions
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => setTab('diagnostics')}>
+            Diagnostics
           </Button>
         </div>
       </div>
@@ -422,6 +427,52 @@ export function ClinicRoute({ locale }: { locale: Locale }) {
           </Button>
         </div>
       </Dialog>
+
+      {tab === 'diagnostics' && (
+        <div className="space-y-3">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <h2 className="text-sm font-semibold" style={{ color: 'var(--udbhav-foreground,#1c1917)' }}>
+                Diagnostic Test Master (Demo Seed)
+              </h2>
+              <p className="text-xs text-[var(--udbhav-foregroundSecondary,#57534e)]">
+                {DIAGNOSTIC_TEST_CATALOGUE_META.count} configurable tests · {DIAGNOSTIC_TEST_CATALOGUE_META.status}. Reference ranges/prep require professional review.
+              </p>
+            </div>
+            <div className="w-full sm:max-w-xs">
+              <TextField
+                label="Search tests"
+                value={diagnosticQuery}
+                onChange={(e) => setDiagnosticQuery(e.target.value)}
+                placeholder="Test name, department, specimen..."
+              />
+            </div>
+          </div>
+          <NotificationBanner
+            tone="warning"
+            title="Demonstration / configuration only"
+            message="DEMONSTRATION — NOT VALID FOR CLINICAL USE. No authoritative clinical reference ranges or preparation instructions are included. Configure and professionally review before any real use."
+          />
+          <DataTable
+            caption="Diagnostic test master"
+            columns={[
+              { key: 'name', header: 'Test', render: (r: any) => (<div className="min-w-[220px]"><div className="font-medium">{r.name}</div><div className="text-xs text-[var(--udbhav-foregroundSecondary,#57534e)]">{r.id}{r.aliases?.length ? ` · ${r.aliases.join(', ')}` : ''}</div></div>) },
+              { key: 'department', header: 'Department', render: (r: any) => r.department },
+              { key: 'specimen', header: 'Specimen', render: (r: any) => r.specimenType },
+              { key: 'format', header: 'Format', render: (r: any) => r.resultFormat },
+              { key: 'tat', header: 'Reporting', render: (r: any) => r.reportingTime },
+              { key: 'review', header: 'Review', render: () => <StatusBadge tone="warning" label="Pending review" /> },
+            ]}
+            rows={DIAGNOSTIC_TEST_CATALOGUE.filter((item) => {
+              const q = diagnosticQuery.trim().toLowerCase()
+              if (!q) return true
+              return [item.id, item.name, item.department, item.category, item.specimenType, ...(item.aliases || [])].join(' ').toLowerCase().includes(q)
+            }).slice(0, 150)}
+            getRowKey={(r: any) => r.id}
+            emptyMessage="No tests match search."
+          />
+        </div>
+      )}
 
       {/* Add doctor dialog */}
       <Dialog open={addDoctorOpen} onClose={() => setAddDoctorOpen(false)} title="Add doctor">
