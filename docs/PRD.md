@@ -304,13 +304,12 @@ src/
 
 This is a boundary guide for incremental development, not a requirement to move existing files in a large refactor. Keep modules typed, lazy-loadable where useful, and independently testable. Use Supabase Storage only for authorized files with appropriate tenant-scoped access. Use Edge Functions, database functions/RPC, or queues only where a trusted server-side boundary or asynchronous processing is needed; never trust a client-side payment status.
 
-## 16. SaaS plans and trials
+## 16. Annual subscription plans and mandatory merchant agreement (2026-12-28)
+Essential ₹1,499 + applicable GST/year, Advance ₹2,599 + applicable GST/year, Enterprise ₹4,999 + applicable GST/year. All annual; no monthly checkout. Previous ₹5,988/year Startup and 10,000-user deferral are superseded for new onboarding; preserve historic agreements, active terms, invoices and plan versions. Trial transition is pending owner decision; do not bypass plan selection, explicit consent and verified activation. Cashfree approved per D-013; retain configurable 15-day grace/read-only/export, verified capture, refunds, tax and settlement policies.
 
-New accounts receive a three-calendar-month free trial. The advertised Startup plan is ₹499 per month equivalent, charged annually upfront at ₹5,988 plus GST calculated using the plan's configured tax treatment. Monthly checkout is not offered. Existing plan versions, subscription rows, and invoice history are retained; other tiers remain available to platform administrators for existing plans and configuration.
+Every merchant selects industry, reviews plan/features/exclusions/pricing/terms/privacy/refund/renewal/hardware disclosures, explicitly accepts versioned terms and completes verified payment before paid operations activate. Feature access is server enforced. Essential includes safe day-one industry operations and applicable mandatory compliance. Exact entitlements and limits require review. Upgrade interest goes to coordinator and in-person consultant; merchant accepts quote/updated agreement and verified payment activates upgrade; configurable commission only after verified eligibility. No employee accepts terms on behalf of merchant.
 
-**Launch scope decision (15 December 2026):** expose the simple trial and Startup subscription flow to first-time business signups. Defer rolling out additional customer-facing billing rules and plan options until ShopOS exceeds 10,000 users. At that point, revisit the broader billing rollout. Existing billing records and already-built billing infrastructure must be preserved while these features are deferred.
-
-The prior request also requires service activation after the owner confirms payment. Subscription payment routing and settlement remain unresolved between Cashfree checkout and direct UPI; do not implement or claim verified payment until the route, merchant settlement destination, and confirmation controls are specified. Subscription enforcement must preserve access to legally required exports and customer-owned records.
+See [operational completeness](OPERATIONAL-COMPLETENESS.md) and [billing](billing.md) for full scope, approved vs pending decisions, and [task ownership](tasks.md) for P06/P12/P13.
 
 ## 17. Implementation roadmap
 
@@ -360,7 +359,7 @@ UBOS is successful when:
 Resolve these before implementing dependent workflows:
 
 - User-facing brand: ShopOS, Universal Business OS, or both.
-- Pricing, limits, add-ons, and how the prior ₹499 annual-billing proposal maps to the four tiers.
+- Exact tier entitlements/limits, trial transition, optional add-ons, quote proration/expiry, downgrade/refund terms, and commission/payout policies remain owner decisions (annual prices approved).
 - Subscription payment route, settlement destination, manual confirmation authority, and renewal rules.
 - Payment, messaging, OTP, hosting, PDF, PWA, and monitoring providers; evaluate Razorpay, Cashfree, and direct UPI against the approved subscription and transaction requirements before selection.
 - Which optional client libraries provide enough value to add, based on the current repository and approved feature work.
@@ -401,3 +400,6 @@ Canonical workstream IDs and dependencies: implementation-plan.md. Historical ph
 | P14 | Integrations and approved offline workflows | Relevant service contracts |
 | P15 | QA, security and performance | Continuous; start test planning immediately |
 | P16 | Deployment and production | Release quality gates and owner approval |
+
+## Owner expansion 2026-12-28 — binding operational scope
+The six industries, merchant-configurable storage/barcode/physical hardware requirements, new annual plans, and separate internal operations portal are specified in [OPERATIONAL-COMPLETENESS.md](OPERATIONAL-COMPLETENESS.md). It supersedes narrower historical scope/pricing descriptions for this expansion; previous code and accepted evidence remain. Audit Q07 first, then deliver the single-owner gap tasks in existing phases; no unapproved hospital, e-pharmacy, production or live provider scope.

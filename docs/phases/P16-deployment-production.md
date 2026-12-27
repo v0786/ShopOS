@@ -24,7 +24,7 @@ Task board [../tasks.md](../tasks.md) is authoritative for actual status and dep
 | Task | Dependencies | What to implement | Required evidence |
 |---|---|---|---|
 | DEP01 | F05,DB01,Z00 | Staging environment and deployment checklist | Isolated test Supabase/Vercel or approved hosting, secrets least privilege, env validation, CI, no production changes |
-| DEP02 | DEP01,Q06,Z00 | Staging release candidate | All migrations applied to staging; end-to-end smoke, backup restore rehearsal, rollback plan, monitoring and error redaction |
+| DEP02 | DEP01,Q06,Q09,Z00 | Staging release candidate | All migrations applied to staging; end-to-end smoke, backup restore rehearsal, rollback plan, monitoring and error redaction |
 | DEP03 | DEP02,Z00 | Owner release approval | Evidence, open limitations, scope, payment/clinic/regulatory/provider decisions and release/rollback readiness reviewed; explicit consent |
 | DEP04 | DEP03,Z00 | Production release and post-release validation | Approved deploy/migrations and verified smoke; monitoring, rollback if required, owner handoff; never force/reset |
 
@@ -59,3 +59,6 @@ Run applicable targeted and actual full checks (`npm run typecheck`, `npm run li
 Work from the single task board. After Z00, start eligible bounded tasks alongside independent phases; at most two implementers and one owner per shared file/migration by default, QA continuous. Parent tasks can split into short child tasks. Share protocol and contract changes; after QA update task/progress/reuse evidence, commit/push main, report blockers and next eligible tasks. No routine phase approval; owner approval remains for source/risk/scope/provider/production decisions where applicable.
 
 Links: [Phase index](README.md), [master plan](../implementation-plan.md), [task board](../tasks.md), [acceptance plan](../implementation/ACCEPTANCE.md), [progress](../implementation/PROGRESS.md).
+
+## 2026-12-28 scope reconstruction
+[Operational completeness](../OPERATIONAL-COMPLETENESS.md) and canonical [task board](../tasks.md) supersede narrower historical descriptions for new scope. Keep historical tasks/evidence; Q07 audits gaps before implementation. DEP02 additionally requires Q09; production only after DEP03 explicit approval. One owner per task/file/migration; use dependency and contract locks before parallel dispatch. Do not duplicate shared engines, claim actual hardware or provider evidence from mocks, or activate regulated/production scope without approval. Exact dependencies/status/acceptance in tasks.md only.

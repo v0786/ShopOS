@@ -1,10 +1,10 @@
 # UDBHAV ShopOS — dependency-driven master implementation plan
 
-**Updated:** 2026-12-23. **Branch:** main. **Baseline:** initial documentation-only state; concurrent commit `5af695d` added package/config scaffolding, not independently tested. 0% accepted implementation progress. The owner-approved 16 workstreams and five launch industry workspaces are retained. The owner now requires Phase 0 (one shared backend) before simultaneous post-foundation phase builds. P00 is a cross-workstream milestone, not a 17th independently implemented workstream. This plan operationalizes the approved scope; it does not add new product features, approve any external code, select payment vendors, or authorize production changes.
+**Updated:** 2026-12-28. **Branch:** main. **Reconstruction baseline:** `739acd7e1abb15e9e58ef5fa57efac65288c232a`; historical implementation evidence remains in the task board. Retain P00–P17; P00 is a shared gate, not a competing workstream. The owner expansion is captured in [OPERATIONAL-COMPLETENESS.md](OPERATIONAL-COMPLETENESS.md). Q07 audits gaps before expansion coding; no production change authorized.
 
 ## 1. Delivery objective and sources of truth
 
-Build one India-first configurable, multi-tenant SaaS: one React/TypeScript/Vite/Tailwind application, one modular backend using Supabase/PostgREST/RPC/Edge Functions as appropriate, one PostgreSQL database with RLS, one auth/role system, one dashboard framework and design system, five business workspaces plus Super Admin.
+Build one India-first configurable, multi-tenant SaaS: one React/TypeScript/Vite/Tailwind application, one modular backend using Supabase/PostgREST/RPC/Edge Functions as appropriate, one PostgreSQL database with RLS, one auth/role system, one dashboard framework and design system, six industry workspaces plus the separate platform internal staff/admin portal.
 
 - Product scope and acceptance: [PRD.md](PRD.md). Architecture and contracts: [ARCHITECTURE.md](ARCHITECTURE.md), [database.md](database.md), [security.md](security.md), [billing.md](billing.md).
 - Design: [design.md](design.md). Rules: [RULES.md](RULES.md). Reuse: [OPEN_SOURCE_REUSE_CATALOG.md](OPEN_SOURCE_REUSE_CATALOG.md) and [implementation/REUSE-EXECUTION.md](implementation/REUSE-EXECUTION.md).
@@ -13,7 +13,7 @@ Build one India-first configurable, multi-tenant SaaS: one React/TypeScript/Vite
 
 Main was documentation-only at the initial plan baseline. Concurrent commit `5af695d` added package.json/lock, TypeScript configs, index.html and .env.example; preserve those changes and verify them in F03; no accepted tests or implementation inferred. The PRD/database/security/billing documents contain historical implementation descriptions and proposed contracts. Treat them as requirements/reuse references, **not current code or deployed-state evidence**. Inspect historical Git commits and local/hosted migration state separately; never reset hosted data. A new checkout now includes partial tooling scaffolding; verify install and actual scripts before accepting it.
 
-Launch scope is groceries/kirana, mobile/electronics, restaurant/cafe, clinic and salon/spa. Broader PRD industries are extension candidates (e.g. grain, general retail, clothing, gym, pharmacy, repair-centre); reuse relevant workflows within the existing approved five only. Do not silently expand scope or activate regulated pharmacy/telemedicine workflows.
+Approved scope includes groceries/kirana, mobile/electronics, restaurant/cafe, clinic, salon/spa and pharmacy (synthetic until regulatory gates). Industry operational completeness, configurable storage/hardware, new annual subscription plans and internal operations are specified in the 2026-12-28 baseline. Other industry extensions, hospital expansion, e-pharmacy and telemedicine are deferred pending approval.
 
 ## 2. Canonical workstreams and delivery targets
 
@@ -33,10 +33,10 @@ Launch scope is groceries/kirana, mobile/electronics, restaurant/cafe, clinic an
 | P10 | Clinic | F02; relevant P05/P06 contracts; privacy/regulatory gate | Patient/doctor appointments and queue, authorized visits/prescriptions, consultation billing; clinical privacy E2E |
 | P11 | Salon and Spa | F02; relevant P05/P06 contracts | Service/staff resources, conflict-safe booking, client history, packages and commissions; E2E |
 | P17 | Pharmacy | F02; relevant P05/P06 contracts; pharmacy regulatory/privacy gate before activation | Medicine catalogue, batches/expiry, prescription capture, regulated sale controls, shared billing; synthetic data only; production activation gated on owner + qualified review |
-| P12 | Super Admin | Tenant, dashboard and entitlement contracts | Separate platform privileges, tenant lifecycle, plan/aggregate admin, audits |
-| P13 | Subscription and payments (E15) | Tenant and payment contracts; provider approval gate | Trial, versioned Startup offer, server entitlements, sandbox verified payment, renewal/grace/expiry/export and activation |
+| P12 | Platform admin/internal operations | Tenant, dashboard and entitlement contracts | Separate platform privileges, merchant lifecycle, scoped CRM/field teams, commissions, finance/HR/support/technical ops, E15 admin UI, audits |
+| P13 | Subscription and payments (E15) | Tenant and payment contracts; provider approval gate | Annual Essential/Advance/Enterprise plan versions, industry entitlements, merchant consent, verified checkout, assisted quotes/upgrades, renewal/grace/expiry/export and activation |
 | P14 | Integrations and approved offline | Relevant service contracts | Print/scan/export, selected test/sandbox messaging/payment adapters, PWA and conflict-safe approved drafts/sync |
-| P15 | QA, security, performance | Continuous, start test strategy now | Independent evidence across five industries, auth/security, finance/stock, subscription, offline and measured performance |
+| P15 | QA, security, performance | Continuous, start test strategy now | Independent evidence across six industries plus internal operations, auth/security, finance/stock, subscription, offline and measured performance |
 | P16 | Deployment and production | Staging prep can start early; release only after quality gates and owner approval | Isolated staging, migration/backup/recovery rehearsal, release decision, deployment smoke and monitoring |
 
 Do not finish an entire workstream simply to unlock an unrelated one. Implement per-task dependencies and approved contracts. No per-phase approval for ordinary in-scope work.
@@ -51,7 +51,7 @@ The IDs below are capability contracts, not 18 deployable applications. Industry
 | E02 Tenants/branches | Organizations, stores, membership context, active workspace | All tenant-owned records scope to org; branch references constrained; switch invalidates cache |
 | E03 Staff/roles | Invites, roles, assignments and deactivation | No role escalation; branch access and staff actions audited |
 | E04 Catalogue | Products, variants, services, units, barcode/SKU, prices | Tenant-scoped uniqueness and units; used by all industry adapters |
-| E05 Inventory | Movements, receiving, reservations as required, stock, batches/serials, transfer/valuation | No unaudited quantity edits; atomic stock changes, exact decimal quantities |
+| E05 Inventory | Movements, receiving, reservations as required, stock, batches/serials, transfer/valuation, configurable location allocations, expiry and recall controls | No unaudited quantity edits; atomic stock changes, exact decimal quantities |
 | E06 POS/sales | Draft/cart and trusted sale posting, sale lines | Server-calculated snapshots, atomic financial/stock/audit writes, retries safe |
 | E07 Invoice/GST | Configurable tax, numbering, source/invoice snapshots, printing/export | Verified rules; no invented rates; immutable issued invoice |
 | E08 Payments/returns | Tender allocations, capture/refund statuses, credits and reversals | Provider verified where required; no double capture/refund; partial allocation reconciles |
@@ -61,7 +61,7 @@ The IDs below are capability contracts, not 18 deployable applications. Industry
 | E12 Scheduling | Service/resource slot availability, reservations and bookings | Transactional collision prevention, tenant and time zone aware |
 | E13 Communication | Templates, notifications and opt-in outbox | Dedupe, retry, opt-out, sandbox until selected provider approved |
 | E14 Reporting | Authorized aggregate and detailed views/export | Branch filters, reconcile totals to source, privacy-safe platform metrics |
-| E15 Subscription | Plan versions, trial, payment/activation, entitlements and lifecycle | Roles separate from plans; server enforcement; expired workspace data retained, required exports preserved |
+| E15 Subscription | Plan versions, industry entitlements, versioned agreements, quote/payment/activation, renewal and lifecycle | Roles separate from plans; server enforcement; expired workspace data retained, required exports preserved |
 | E16 Audit | Actor, time, entity, action and change metadata | Append-only, least privilege, no sensitive secrets in logs |
 | E17 Documents | Tenant-scoped storage metadata/permissions/file lifecycle | Private assets, content validation, signed access and retention decisions |
 | E18 Integration | Provider/adapters, outbox event validation, retry and automation contract | No external provider or AI bypasses authorization, transactions or consent |
@@ -77,7 +77,7 @@ The IDs below are capability contracts, not 18 deployable applications. Industry
 | W0 — kickoff | F02 reuse assessment, F03 tooling, D01 tokens, DB01 schema contracts, Q01 test plan; select at most two implementers at once | Verified source/coverage plan; reproducible local tooling; design/schema contracts; test matrix |
 | W1 — foundation | F04–F06, D02–D04, DB02–DB04, A01–A04, U01/U02; start S01 trial, DEP01 staging design as eligible | Two-tenant auth and branch isolation, real shared shell, CI green |
 | W2 — transaction core | E16/E17, E04, E05, E09/E10, E07A, E06/E08, E11/E14; E12/E13/E18 independently | One real sale + purchase + partial return/payment flow reconciles stock, invoice and cash; appointments reject overlap |
-| W3 — vertical delivery | P07–P11 per-task contracts, U03–U05, P12/P13/P14, continuous P15 | Five complete workflows wired to same engines; onboarding and entitlements rather than separate apps |
+| W3 — vertical delivery | P07–P11/P17 per-task contracts, U03–U05, P12/P13/P14, continuous P15 | Six complete workflows wired to same engines; onboarding and entitlements rather than separate apps |
 | W4 — integrated readiness | Q02–Q06, I05, S06, SA04 and DEP02 | Evidence-backed staging candidate with security, performance, backup and restore checks |
 | W5 — production | DEP03 then DEP04 only after owner approval | Approved release, verified smoke and monitoring, rollback plan and handoff |
 
@@ -109,13 +109,13 @@ Data contracts are recorded in [agent-system/CONTRACTS.md](agent-system/CONTRACT
 | Restaurant recipe quantity/wastage, stock timing, split bill and ticket cancellation | R01/R04 | Product + backend; test contract |
 | Clinic roles, patient consent, clinical records, applicable law and retention; regulated pharmacy only if approved | C01/C03/C05 | Owner + qualified privacy/healthcare review before real records or activation |
 | Salon schedule collision, package redemption/expiry, commissions and refunds | L01/L03 | Owner + product; examples and edge tests |
-| Subscription payment route, merchant settlement, verification/activation authority, tax, grace/renewal | S02/S04 | Owner approval; historical Razorpay adapter vs unresolved Cashfree/direct UPI; do not select or charge by assumption |
+| Subscription payment route, merchant settlement, verification/activation authority, tax, grace/renewal | S02/S04 | Cashfree D-013 approved; sandbox/hosted verification and tax/settlement conditions still required; no real charge or provider assumption |
 | Messaging/OTP provider, template/consent, printer/scanner, offline conflict semantics, permitted transaction list | I01/I02/I04 | Product + architect; sandbox and hardware evidence |
 | Retention/deletion/export, recovery objectives, production hosting/monitoring and release | E17/DEP02–04 | Owner + security/DevOps; verified recovery decision |
 
 Record decisions in agent-system/DECISIONS.md or relevant product docs with approver and date; blockers in BLOCKERS.md. Continue unrelated tasks; unresolved decisions block only affected production behavior, not independent planning/testing.
 
-Existing launch pricing policy is retained: three calendar-month free trial; Startup ₹499/month equivalent, annual upfront ₹5,988 plus configured GST; no monthly checkout, broader customer-facing billing options deferred until the documented 10,000-user threshold. Historical billing descriptions are not implemented or live on `main`. Provider, settlement and current tax treatment remain explicit decision gates. Do not implement automatic verified capture with direct UPI frontend assertions.
+Current approved annual prices: Essential ₹1,499, Advance ₹2,599, Enterprise ₹4,999 plus applicable GST. Prior Startup price and 10,000-user trigger superseded for new merchants; historical commitments remain. Mandatory plan comparison/versioned terms acceptance/verified payment; consultant-assisted upgrades only. Cashfree D-013 retained; trial transition, proration, expiry treatment, entitlements and limits, commission and other detailed commercial policies pending. No direct UPI/client-only verified capture.
 
 ## 7. Team operating procedure
 
@@ -130,3 +130,6 @@ Use [implementation/ACCEPTANCE.md](implementation/ACCEPTANCE.md) to prove workin
 Task board has 91 parent tasks (including Z00): one historical catalogue documentation item completed, 90 remaining delivery tasks as of this plan, plus 6 P17 Pharmacy extension tasks (PH01–PH06) for a total of 96 planned delivery parents. No implementation claimed. Progress is verified DONE delivery parent tasks / 90 planned delivery parents, excluding F01 and separately tracked child tasks; denominator changes must be documented. Also report independent workstream integrated exits /16 and release status; a planning task contributes to task delivery count, not proof of a working application. No percentage inferred from lines of code, cloned repos or untested UI. Pharmacy production activation remains disabled until applicable licensing and compliance requirements are verified; synthetic data only for development and testing.
 
 Release starts with an isolated staging project using synthetic fixtures. Production deployment, live provider setup, destructive/schema-risk operations, real patient records and release approval are separate explicit gates. Preserve data; back up and verify restore, use additive migrations, record rollback/recovery steps and smoke tests. Do not claim any deployment without evidence.
+
+## 9. Owner-approved 2026-12-28 task reconstruction
+See the detailed [requirements/audit baseline](OPERATIONAL-COMPLETENESS.md) and canonical [task board](tasks.md). All P00–P17 considered; historical task IDs and evidence preserved. P01/P00 and P16 gain no duplicate implementation parent: reuse existing tooling/foundation and require Q09 before DEP02. P02–P06 shared contracts; P07–P11/P17 industry adaptations consume them; P12 internal operations/commission uses E15 event/read models; P13 owns commercial transactions and consent; P14 owns adapters; P15 Q07/Q08/Q09 owns evidence. Existing hardening workstreams remain cross-cutting and Q09 reconciles by reference. No reimplementation of a verified capability. Scheduler task dependencies (not phase numbers) decide parallel starts; max two implementers globally, one writer per file/migration, actual agent assignment at dispatch; QA independent. Gate production on actual device/provider/regulatory evidence plus owner approval.

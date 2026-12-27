@@ -1,4 +1,4 @@
-# P12 — Platform Super Admin
+# P12 — Platform Super Admin and Internal Operations
 
 **Status:** planned; no implementation claimed by this document.  
 **Planned owner roles:** BE / FE / Security; orchestrator assigns actual available agents, independent QA verifies.  
@@ -59,3 +59,6 @@ Run applicable targeted and actual full checks (`npm run typecheck`, `npm run li
 Work from the single task board. After Z00, start eligible bounded tasks alongside independent phases; at most two implementers and one owner per shared file/migration by default, QA continuous. Parent tasks can split into short child tasks. Share protocol and contract changes; after QA update task/progress/reuse evidence, commit/push main, report blockers and next eligible tasks. No routine phase approval; owner approval remains for source/risk/scope/provider/production decisions where applicable.
 
 Links: [Phase index](README.md), [master plan](../implementation-plan.md), [task board](../tasks.md), [acceptance plan](../implementation/ACCEPTANCE.md), [progress](../implementation/PROGRESS.md).
+
+## 2026-12-28 scope reconstruction
+[Operational completeness](../OPERATIONAL-COMPLETENESS.md) and canonical [task board](../tasks.md) supersede narrower historical descriptions for new scope. Keep historical tasks/evidence; Q07 audits gaps before implementation. SA05 (BE+FE): Internal operations shell and founder overview; SA06 (BE+FE): Merchant administration and scoped support timeline; SA07 (BE+FE): Internal organization, staff, territories and field calendar; SA08 (BE+FE): Sales CRM, coordinator and lead assignment; SA09 (FE+BE): Executive mobile field workflow; SA10 (FE+BE): Consultant mobile workflow and quotation proposal; SA11 (BE+FE): Commission and incentive ledger; SA12 (BE+FE): Platform subscription finance and admin console; SA13 (BE+FE): Customer support desk and internal knowledge base; SA14 (BE+FE): Technical operations and compliance console; SA15 (QA): Internal operations end-to-end acceptance. One owner per task/file/migration; use dependency and contract locks before parallel dispatch. Do not duplicate shared engines, claim actual hardware or provider evidence from mocks, or activate regulated/production scope without approval. Exact dependencies/status/acceptance in tasks.md only.

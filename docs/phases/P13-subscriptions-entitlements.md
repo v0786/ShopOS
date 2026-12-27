@@ -6,16 +6,16 @@
 
 ## 1. Purpose and boundary
 
-Deliver E15 centrally. Phase 0 implements trial/plan/entitlement foundation; subscription checkout and lifecycle follow Z00.
+Deliver E15 centrally. Historical S01–S06 implemented the legacy offer; new S07–S12 implement D-017 without invalidating history.
 
 **One shared backend architecture:** all phases reuse the E01–E18 services, PostgreSQL/RLS, auth/tenant and typed contracts, design tokens and registry. No duplicate shared logic. Industry-specific records remain bounded to their domain and reference shared IDs. [P00](P00-shared-backend.md) is the shared-backend gate Z00; do not rebuild its completed work. Phase 0 task IDs in this phase: S01, S03. Remaining/post-foundation task IDs: S02, S04, S05, S06.
 
 ## 2. What to do and how to build
 
-1. Implement three calendar-month trial per new workspace, versioned Startup annual price ₹5,988 pre-tax (₹499/month equivalent), server entitlements and separate roles.
-2. Confirm owner-approved payment route and settlement/activation controls, configured GST, renewal/grace/refund decisions; historical Razorpay vs Cashfree/direct UPI unresolved.
+1. Implement new versioned Essential ₹1,499, Advance ₹2,599, Enterprise ₹4,999 annually plus GST; mandatory merchant plan/terms consent and payment; preserve legacy commitments; trial transition pending.
+2. Confirm owner-approved payment route and settlement/activation controls, configured GST, renewal/grace/refund decisions; Cashfree approved by D-013, staging verification required.
 3. Implement selected test/sandbox provider server-calculated order and verification, signature validation, idempotency, mismatch/pending/capture and manual confirmation only with verified evidence.
-4. Implement annual subscription invoicing, expiry/grace/renewal/refunds, preserve business data/required exports, owner logo prompt after activation; defer extra customer-facing plans until approved threshold.
+4. Implement annual subscription invoicing, expiry/grace/renewal/refunds, preserve business data/required exports, owner logo prompt after activation; publish only D-017 approved tiers after entitlement/policy and acceptance gates.
 
 ## 3. Task breakdown and acceptance
 
@@ -52,7 +52,7 @@ Follow [catalogue](../OPEN_SOURCE_REUSE_CATALOG.md) and [reuse execution plan](.
 
 ## 7. QA and definition of done
 
-Trial boundary and annual price; successful sandbox, failed/pending, duplicate event, mismatched amount/tenant, unauthorized activation, expiry/export and renewal.
+Legacy trial boundary, new plan and consent boundary; successful sandbox, failed/pending, duplicate event, mismatched amount/tenant, unauthorized activation, expiry/export and renewal.
 
 Run applicable targeted and actual full checks (`npm run typecheck`, `npm run lint`, `npm test`, `npm run build` when tooling supplies them; integration/E2E per QA plan). Backend-only Phase 0 slices may be tested via real RPC/API and synthetic fixtures, not require industry UI. For final industry/fe flows, prove real UI → trusted service → database behavior. Independent QA records exact commands, environment, outcome and reproduction, fixes retested; critical security/data/financial defects block closure. All phase tasks exit on evidence; explicit deferral needs owner approved scope adjustment.
 
@@ -61,3 +61,6 @@ Run applicable targeted and actual full checks (`npm run typecheck`, `npm run li
 Work from the single task board. After Z00, start eligible bounded tasks alongside independent phases; at most two implementers and one owner per shared file/migration by default, QA continuous. Parent tasks can split into short child tasks. Share protocol and contract changes; after QA update task/progress/reuse evidence, commit/push main, report blockers and next eligible tasks. No routine phase approval; owner approval remains for source/risk/scope/provider/production decisions where applicable.
 
 Links: [Phase index](README.md), [master plan](../implementation-plan.md), [task board](../tasks.md), [acceptance plan](../implementation/ACCEPTANCE.md), [progress](../implementation/PROGRESS.md).
+
+## 2026-12-28 scope reconstruction
+[Operational completeness](../OPERATIONAL-COMPLETENESS.md) and canonical [task board](../tasks.md) supersede narrower historical descriptions for new scope. Keep historical tasks/evidence; Q07 audits gaps before implementation. S07 (BE): New annual plan versions and industry entitlement registry; S08 (BE): Versioned merchant disclosures and mandatory acceptance; S09 (BE): Annual verified payment, activation and renewal transition; S10 (BE): Consultant-led quotation and upgrade transaction; S11 (BE): Subscription inquiry and plan read-model contract; S12 (QA): Subscription and consent end-to-end acceptance. One owner per task/file/migration; use dependency and contract locks before parallel dispatch. Do not duplicate shared engines, claim actual hardware or provider evidence from mocks, or activate regulated/production scope without approval. Exact dependencies/status/acceptance in tasks.md only.

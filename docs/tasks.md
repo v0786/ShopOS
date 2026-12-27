@@ -1,8 +1,8 @@
 # ShopOS dependency-driven execution board
 
-**2026-12-24 · 53/96 delivery tasks marked DONE.** Phase 0 shared backend gate Z00 passed (`6f3c111`). Count includes U01–U05 and excludes the F01 historical catalogue. P02 Design system (D01–D04), P06 Dashboard and onboarding (U01–U05), P08 Mobile & Electronics (M01–M04) and P12 Super Admin (SA01–SA04) are complete. This session added G01, R01, C01, PH01 and I02 (owner decisions D-013…D-016 recorded 2026-12-24). See [progress](implementation/PROGRESS.md) for scope and verification.
+**2026-12-28 · 91/144 delivery parents historically marked DONE; 53 not DONE.** Existing 96 delivery parents retain their recorded evidence and status (91 DONE, 5 unfinished). 48 expansion parents below are TODO pending Q07 gap audit; no newly verified implementation. F01 historical catalogue excluded. Z00 remains DONE. Read [operational completeness](OPERATIONAL-COMPLETENESS.md) for the binding new scope and detailed component requirements. Historical snapshots in earlier sections are not current metrics.
 
-P17 Pharmacy (PH01–PH06) is an approved extension candidate. Adding it brings planned delivery parents to 96 (90 + 6). Pharmacy production activation remains disabled until applicable licensing and compliance requirements are verified; synthetic data only for development and testing. See [docs/PHARMACY_MODULE.md](PHARMACY_MODULE.md) and [phases/P17-pharmacy.md](phases/P17-pharmacy.md).
+P17 Pharmacy (PH01–PH06) retains its historical accepted synthetic scope; PH07–PH09 extend required operational completeness. Pharmacy production activation remains disabled until applicable licensing and compliance requirements are verified; synthetic data only for development and testing. See [docs/PHARMACY_MODULE.md](PHARMACY_MODULE.md) and [phases/P17-pharmacy.md](phases/P17-pharmacy.md).
 
 Canonical roadmap: [implementation-plan.md](implementation-plan.md). [Phase playbooks](phases/README.md). Phase 0 shared backend gate Z00 before post-foundation implementations. Reuse: [implementation/REUSE-EXECUTION.md](implementation/REUSE-EXECUTION.md). Acceptance: [implementation/ACCEPTANCE.md](implementation/ACCEPTANCE.md). Existing task IDs F01, D01, DB01, Q01, A01, U01 are retained; broad Pxx-01 and O01 are superseded by the detailed rows below (onboarding is U03).
 
@@ -12,7 +12,7 @@ Each task has a planned owner role and acceptance condition; before implementati
 
 ## Owner-approved easiest-ready scheduling (2026-12-24)
 
-Ranked snapshot: 44 remaining parents (52/96 DONE, 6 IN_PROGRESS, 38 TODO). Recheck actual status before dispatch. This is a priority overlay, not a replacement task board.
+Historical ranked snapshot (not the live count): 44 remaining parents (52/96 DONE, 6 IN_PROGRESS, 38 TODO). Recheck actual status before dispatch. This is a priority overlay, not a replacement task board.
 
 | Difficulty | Ranked IDs (left to right) |
 |---|---|
@@ -27,6 +27,13 @@ Select the easiest eligible unfinished task. Canonical dependencies, contracts, 
 Assign up to two independent frontend/backend implementers while QA validates prior integrated work. Begin with eligible grocery verification and mobile/salon/restaurant tasks. Orchestrator prepares provider, compliance and staging decisions in parallel; AI cannot grant owner or regulatory approval. Continue independent work when blocked. Reuse shared engines and existing handoff records; avoid repeated full scans.
 
 Every completed task requires independent QA, required regression, docs and agent memory updates, commit and push main, remote verification, then DONE and dependent-task unlock. No force pushes or false completion. The UDBHAV.AI expansion roadmap remains DEFERRED until existing phases finish and owner explicitly activates it.
+
+## 2026-12-28 reconstruction and parallel scheduling
+- First dispatch Q07 (ORCH + QA, audit only) against current main; preserve old evidence, audit each catalogue component and map only actual gaps to the single existing/extension owner. Q07 is a prerequisite for new implementation; existing unrelated unfinished tasks may continue.
+- The new rows append to the original phase IDs rather than creating new phases or duplicate trackers. Planned role appears in the scope; assign real available worker and precise files/migration lock at dispatch. New statuses TODO are planning, not assertions of missing implementation. S07–S12 supersede commercial assumptions of historical S01–S06 for future onboarding without invalidating immutable records.
+- Use audit → shared contract/engine/identity and new commercial policy → parallel industry/UI/internal branches → integrated QA. Choose easiest eligible task without starving gates. Q08/Q09 are expanded acceptance; existing Q04/Q05/Q06 preserve their earlier scope and evidence. DEP02 requires Q09 before release candidate; DEP03 remains explicit owner approval.
+- P12 owns internal operations and commission; P13 owns E15 plan/policy/verified payment/quotation state; P06 merchant UX; P14 device I/O; P05 stock/location truth. No duplicate backend, table, role or device engine. Independent hardening items remain in their existing tracker, cross-linked by Q09, not duplicated as delivery parents.
+- Max two concurrent implementers total, one file/migration owner, independent QA, no parallel edits to shared paths. Split stable child IDs only as needed; complete → QA → docs/memory → commit/push main → verify remote before marking DONE. Keep actual agent/contract/paths and evidence in the execution record.
 
 ## P00 — One shared backend gate (cross-workstream, counted once)
 
@@ -59,6 +66,7 @@ Planned ownership: UX / FE. QA is independent.
 | D02 | D01,F03,Z00 | Shared UI primitives | `src/shared/ui/` (Button, TextField, SelectField, Dialog, DataTable, Tabs, StatusBadge, NotificationBanner) wired to `--udbhav-*` tokens; `src/shared/ui/ui.test.tsx` (8/8 jsdom tests pass: loading/double-submit guard, aria-invalid/describedby, Dialog Escape, DataTable empty/rows, Tabs ArrowRight keyboard nav, non-color status badges). | DONE |
 | D03 | D02,Z00 | Workflow patterns and localization | `src/shared/i18n/` (`en`/`hi`/`mr` dictionary + INR/qty/IST formatters) & `src/shared/patterns/` (StatePanel loading/empty/error/offline/permissionDenied, form validation, F2/F8/Escape POS shortcuts & touch quick amounts); `src/shared/patterns/patterns.test.tsx` (6/6 tests pass). | DONE |
 | D04 | D03,Z00 | Shared dashboard, POS and form accessibility review | [D04 review](implementation/D04.md) covers keyboard, accessible names, phone/tablet/desktop layouts and light/dark contrast. | DONE |
+| D05 | Q07,D04 | [FE] Shared inner components and responsive design gaps | Reusable storage picker, barcode/print states, forms/tables/drawers, admin/field mobile shell primitives, EN/HI/MR, keyboard/focus, reduced motion, matching industry tokens | TODO |
 
 ## P03 — Data architecture
 
@@ -70,6 +78,7 @@ Planned ownership: BE / Architect. QA is independent.
 | DB02 | DB01,F04 | Tenant/branch foundation migrations | phase1_foundation_and_multitenancy.sql applied in F04 covers all acceptance: profiles, organizations, memberships, stores, store_assignments, platform_admins; composite FK containment; RLS default-deny; helper functions (is_active_member, has_org_role, has_store_access, is_platform_admin); create_organization_with_store RPC. Rollback plan documented in migration header. | DONE |
 | DB03 | DB02 | Shared transaction and audit infrastructure | 20261223000001_shared_transaction_audit_infrastructure.sql creates stock_movements (auditable ledger with movement_type/source_type/actor_id), audit_events (append-only actor/action/entity log), with_advisory_lock and record_audit_event trusted RPC helpers, RLS default-deny, least-privilege grants. Verified in PGlite test (applies after phase1 + business records). | DONE |
 | DB04 | DB03,Q01 | Database compatibility/index/test fixtures | seed two unrelated tenants and multiple branches; exercise denied access, indexing and clean migration path. Verified: 6 foundation tables exist, indexes on tenant/branch lookup columns present, RLS isolation between two tenants confirmed (23 tests pass across DB03+DB04+A02). | DONE |
+| DB05 | Q07,DB04 | [ARCH+BE] Additive schema/RLS contract and migration coordination | Review table/domain ownership for storage, consent, subscriptions, platform CRM/commission; reserve migrations/IDs; two tenants, no destructive migration or duplicate table | TODO |
 
 ## P04 — Auth, tenancy and staff
 
@@ -81,6 +90,7 @@ Planned ownership: BE / FE. QA is independent.
 | A02 | A01,DB02 | E02 workspace + branch creation/switching | create_organization_with_store RPC verified: creates org, owner membership, store, assignment atomically; rejects duplicate slug atomically (no partial org). | DONE |
 | A03 | A02 | E03 staff, roles and branch permissions | Verified in PGlite tests: staff denied membership creation (least privilege), owner can deactivate membership, deactivated membership denied all access, staff restricted to assigned stores only, staff denied unassigned branch store, P12 replaces implicit platform reads with a scoped workspace summary. | DONE |
 | A04 | A03,DB04 | Authorization integration gate | Verified in PGlite tests: two-tenant org isolation, multi-branch store isolation, cross-tenant store read/insert denial, role-based access (owner/admin/staff/deactivated/unregistered), composite FK containment. Route guards are UX only; API and RLS enforce access. | DONE |
+| A05 | Q07,A04,DB05 | [BE+SEC] Internal staff identity and permissions boundary | Invite/offboard platform staff, separate platform grants/scopes from merchant memberships, explicit least privilege and negative RLS tests; no automatic merchant-data access | TODO |
 
 ## P05 — Shared business engines E04–E18
 
@@ -108,6 +118,10 @@ Planned ownership: BE / FE (one engine owner). QA is independent.
 | E14 | E11,E05B | Reporting and analytics | Migration 20261227000006 (get_finance_reconciliation, get_collections_report) + src/modules/reports/service.ts. Exact reconciliation with source rows & cogs_basis label verified in PGlite. | DONE |
 | E18 | E13,DB03 | Integration and automation boundaries | Migration 20261227000006 (integration_adapters, integration_events, record_integration_event) + src/modules/integrations/service.ts (constant-time HMAC-SHA256 verifier, sandbox only). Verified in PGlite + unit tests. | DONE |
 | EQA | E07B,E08B,E09B,E11,E12,E14,E17,E18 | Shared engine integration | src/modules/phase0.integration.test.ts exercises E01–E18 across two tenants/multiple branches (6/6 integration tests passing in PGlite). | DONE |
+| E04C | Q07,E04,DB05 | [BE+FE] Catalogue, units and barcode identity gaps | Tenant-scoped manufacturer/internal aliases, collision handling, fractional and pack conversions; scan lookup and immutable product/batch identity | TODO |
+| E05C | Q07,E05B,E04C,DB05 | [BE+FE] Configurable storage location hierarchy and stock allocation | Merchant-defined branch/zone/aisle/rack/shelf/bin and location labels, batch/serial qty at location, transfer/quarantine/count/picking and reconciliation to E05; no duplicate stock ledger | TODO |
+| E05D | E05C,E10 | [BE+FE] Stock lot lifecycle and replenishment gaps | FIFO/FEFO, expiry alerts, supplier return and recall/quarantine, min/max stock, stocktakes and audit; cold storage conditions are configurable | TODO |
+| EOPS1 | Q07,E09B,E11,E14,DB05 | [BE+FE] Shared merchant operations gap closure | Audit and close gaps in branch transfers, credit limits, cash register, supplier schemes, payment/returns, reports, authorized imports/exports, consent-safe loyalty/orders and automation; reuse E04–E18; split by contract | TODO |
 
 ## P06 — Dashboard and onboarding
 
@@ -120,6 +134,8 @@ Planned ownership: FE / BE. QA is independent.
 | U03 | U02,A03,D03,S01,Z00 | Industry configuration and onboarding | `src/app/routes/onboarding.tsx` — industry selection, module enablement, business details + GST settings, atomic workspace provisioning via create_organization_with_store (E02). Integrated into app shell at /onboarding. | DONE |
 | U04 | U02,D03,E14,Z00 | Configurable dashboards and global search | `supabase/migrations/20261229000001_workspace_dashboard.sql` (`workspace_dashboard`, `workspace_modules`), `src/modules/workspace/index.ts`, `src/app/routes/dashboard.tsx`; branch/IST-day filters (`1`/`7`/`30`), role & live entitlement scoping, literal `strpos` search, clinic CRM privacy; `workspace.test.ts` (11/11), `workspace.integration.test.tsx` (6/6), `accessibility.test.tsx` (4/4). | DONE |
 | U05 | U03,U04,S01,A04,Z00 | Onboarding/dashboard integrated gate | `provision_workspace` & `list_workspaces` (`20261229000001_workspace_dashboard.sql`), `src/app/routes/onboarding.tsx`, `src/app/providers/workspace-provider.tsx`; 5-industry module dependencies, atomic GST/slug rollback, 3-month E15 trial, stale hint/forged right rejection; isolated clean P06 `typecheck`, `lint` (0 errors, 5 warnings), `build` (17/17 files, 212/212 tests). | DONE |
+| U06 | Q07,U05,D05,S07,S08,S09 | [FE] Mandatory merchant signup and plan/terms review | Industry/business verification and annual comparison, included/excluded entitlements, tax/total, privacy/refund/renewal/hardware disclosures; unchecked explicit consent; checkout/pending state, no direct URL bypass | TODO |
+| U07 | U06,S09,S11,SA08,S10 | [FE] Merchant subscription and upgrade-interest workspace | Current plan/expiry, locked-feature explanation, interest request and dedupe, consultation status, assigned representative, visit, quotation and merchant acceptance; no self-service upgrade charge | TODO |
 
 ## P07 — Grocery and Kirana
 
@@ -131,6 +147,8 @@ Planned ownership: BE / FE. QA is independent.
 | G02 | G01,E06B,E07B,Z00 | Grocery billing and counter UX | Fast barcode/weight cart, mixed/partial payment, receipt, atomic stock and tax; touch/keyboard | DONE |
 | G03 | G02,E08B,E10,E14,Z00 | Grocery receiving, returns and reports | Partial weight refund, supplier receipts, expiry alerts and branch reports; no duplicate stock engine | DONE |
 | G04 | G03,U05,Z00 | Grocery end-to-end acceptance | Receive 10 kg, sell fractional quantity, reverse part and reconcile stock/invoice/allocations; branch isolation | DONE |
+| G05 | Q07,G04,E04C,E05D,I06,I07,D05 | [BE+FE] Grocery full counter and stock workflow gap closure | Loose weight and repacking/labels, storage, batch/expiry, POS/scale, credit/wholesale/promos, purchasing, returns/wastage, local delivery/repeat orders; stock and cash reconcile | TODO |
+| G06 | G05,EOPS1 | [QA] Grocery extended acceptance | Receive bulk, split/repack, label/locate, weigh/scan, sell, return, customer credit and reconcile; real APIs and device evidence | TODO |
 
 ## P08 — Mobile and Electronics
 
@@ -142,6 +160,8 @@ Planned ownership: BE / FE. QA is independent.
 | M02 | M01,E06B,E07B,E08B,Z00 | Device billing, returns and warranty | Atomic serial reservation/sale/return, warranty history and invoice; duplicate IMEI rejected. `post_mobile_command` (product/supplier/customer/purchase/sale/confirm/return) with advisory-locked idempotency, cash record-then-confirm separation, manager-only confirm, warranty preserved across return/resale, whole-piece and identifier-type enforcement. Verified by `src/data/mobileAcceptance.test.ts` (9/9). | DONE |
 | M03 | M01,E09,E17,E10,Z00 | Repair and service lifecycle | Job cards, estimate/approval, status, technician, spare parts, secure customer history; scope per PRD (D-012). Migration `20261229000003_mobile_repairs.sql`: mobile_repair_jobs/events (append-only), state machine received→estimated→approved→in_progress→ready→delivered/cancelled, technician eligibility, customer-approved estimate before work, whole-piece spare parts via audited stock adjustment, private file attachments, open-job return lock. `get_mobile_repairs`/`post_mobile_repair` RPCs. Verified by `src/data/mobileRepairs.test.ts` (5/5). | DONE |
 | M04 | M02,M03,E14,U05,Z00 | Mobile/electronics integrated acceptance | Purchase serialized device, sell once, return/warranty or repair with audit and tenant isolation. `src/data/mobileAcceptance.test.ts` 9/9 in PGlite: per-org IMEI/serial scope, purchase rollback/replay, reservation and tender rejection, E14 report reconciliation (gross/net/refunds/stock value/supplier dues), warranty preservation, cash confirmation, repair-return lock, branch/industry/module/entitlement denial matrix, standalone tracked-receipt blocking. Full suite 235/235, typecheck, lint clean. | DONE |
+| M05 | Q07,M04,E04C,E05C,I06,I07,D05 | [BE+FE] Electronics full sales/service gap closure | Variants/IMEI/serial, barcode/storage, finance reference, exchange/used/refurbished, warranty/repair quote approval, parts and technician lifecycle; no credential collection | TODO |
+| M06 | M05,EOPS1 | [QA] Electronics extended acceptance | Receive serial/scan/store, sale, verified return, inspection, job quote/customer approval, approved parts consumption, handover and warranty/refund reconciliation | TODO |
 
 ## P09 — Restaurant and Cafe
 
@@ -154,6 +174,8 @@ Planned ownership: BE / FE. QA is independent.
 | R03 | R02,E18,Z00 | KOT/KDS and kitchen workflow | Unique ticket, routing, kitchen prep state and cancel/reprint semantics; dedupe and status transitions | DONE |
 | R04 | R03,E06B,E07B,E08B,Z00 | Split bills, settlement and stock | Split by items/amount or approved rule; recipe stock depletion, wastage and reversals; reconcile tender/tax | DONE |
 | R05 | R04,E14,U05,Z00 | Restaurant integrated acceptance | Table order → KOT → KDS → bill split → paid/close; ingredient movements once; cancellations and takeaway | DONE |
+| R06 | Q07,R05,E05D,EOPS1,D05,I08 | [BE+FE] Restaurant and cafe front-of-house and KDS gap closure | Menus/modifiers, tables/floors/waitlist/reservations, QR/takeaway/delivery, captain/waiter/chef/owner KDS, stations/courses, split/merge, recipe/BOM/yield/cost/waste, availability | TODO |
+| R07 | R06 | [QA] Restaurant extended acceptance | Order across stations, modify/cancel under permissions, chef/owner KDS, course/table moves, bill split, ingredient/waste and cash reconcile | TODO |
 
 ## P10 — Clinic
 
@@ -166,6 +188,10 @@ Planned ownership: BE / FE / Security. QA is independent.
 | C03 | C02,E17,Z00 | Visit history and prescription records | Authorized clinician-authored records, no automated medical advice or prescription; access audit and signed/immutable records as approved | DONE |
 | C04 | C02,E06B,E07B,E08B,Z00 | Consultation billing | Consultation service invoice, payments/refunds, privacy-preserving billing data | DONE |
 | C05 | C03,C04,E14,U05,Z00 | Clinic integrated acceptance | Register, schedule, queue, clinician record, bill and permitted export; denied reception/cross-tenant sensitive access; activation only after privacy gate | DONE |
+| C06 | Q07,C05,DB05,D05 | [BE+FE] Clinic and healthcare demo-to-real gap audit and integration | Map /healthcare HC-01/02/03/05/07/08/11/12 and existing C tasks; real patient/OPD/queue/vitals/EMR/consent/prescription APIs, no localStorage real patient data or auto-diagnosis | TODO |
+| C07 | C06,E17,E12 | [BE+FE] Clinic diagnostic workflows and validated catalogue | Review 155-test demo seed; clinician orders, specimen, collection, lab result/upload/references, referral/radiology tracking and patient privacy; authorized qualified review before real use | TODO |
+| C08 | C07,EOPS1,PH07 | [BE+FE] Clinic billing, followups and pharmacy referral boundary | Consultations/procedures/tests, partial payments/outstanding, referrals/vaccines/followups/medical certificate and optional handoff via consent; clinical data minimized | TODO |
+| C09 | C08 | [QA] Clinic extended acceptance | Synthetic patient check-in, authorized clinical encounter, lab order/sample/result, referral, billing and denied-access tests; explicit clinic production gate | TODO |
 
 ## P11 — Salon and Spa
 
@@ -177,6 +203,8 @@ Planned ownership: BE / FE. QA is independent.
 | L02 | L01,E09,E13,Z00 | Customer history and reminders | Permission-aware client/service history, opt-in reminders, no leaked contact details | DONE |
 | L03 | L01,E06B,E07B,E08B,E11,Z00 | Service billing, package and commission rules | Membership/package redemption, commission calculation under approved terms, refunds and ledger reconciliation | DONE |
 | L04 | L02,L03,E14,U05,Z00 | Salon integrated acceptance | Book, prevent duplicate slot, reschedule, complete service, redeem package or bill, commission and reports — branch/industry/module/entitlement denial matrix, standalone tracked-receipt blocking | DONE |
+| L05 | Q07,L04,E05D,EOPS1,D05 | [BE+FE] Salon full service, resource and retail gap closure | Calendar/chairs/cabins, consultation/consent, retail/consumables, packages/membership/vouchers/wallet, tips and commission rules, cancellation and reminders | TODO |
+| L06 | L05 | [QA] Salon extended acceptance | Booking conflict, resource/staff assignment, retail/service invoice, package/voucher partial redemption and approved commission/refund reconciliation | TODO |
 
 ## P12 — Platform Super Admin
 
@@ -188,6 +216,17 @@ Planned ownership: BE / FE / Security. QA is independent.
 | SA02 | SA01,U02,Z00 | Workspace lifecycle, support and module registry | List/filter tenants, lifecycle status, configuration/diagnostics and authorized support; no unrestricted data mutation | DONE |
 | SA03 | SA01,S01,E14,Z00 | Subscription admin and aggregate metrics | Versioned plans, permitted activation/reconciliation, platform metrics without unauthorized customer disclosure | DONE |
 | SA04 | SA02,SA03,Z00 | Super Admin acceptance | Admin vs owner negative cases, audit, tenant privacy, activation and disabling behavior | DONE |
+| SA05 | Q07,SA04,A05,D05 | [BE+FE] Internal operations shell and founder overview | Separate internal route/auth guard and navigation; scoped platform roles, aggregate registrations/subscriptions/ARR/collections/renewal/churn/territory without sensitive tenant records | TODO |
+| SA06 | SA05 | [BE+FE] Merchant administration and scoped support timeline | Verification, status, plan/payment/invoice/agreement pointers, assigned representative and notes, audit; time-limited approval for exceptional support access | TODO |
+| SA07 | SA05,E12 | [BE+FE] Internal organization, staff, territories and field calendar | Founder/ops/regional/area/coordinator/executive/consultant/finance/HR/support/tech/compliance, reporting hierarchy/PIN territories, attendance/leave/expenses/training and role-based targets; avoid merchant staff reuse as identity | TODO |
+| SA08 | SA06,SA07,S11 | [BE+FE] Sales CRM, coordinator and lead assignment | New acquisition/upgrade interest, dedupe, assignment/availability, appointments, reminders, followups/escalation, state history; scoped read model links to E15 | TODO |
+| SA09 | SA08 | [FE+BE] Executive mobile field workflow | Assigned leads, create/qualify, visit/check-in/out, demo, assisted onboarding, followups, activity/expense/target and incentive views; never accept terms or mark payment | TODO |
+| SA10 | SA08,S10 | [FE+BE] Consultant mobile workflow and quotation proposal | Assigned visits, assessment/gaps, demo/recommendation, proposal forwarded to S10 for verified pricing, visit report, quote status and incentive view; offline drafts only | TODO |
+| SA11 | S10,SA09,SA10,E16 | [BE+FE] Commission and incentive ledger | Configurable rules; no assumed rate; payment event attribution, unique commission, pending/eligibility/manager+finance approval/payable/paid/reversed, refund reversal and payout reconciliation | TODO |
+| SA12 | SA06,S09,SA11 | [BE+FE] Platform subscription finance and admin console | Plan/policy admin UI calls E15; collections, settlement/reconciliation, refunds/credit notes authorization, expense review, commission payout and platform P&L; no duplicate E15 transactions | TODO |
+| SA13 | SA06,SA07 | [BE+FE] Customer support desk and internal knowledge base | Tickets, queues, priority/SLA, assignment/communication, hardware and billing help, bug/feature escalation, training, satisfaction; sandbox messaging | TODO |
+| SA14 | SA05,E18 | [BE+FE] Technical operations and compliance console | Read-only health/API/db/job/webhook/notification/deploy/backup/security metrics; incident tracking, audited controlled feature rollout, policy links; no privileged secret browser | TODO |
+| SA15 | SA09,SA10,SA12,SA13,SA14,S10 | [QA] Internal operations end-to-end acceptance | Lead→coordinator→consultant visit→quote→merchant consent→verified payment→commission→approval/payout; negative role/access/refund/duplicate checks | TODO |
 
 ## P13 — Subscription and entitlements (E15)
 
@@ -201,6 +240,12 @@ Planned ownership: BE / FE / Security. QA is independent.
 | S04 | S02,E08A,E16,Z00 | Sandbox subscription checkout and verification | Server-calculated amount, verified provider event, signature/replay checks, idempotent capture; manual approval only with verified evidence | DONE |
 | S05 | S03,S04,E07B,Z00 | Subscription billing lifecycle and admin activation | Invoice, annual renewal, failure/grace, reconciliation, subscription refund adjustments; authorized logo prompt after activation | DONE |
 | S06 | S05,U05,Z00 | Subscription acceptance | Trial clock, paid/failed/duplicate/wrong amount/expired, secure exports and admin activation; defer extra customer-facing tiers until documented threshold | DONE |
+| S07 | Q07,S01,S03,DB05 | [BE] New annual plan versions and industry entitlement registry | Essential 149900, Advance 259900, Enterprise 499900 paise pre-GST; versioned six-industry features/exclusions/limits, preserve historic invoices/subscriptions, security and essential compliance never paywalled | TODO |
+| S08 | S07,E17,E16 | [BE] Versioned merchant disclosures and mandatory acceptance | Store immutable plan/terms/privacy/refund/renewal version/hash, merchant actor/time, explicit consent; server denies checkout/activation without current accepted agreement; migration safe | TODO |
+| S09 | S08,S04,S05 | [BE] Annual verified payment, activation and renewal transition | Cashfree sandbox, amounts and tax snapshots, payment idempotency/capture, policy acceptance, no activation by employee/client; existing grace/export and historical plans remain | TODO |
+| S10 | S09,SA08 | [BE] Consultant-led quotation and upgrade transaction | Server-validated allowed quote validity/version/price/GST and merchant acceptance, approved proration policy required; capture atomically switches entitlements and emits unique eligible commission event | TODO |
+| S11 | S07,S08 | [BE] Subscription inquiry and plan read-model contract | Expose only authorized merchant pricing, features, expiry, active request/status, quotation reference; P12 owns sales lead state, P06 owns UI | TODO |
+| S12 | S10,U07 | [QA] Subscription and consent end-to-end acceptance | All six industries/tier matrix, terms refusal/stale acceptance/direct API deny, payment mismatch/replay/refund, renewal/expired export, assisted upgrade only; historic plan unaffected | TODO |
 
 ## P14 — Integrations and offline
 
@@ -213,6 +258,10 @@ Planned ownership: BE / FE. QA is independent.
 | I03 | F03,D03,U01,Z00 | PWA shell and safe drafts | Installability, cache policy excludes sensitive data; IndexedDB draft ownership, logout cleanup, no offline posted records | DONE |
 | I04 | I03,E06B,E08B,Z00 | POS offline sync contract | Only approved transactions; unique request key, retries, price/stock/auth checks and conflict resolution UI; server authority | DONE |
 | I05 | I01,I02,I04,Z00 | Integration acceptance | Sandbox messaging/verification as approved, print/scan and retry/conflict/duplicate tests; no production credential changes | DONE |
+| I06 | Q07,I01,E04C,D05 | [BE+FE] Shared scanner and barcode label printer adapters | USB/HID keyboard-wedge and supported Bluetooth/camera, barcode generation/map, label templates/test scan/print, supported browser/OS/device matrix, queue/retry/duplicate prevention; no fake hardware success | TODO |
+| I07 | I06,E05C | [BE+FE] Merchant-configurable device registration and storage labels | Per-branch defaults and names, printer settings, label size, storage location barcode, receiving workflow, permission and disconnect fallback; physical hardware verification recorded | TODO |
+| I08 | Q07,I01,D05 | [BE+FE] Other applicable hardware adapter capability audit | Thermal/A4 invoice and kitchen printers, digital scale, cash drawer, customer display, token/KDS, QR/card terminal; RFID/biometric optional approval; interface status/manual fallback and no unverified payment | TODO |
+| I09 | I07,I08,I05 | [QA] Physical integration acceptance | Device/browser/OS test results for scanner, barcode label and receipt printers, scale/KDS where supported, disconnect/duplicate/retry/manual fallback; unavailable devices BLOCKED not DONE | TODO |
 
 ## P15 — QA, security and performance
 
@@ -226,6 +275,9 @@ Planned ownership: QA / Security. QA is independent.
 | Q04 | G04,M04,R05,C05,L04,Z00 | Five-industry integrated regression | Real server and UI scenarios, test data isolated, accessibility/responsive/localization, industry config behavior | DONE |
 | Q05 | SA04,S06,I05,Q02,Q03,Z00 | Security and integrations regression | Platform role, entitlement, sandbox verify, offline conflicts, sensitive-data tests and dependency/secret review | TODO |
 | Q06 | Q04,Q05,Z00 | Performance and release QA | Define approved benchmark targets/test environment; run measured POS/auth/report load and browser performance, backup recovery rehearsal with synthetic data | TODO |
+| Q07 | Z00,F02 | [ORCH+QA] Audit and reconcile all existing implementation and hardening tasks | Evidence per component at 15 checks; map each gap to existing or new owning task, record exact files/tests, dependency and exclusive ownership; no code change | TODO |
+| Q08 | G06,M06,R07,C09,L06,PH09,S12,SA15,I09,Q07 | [QA+SEC] Six-industry and internal portal regression gate | Real UI→authorized API→database proof, entitlements/consent/role/tenant negative tests, high-risk clinical/financial checks, device matrix, source evidence; integrate existing hardening tracker without duplicating tasks | TODO |
+| Q09 | Q08,Q05,Q06 | [QA+ORCH] Hardening reconciliation and expanded release acceptance | Revalidate existing 64 hardening items against latest main, map duplicates to existing IDs, evidence or approved explicit deferral for noncritical; no unresolved critical gaps; full regression/build/security/performance and release evidence | TODO |
 
 ## P16 — Deployment and production
 
@@ -234,7 +286,7 @@ Planned ownership: DevOps / QA / Owner. QA is independent.
 | Task | Dependencies | Scope | Acceptance / evidence required | Status |
 |---|---|---|---|---|
 | DEP01 | F05,DB01,Z00 | Staging environment and deployment checklist | Isolated test Supabase/Vercel or approved hosting, secrets least privilege, env validation, CI, no production changes. Checklist at [DEP01-staging-checklist.md](implementation/DEP01-staging-checklist.md); owner approved **Supabase + Vercel** 2026-12-24 ([D-014](agent-system/DECISIONS.md)); owner creates the isolated staging projects — DONE when checklist §4 is verified against real staging. | DONE |
-| DEP02 | DEP01,Q06,Z00 | Staging release candidate | All migrations applied to staging; end-to-end smoke, backup restore rehearsal, rollback plan, monitoring and error redaction | TODO |
+| DEP02 | DEP01,Q06,Q09,Z00 | Staging release candidate | All migrations applied to staging; end-to-end smoke, backup restore rehearsal, rollback plan, monitoring and error redaction | TODO |
 | DEP03 | DEP02,Z00 | Owner release approval | Evidence, open limitations, scope, payment/clinic/regulatory/provider decisions and release/rollback readiness reviewed; explicit consent | TODO |
 | DEP04 | DEP03,Z00 | Production release and post-release validation | Approved deploy/migrations and verified smoke; monitoring, rollback if required, owner handoff; never force/reset | TODO |
 
@@ -250,6 +302,9 @@ Planned ownership: BE / FE / Security. QA is independent.
 | PH04 | PH03,E06B,E07B,E08B,Z00 | Regulated sale controls | Prescription-gated sale for restricted medicines; server-enforced denial without valid prescription; batch/expiry snapshot at dispensing; duplicate dispensing beyond prescribed quantity denied. | DONE |
 | PH05 | PH04,E06B,E07B,E08B,Z00 | Pharmacy billing | Medicine sale invoices via shared E06–E08; batch/expiry snapshot; tax/GST handling via shared engine; privacy-preserving billing data. | DONE |
 | PH06 | PH03,PH05,E14,U05,Z00 | Pharmacy integrated acceptance | Register synthetic patient, capture prescription, receive medicine batch, dispense against prescription, view invoice/report; denied sale without prescription, cross-tenant prescription access denied; activation only after privacy gate and regulatory review. | DONE |
+| PH07 | Q07,PH06,E04C,E05D,I06,I07,D05 | [BE+FE] Pharmacy receiving, storage and barcode gap closure | Medicine brand/generic/composition/form/strength, box/strip/tablet units, MRP/rate/GST/free schemes/batch/expiry, manufacturer scan or internal print, merchant-selected aisle/rack/shelf/bin; mandatory package information remains visible | TODO |
+| PH08 | PH07,EOPS1 | [BE+FE] Regulated dispensing and stock safety gap closure | FEFO, prescription/pharmacist checks, approved restrictions, batch recall/quarantine, supplier expiry returns, restricted records, cold storage, consent reminders; no e-pharmacy or unsupervised substitution | TODO |
+| PH09 | PH08 | [QA] Pharmacy extended acceptance | Synthetic PO/receipt/scan/label/locate/batch count/dispense/payment/return/recall; deny expired/restricted/unlicensed/cross-tenant actions; physical device and qualified review gate | TODO |
 
 ## Task execution record (copy for each active item; use linked issue when necessary)
 

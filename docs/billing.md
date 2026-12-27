@@ -6,13 +6,10 @@
 
 Each workspace has one `workspace_subscriptions` row referencing a versioned plan. Invoices, payment attempts, captured payments, refunds, credit notes, plan changes, usage events, and audit rows carry the workspace organization ID. Historical invoice and seller/buyer/tax snapshots are immutable records of the values used at issue time.
 
-## Plans and entitlements
-
-The append-only plan catalog contains Free, Startup, Professional, Business, and Enterprise. Startup remains ₹499/month equivalent, billed annually at ₹5,988 plus GST. Professional and Business prices are unset until a platform administrator publishes a version. Enterprise is contract-priced. Plan entitlements, application IDs, usage limits, support, billing interval, and commitment settings are versioned with each plan.
-
-### Current launch scope
-
-As of 15 December 2026, the customer-facing launch path is limited to first-time business signups: a three-month trial and the single Startup offer at ₹499/month equivalent, charged as ₹5,988 plus 18% GST for 12 months upfront. Defer additional customer-facing billing rules and plan options until ShopOS exceeds 10,000 users. The broader billing infrastructure described below is already present in the repository; preserve its code and all billing records while keeping the rollout narrow. Revisit the broader rollout after the threshold is reached.
+## Plans and entitlements (2026-12-28)
+For new onboarding: Essential ₹1,499, Advance ₹2,599, Enterprise ₹4,999 plus applicable GST per 12 months, no monthly checkout. Prior Startup price and 10,000-user gate superseded; preserve old plan versions and commitments. Existing trial behavior cannot bypass required merchant plan review/express consent and verified payment activation; owner must decide new trial transition. Industry feature entitlements and limits are versioned; mandatory core safety, compliance and access/export cannot be paywalled. Exact entitlement matrix, trial transition and upgrade commercial policies pending owner approval; examples at 18% configured GST ₹1,768.82/₹3,066.82/₹5,898.82. See [operational completeness](OPERATIONAL-COMPLETENESS.md), D-017 and S07–S12.
+Merchant must view plan comparison/disclosures, terms/privacy/refund/renewal/hardware conditions and explicitly accept versioned terms. Server checks authenticated merchant actor and agreement version before checkout and activation. Record consent, price/tax/terms snapshot and payment proof; no staff acceptance.
+All upgrade interest is routed via P12 CRM/coordinator/consultant in-person consultation and recommendation. E15 owns authenticated quote pricing/expiry/terms acceptance and verified upgrade transaction; no unrestricted direct upgrade checkout. Preserve prior subscription data, release new entitlements only after confirmed payment; emit unique eligible event to P12 commission ledger. Never hardcode unapproved commission percentage/proration/expiry policy.
 
 Application access is checked by `can_access_workspace_application` and `has_workspace_entitlement` on the server. Business-record RLS includes the appropriate subscription entitlement. UI navigation and module configuration call the server application check to hide unavailable modules; these UI checks are not an authorization boundary. Plan features remain separate from workspace user roles.
 
@@ -29,29 +26,16 @@ Cashfree is the approved subscription payment provider for the launch path. Chec
 - `cashfree-webhook` verifies the HMAC over the exact raw body and deduplicates on Cashfree's event ID. Capture processing is idempotent.
 - Refund requests are platform-admin-only, bounded by captured balance, use Cashfree refund idempotency, and create a GST credit-note snapshot after provider confirmation.
 - Platform administrators can publish time-bounded promotion codes with plan scope, percentage/fixed taxable discounts, and redemption caps. A workspace-owner checkout applies a promotion before order creation; its GST snapshot is recalculated from the discounted taxable value. A reservation is released on provider order failure and becomes redeemed only when payment is captured.
-- GST is computed from plan and workspace billing snapshots. Intra-state tax is split CGST/SGST; inter-state tax is IGST. Startup's ₹5,988 annual base at 18% GST yields ₹1,077.84 GST and ₹7,065.84 payable.
+- GST is computed from plan and workspace billing snapshots. Intra-state tax is split CGST/SGST; inter-state tax is IGST. New annual bases use server-calculated configured tax; historical Startup snapshots remain immutable.
 
 Cashfree supports UPI, cards, net banking, and other account-enabled methods through Checkout. The platform does not store card or UPI credentials.
 
 ## Lifecycle and operations
 
-Cancellation and downgrades are scheduled to the subscription boundary. Grace periods and data-access grace are platform-configurable. `subscription-maintenance` must be invoked by a trusted scheduled job using `SUBSCRIPTION_MAINTENANCE_SECRET`; it never accepts browser user authorization. Expiry removes paid application access but preserves workspace business rows. Past-due workspaces can renew through a new verified annual checkout. Enterprise renewals are handled by an authorized contract assignment.
+Cancellation and downgrades are scheduled to the subscription boundary. Grace periods and data-access grace are platform-configurable. `subscription-maintenance` must be invoked by a trusted scheduled job using `SUBSCRIPTION_MAINTENANCE_SECRET`; it never accepts browser user authorization. Expiry removes paid application access but preserves workspace business rows. Past-due workspaces can renew through a new verified annual checkout. Enterprise follows the new annual plan; any separate legacy contract commitment remains honored.
 
 Platform administrators can manage plan versions, seller GST/address settings, grace policies, plan distribution, enterprise contracts, refunds, and subscription views in the platform billing console. Tenant billing details are saved under the existing `organization_business_settings` owner/admin policy before checkout.
 
-## Required Supabase configuration
-
-Configure these Edge Function environment variables in the target Supabase project; never put secret values in the client build or repository:
-
-- `RAZORPAY_KEY_ID` — public checkout identifier, returned to the browser only after server order creation.
-- `RAZORPAY_KEY_SECRET` — server-only Razorpay API credential.
-- `RAZORPAY_WEBHOOK_SECRET` — server-only HMAC secret for webhook verification.
-- `SUBSCRIPTION_MAINTENANCE_SECRET` — server-only bearer value for the scheduled maintenance endpoint.
-
-The project must also provide the standard `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` Edge Function environment values. Configure Razorpay webhooks for `payment.captured`, `payment.failed`, `refund.processed`, and `refund.failed`. Configure a scheduled invocation for `subscription-maintenance`. No credentials, hosted migration, webhook, payment, or production action was performed by this implementation task.
-
-## Verification limits and open configuration
-
-Local PGlite verifies migration behavior and tenant/RLS flows, while Vitest verifies Razorpay HMAC and adapter request behavior. The repository environment does not have the Supabase CLI or Deno installed, and no Razorpay test credentials or hosted project were provided; Edge Functions have not been deployed or exercised against Razorpay Test Mode. Hosted migration preflight, webhook configuration, scheduled invocation, and a Test Mode payment/refund smoke test remain release tasks.
-
+## Required Supabase configuration and verification
+Cashfree is the approved provider (D-013); legacy Razorpay configuration/function references are historical only. Inspect actual S04 adapter, official provider contract, environment variable names, signature format, event IDs, verification and deployed/staging state rather than assuming credentials or webhooks. Never commit secrets or expose them in Vite. Use server-only sandbox config; live gateway requires separate approval. The earlier implementation descriptions above are requirements/historical context, not proof of the current adapter. Q07 and S09 verify actual source, signatures, server fetch, amount/tenant/currency, deduplication, and refund/settlement paths. DEP02 needs hosted staging evidence. No production changes in this document.
 Plan numeric quotas are intentionally configurable and initially unset where no approved numeric value was provided.

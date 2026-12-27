@@ -42,7 +42,7 @@
 - **Current baseline:** `main` at commit `57249ea` (pulled 2026-12-25; all hardening work committed and pushed to remote main)
 - **Existing ShopOS development:** Continues in parallel — remaining TODO items from `docs/tasks.md`: S04, Q05, Q06, DEP02, DEP03, DEP04
 - **Hardening branches:** All six phase branches created from `main` (no sequential gates). Completed work is committed on `main`; branches track main.
-- **Concurrency:** Max two concurrent implementers per phase (per AGENTS.md), plus independent QA
+- **Concurrency:** Max two concurrent implementers total across phases (per AGENTS.md), plus independent QA
 - **Commit/push rule:** After every QA-approved task → update docs → commit → push → verify main → assign next task
 
 ## Per-phase acceptance targets (from MASTER-PLAN §Acceptance and safeguards)
@@ -64,3 +64,6 @@
 | Task ID | Phase | Commit SHA | PR | Tests | QA result | Date |
 |---------|-------|------------|----|-------|-----------|------|
 | — | — | — | — | — | — | — |
+
+## 2026-12-28 reconciliation overlay
+Keep all 64 hardening IDs and their historical evidence; no duplicate implementation task rows in docs/tasks.md. Q07 maps overlaps to canonical owners; Q09 revalidates the hardening tracker and release evidence against new six-industry/internal portal/plan/device scope and latest main. Q09 gates DEP02. Do not infer current status from historical snapshots or retest by declaration. Preserve actual dependency/approval/security gates.
