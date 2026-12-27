@@ -18,3 +18,6 @@ Read [operational completeness](OPERATIONAL-COMPLETENESS.md), canonical [tasks](
 
 ## Quick session command
 `CONTINUE — follow AGENTS.md and docs/agent-system/OPENCODE.md.` See the [command table and AI capability classifications](agent-system/OPENCODE.md#7-command-vocabulary-plain-chat-instructions-not-shell-commands). AUDIT/RECONSTRUCT/REUSE/STATUS/REVIEW are targeted context and evidence actions; BUILD/CONTINUE/FIX use approved source-code tasks; QA/SYNC verify and publish; RELEASE prepares approval evidence only; PAUSE stops safely. Existing task board is the source of truth, not repeated conversation prompts.
+
+## Latest source audit checkpoint
+[Q07 source audit](implementation/Q07-SOURCE-AUDIT.md) and [Codex team kickoff](agent-system/CODEX-BUILD.md). Pinned actual check red: 320 TS errors, build failed, 43 suites passed / 2 could not load (372 tests passed), three synthetic payment authorization probes unexpectedly accepted. Q07 REVIEW; first ready corrective children U01.01 and S04.01, then other dependency-ready repairs. Do not assume historical task completion means operational. Q07.02 residual audit and Q09 release evidence are mandatory. No code changed by this audit.
