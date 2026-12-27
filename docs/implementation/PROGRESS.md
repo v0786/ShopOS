@@ -4,7 +4,8 @@
 - U01.01 DONE — app shell/import/auth recovery restored: `EmailVerifiedScreen`, real `authService.resendEmailVerification`, explicit named lazy route loaders, `/healthcare` quarantined pending C06.01 (single App.tsx writer handoff). QA: 4 app suites 21/21; full suite 46 files / 394 tests pass.
 - S04.01 DONE — additive `20261231000003_subscription_payment_authority.sql` enforces owner-only server-derived checkout and `service_role`-only verified capture with tenant-scoped idempotency, owner/admin RLS and payload minimization; `cashfree-sandbox.service.ts` no longer hardcodes prices or accepts browser capture clients. QA: 14/14 payment tests pass incl. negative probes; no live provider calls or activation.
 - D04.01 DONE — all 31 non-healthcare TS diagnostics resolved at root cause (`Locale`/typed `t()`, real accessible `StatCard`, `TTLCache`/`RateLimiter` class fields, typed debounce, exported `LazyImageProps`, shared test typings); `npm run typecheck` now has 0 diagnostics outside `src/industries/healthcare/*`, `npm run lint` exit 0, targeted 21 suites / 127 tests pass.
-- Remaining P0 compiler blocker: `src/industries/healthcare/*` (C06.01, ~288 diagnostics); `npm run build` still pending that repair.
+- E05B.01 DONE — additive `20261231000004_eligible_lot_stock.sql` enforces sale-eligible FEFO lots (non-quarantined, non-expired by IST business date) with atomic `23514` rollback when eligible stock is insufficient, preserves disposal/write-off, sale-return lot restoration and quarantine-preserving transfers, plus owner/admin audited quarantine RPC. QA: 8/8 new synthetic tests; `src/data` + `src/modules/stock` + `src/modules/sale` 15 suites / 203 tests pass.
+- Remaining P0 compiler blocker: `src/industries/healthcare/*` (C06.01); `npm run build` still pending that repair.
 
 **2026-12-23 · P02 Design system, P06 Dashboard and onboarding, and P12 Super Admin are complete.**
 
