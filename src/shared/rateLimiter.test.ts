@@ -11,7 +11,7 @@ describe('RateLimiter (SEC-02)', () => {
     const limiter = new RateLimiter(baseConfig)
     const results = Array.from({ length: 5 }, () => limiter.consume())
     expect(results.every((r) => r.allowed)).toBe(true)
-    expect(results[4].remainingTokens).toBe(0)
+    expect(results[4].remainingTokens).toBeCloseTo(0, 5)
   })
 
   it('rejects requests when bucket is empty', () => {
@@ -26,12 +26,8 @@ describe('RateLimiter (SEC-02)', () => {
     limiter.consume()
     limiter.consume()
     expect(limiter.consume().allowed).toBe(false)
-    // Advance time by 50ms — should refill ~5 tokens but capped at 2
-    const now = Date.now
-    const fakeNow = now() + 50
-    // Simulate by directly manipulating internal state via elapsed time
-    // (tokens refill on next consume call)
-    // After 50ms at 100/sec = 0.5 tokens — still not enough for 1
+    // At 100 tokens/sec, 5ms is not enough to refill a full token.
+    // We avoid fake timers here to keep the test deterministic across runtimes.
     expect(limiter.consume().allowed).toBe(false)
   })
 

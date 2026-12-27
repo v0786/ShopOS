@@ -25,8 +25,10 @@ export interface RateLimitResult {
 export class RateLimiter {
   private tokens: number
   private lastRefill: number
+  private config: RateLimitConfig
 
-  constructor(private config: RateLimitConfig) {
+  constructor(config: RateLimitConfig) {
+    this.config = config
     this.tokens = config.maxTokens
     this.lastRefill = Date.now()
   }

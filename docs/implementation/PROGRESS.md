@@ -3,7 +3,8 @@
 **2026-12-28 · Q07 code-first corrective checkpoint (pinned `aada1c7` baseline: 320 TS errors, build failure, 2 unloadable app suites, payment authority probes failing).**
 - U01.01 DONE — app shell/import/auth recovery restored: `EmailVerifiedScreen`, real `authService.resendEmailVerification`, explicit named lazy route loaders, `/healthcare` quarantined pending C06.01 (single App.tsx writer handoff). QA: 4 app suites 21/21; full suite 46 files / 394 tests pass.
 - S04.01 DONE — additive `20261231000003_subscription_payment_authority.sql` enforces owner-only server-derived checkout and `service_role`-only verified capture with tenant-scoped idempotency, owner/admin RLS and payload minimization; `cashfree-sandbox.service.ts` no longer hardcodes prices or accepts browser capture clients. QA: 14/14 payment tests pass incl. negative probes; no live provider calls or activation.
-- Remaining P0 compiler blockers: `src/industries/healthcare/*` (C06.01) and shared UI/i18n/type diagnostics (D04.01); total `npm run typecheck` diagnostics reduced from 320 to 318 after these two slices, full `npm test` green at 394/394, `npm run build` still pending typecheck repair.
+- D04.01 DONE — all 31 non-healthcare TS diagnostics resolved at root cause (`Locale`/typed `t()`, real accessible `StatCard`, `TTLCache`/`RateLimiter` class fields, typed debounce, exported `LazyImageProps`, shared test typings); `npm run typecheck` now has 0 diagnostics outside `src/industries/healthcare/*`, `npm run lint` exit 0, targeted 21 suites / 127 tests pass.
+- Remaining P0 compiler blocker: `src/industries/healthcare/*` (C06.01, ~288 diagnostics); `npm run build` still pending that repair.
 
 **2026-12-23 · P02 Design system, P06 Dashboard and onboarding, and P12 Super Admin are complete.**
 

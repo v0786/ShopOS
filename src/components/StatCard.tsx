@@ -1,6 +1,6 @@
 /**
- * StatCard - A statistic card component for ShopOS dashboards
- * 
+ * StatCard - A statistic card component for ShopOS dashboards.
+ *
  * Design guidelines (from docs/design.md):
  * - Calm, high-contrast retail interface
  * - Restrained green/neutral base
@@ -8,15 +8,9 @@
  * - Compact cards where density helps
  * - Status colors never communicated by color alone
  * - Tailwind for common layout/spacing/typography
- * - Minimal animation, no decoration competing with data
- * 
- * Uses Udbhav design tokens from src/shared/tokens.ts
  */
-import { useEffect, useState } from 'react'
+import { useState, type KeyboardEvent, type ReactNode } from 'react'
 
-/**
- * Props for StatCard component
- */
 export interface StatCardProps {
   /** The title/label above the value */
   label: string
@@ -34,198 +28,118 @@ export interface StatCardProps {
   className?: string
 }
 
-/**
- * StatCard - A statistic card component for ShopOS dashboards
- * 
- * Displays a label, value, and optional description with status tone styling.
- * Follows the ShopOS design system: restrained green/neutral base, legible typography,
- * clear numeric hierarchy, and compact card layout.
- * 
- * Usage:
- * <StatCard
- *   label="Total Sales"
- *   value="₹ 1,25,000"
- *   tone="success"
- *   onClick={() => console.log('View details')}
- * />
- */
-export function StatCard({ 
-  label, 
-  value, 
-  tone = 'success', 
-  interactive = false, 
-  onClick, 
+const toneStyles: Record<NonNullable<StatCardProps['tone']>, { border: string; bg: string; value: string }> = {
+  success: { border: 'border-l-[#15803d]', bg: 'bg-[#f0fdf4] dark:bg-[#052e16]', value: 'text-[#15803d] dark:text-[#4ade80]' },
+  warning: { border: 'border-l-[#a16207]', bg: 'bg-[#fefce8] dark:bg-[#332800]', value: 'text-[#854d0e] dark:text-[#fcd34d]' },
+  error: { border: 'border-l-[#dc2626]', bg: 'bg-[#fffafa] dark:bg-[#450a0a]', value: 'text-[#dc2626] dark:text-[#f87171]' },
+  info: { border: 'border-l-[#2563eb]', bg: 'bg-[#eff6ff] dark:bg-[#172554]', value: 'text-[#2563eb] dark:text-[#60a5fa]' },
+}
+
+function formatValue(value: string | number): ReactNode {
+  if (typeof value === 'number') {
+    return new Intl.NumberFormat('en-IN', {
+      style: 'currency',
+      currency: 'INR',
+      maximumFractionDigits: 0,
+    }).format(value)
+  }
+  return value
+}
+
+export function StatCard({
+  label,
+  value,
+  tone = 'success',
+  interactive = false,
+  onClick,
   description,
-  className 
+  className = '',
 }: StatCardProps) {
   const [isActive, setIsActive] = useState(false)
+  const styles = toneStyles[tone]
 
-  const handleClick = () => {
+  const handleActivate = () => {
+    if (!interactive) return
     setIsActive(true)
     onClick?.()
-    // Reset active state after a brief moment
     setTimeout(() => setIsActive(false), 150)
   }
 
-  // Determine styles based on theme and tone
-  const getStyle = (theme: 'light' | 'dark') => {
-    const base = {
-      light: {
-        background: '#ffffff',
-        border: '1px solid #e7e5e4',
-        borderRadius: '6px',
-        padding: '16px',
-        marginBottom: '24px',
-        boxShadow: '0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)',
-        transition: 'all 150ms ease',
-      },
-      dark: {
-        background: '#0a0908',
-        border: '1px solid #44403c',
-        borderRadius: '6px',
-        padding: '16px',
-        marginBottom: '24px',
-        boxShadow: '0 1px 3px 0 rgb(0 0 0 / 0.4), 0 1px 2px -1px rgb(0 0 0 / 0.4)',
-        transition: 'all 150ms ease',
-      },
-    }
-
-    const toneStyles = {
-      success: {
-        light: {
-          borderLeft: '3px solid #15803d',
-          background: '#f0fdf4',
-        },
-        dark: {
-          borderLeft: '3px solid #4ade80',
-          background: '#052e16',
-        },
-      },
-      warning: {
-        light: {
-          borderLeft: '3px solid #854d0e',
-          background: '#fbfbdc',
-        },
-        dark: {
-          borderLeft: '3px solid #fcd34d',
-          background: '#332800',
-        },
-      },
-      error: {
-        light: {
-          borderLeft: '3px solid #dc2626',
-          background: '#fffafa',
-        },
-        dark: {
-          borderLeft: '3px solid #f87171',
-          background: '#450a0a',
-        },
-      },
-      info: {
-        light: {
-          borderLeft: '3px solid #2563eb',
-          background: '#eff6ff',
-        },
-        dark: {
-          borderLeft: '3px solid #60a5fa',
-          background: '#172554',
-        },
-      },
-    }
-
-    const style = base[theme]
-    const toneStyle = toneStyles[tone]?.[theme] || {}
-
-    return {
-      ...style,
-      ...toneStyle,
-      color: theme === 'light' ? '#1c1917' : '#fafafa',
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (!interactive) return
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault()
+      handleActivate()
     }
   }
 
-  useEffect(() => {
-    // Apply theme-based styles on mount
-    const theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
-    const styles = getStyle(theme)
-    // Styles are applied via CSS-in-JS or class mapping
-    console.log(`StatCard initialized with ${theme} theme`, styles)
-  }, [])
+  const interactiveProps = interactive
+    ? {
+        role: 'button' as const,
+        tabIndex: 0,
+        onClick: handleActivate,
+        onKeyDown: handleKeyDown,
+      }
+    : {}
 
-  return `
-    <div 
-      style={{
-        ...getStyle('light'), /* Will be overridden by actual theme at runtime */
-        ...(isActive && {
-          transform: 'scale(0.98)',
-          boxShadow: '0 0 0 1px var(--udbhav-primary)',
-        }),
-      }}
-      onClick="${interactive ? 'handleClick()' : 'undefined'}'
-      tabindex="${interactive ? '0' : '-1'}"
+  return (
+    <div
+      {...interactiveProps}
+      className={[
+        'rounded-md border border-stone-200 dark:border-stone-700 border-l-[3px] p-4 shadow-sm transition-all duration-150',
+        styles.border,
+        styles.bg,
+        interactive ? 'cursor-pointer hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#15803d]' : '',
+        isActive ? 'scale-[0.98] ring-1 ring-[var(--udbhav-primary,#15803d)]' : '',
+        className,
+      ].filter(Boolean).join(' ')}
+      aria-label={`${label}: ${typeof value === 'number' ? String(value) : value}`}
+      data-tone={tone}
     >
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-        <span style={{ 
-          fontSize: '0.875rem', 
-          fontWeight: '500', 
-          color: '#57534e',
-          textTransform: 'uppercase',
-          letterSpacing: '0.01em',
-        }}>
+      <div className="flex flex-col gap-2">
+        <span className="text-sm font-medium uppercase tracking-[0.01em] text-stone-600 dark:text-stone-300">
           {label}
         </span>
-        <div style={{
-          fontSize: '2rem',
-          fontWeight: '700',
-          color: tone === 'success' ? '#15803d' : tone === 'error' ? '#dc2626' : tone === 'info' ? '#2563eb' : '#854d0e',
-          lineHeight: '1.2',
-        }}>
-          {typeof value === 'number' ? 
-            new Intl.NumberFormat('en-IN', { 
-              style: 'currency', 
-              currency: 'INR',
-              maximumFractionDigits: 0
-            }).format(value) : 
-            value
-          }
+        <div className={`text-3xl font-bold leading-tight ${styles.value}`}>
+          {formatValue(value)}
         </div>
-        {description && (
-          <span style={{
-            fontSize: '0.75rem',
-            color: '#68615c',
-            lineHeight: '1.5',
-          }}>
+        {description ? (
+          <span className="text-xs leading-5 text-stone-600 dark:text-stone-400">
             {description}
           </span>
-        )}
+        ) : null}
       </div>
     </div>
-  `
+  )
 }
 
 /**
- * Predefined stat card variants for common ShopOS use cases
+ * Predefined stat card variants for common ShopOS use cases.
  */
 export const statCardVariants = {
   revenue: {
     label: 'Total Revenue',
     tone: 'success' as const,
-    description: 'Today\'s sales across all channels',
+    icon: 'TrendingUp',
+  },
+  orders: {
+    label: 'Total Orders',
+    tone: 'info' as const,
+    icon: 'ShoppingCart',
   },
   customers: {
     label: 'Active Customers',
     tone: 'info' as const,
-    description: 'Unique customers served today',
+    icon: 'Users',
   },
-  items: {
-    label: 'Inventory',
+  inventory: {
+    label: 'Low Stock Items',
     tone: 'warning' as const,
-    description: 'Items currently in stock',
+    icon: 'AlertTriangle',
   },
-  repairs: {
-    label: 'Repairs In Progress',
+  refunds: {
+    label: 'Pending Refunds',
     tone: 'error' as const,
-    description: 'Devices being repaired currently',
+    icon: 'RefreshCcw',
   },
 }
-
-export default StatCard

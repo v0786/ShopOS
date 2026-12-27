@@ -6,8 +6,6 @@
  * and respect `prefers-reduced-motion`.
  */
 
-import { type PropsWithChildren } from 'react'
-
 /**
  * SkeletonText — a single line of skeleton text.
  * @param width - CSS width (e.g. 'full', '1/2', '3/4', 'w-48')

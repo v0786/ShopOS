@@ -121,16 +121,16 @@ describe('CSRF double-submit (SEC-08)', () => {
     globalThis.document = {
       cookie: 'shopos_csrf_token=mytoken; other=1',
     } as unknown as Document
-    const headers = csrfHeaders()
-    expect(headers['X-XSRF-TOKEN']).toBe('mytoken')
+    const headers = new Headers(csrfHeaders())
+    expect(headers.get('X-XSRF-TOKEN')).toBe('mytoken')
   })
 
   it('csrfHeaders omits header when no cookie', () => {
     globalThis.document = {
       cookie: 'other=1',
     } as unknown as Document
-    const headers = csrfHeaders()
-    expect(headers['X-XSRF-TOKEN']).toBeUndefined()
+    const headers = new Headers(csrfHeaders())
+    expect(headers.get('X-XSRF-TOKEN')).toBeNull()
   })
 
   it('validateCsrfToken accepts matching tokens', () => {

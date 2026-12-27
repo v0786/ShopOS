@@ -2,7 +2,7 @@
  * REL-07 — Structured logger unit tests.
  */
 import { describe, expect, it, vi, afterEach } from 'vitest'
-import { debug, info, warn, error, setLogLevel, createLogger, type LogLevel } from './logger'
+import { debug, info, error, setLogLevel, createLogger } from './logger'
 
 describe('structured logger (REL-07)', () => {
   const originalLog = console.log

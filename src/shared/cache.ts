@@ -13,8 +13,11 @@ export interface CacheEntry<T> {
 
 export class TTLCache<T> {
   private map = new Map<string, CacheEntry<T>>
+  private defaultTtlMs: number
 
-  constructor(private defaultTtlMs: number = 60_000) {}
+  constructor(defaultTtlMs: number = 60_000) {
+    this.defaultTtlMs = defaultTtlMs
+  }
 
   /** Get a value by key. Returns undefined if missing or expired. */
   get(key: string): T | undefined {
@@ -28,9 +31,9 @@ export class TTLCache<T> {
   }
 
   /** Set a value with an optional TTL override. */
-  set(key: string, value: string | number | object, ttlMs?: number): void {
+  set(key: string, value: T, ttlMs?: number): void {
     this.map.set(key, {
-      value: value as T,
+      value,
       expiry: Date.now() + (ttlMs ?? this.defaultTtlMs),
     })
   }

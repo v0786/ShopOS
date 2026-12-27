@@ -1,5 +1,5 @@
 // Public landing page — design-system edition (React + TypeScript).
-import { useState } from 'react'
+import { useState, type ReactElement } from 'react'
 import {
   ArrowRight,
   Boxes,
@@ -17,7 +17,7 @@ import {
   Pill,
 } from 'lucide-react'
 import { useNavigate } from '../../app/router'
-import { t } from '../../shared/i18n/translations'
+import { t, type TranslationKey } from '../../shared/i18n/translations'
 import { type Locale } from '../../shared/tokens'
 import { type ColorTheme } from '../../shared/theme'
 import { BrandMark, Button, StatusBadge, Tabs } from '../ui'
@@ -36,7 +36,7 @@ export function LandingScreen({ locale, theme, toggleTheme }: LandingScreenProps
   const [previewTab, setPreviewTab] = useState('pos')
   const [heroImgFailed, setHeroImgFailed] = useState(false)
 
-  const industries = [
+  const industries: Array<{ key: TranslationKey; desc: string; icon: ReactElement; image?: string }> = [
     { key: 'landing.pharmacy', desc: 'Schedule H/H1/X flags, prescription capture, and batch expiry alerts.', icon: <Pill className="h-5 w-5" /> },
     { key: 'landing.clinic', desc: 'Patient profiles, doctor schedules, consultation visits, and structured prescriptions.', icon: <Stethoscope className="h-5 w-5" /> },
     { key: 'landing.salon', desc: 'Stylist calendars, service duration blocks, overlap prevention, and rebooking.', icon: <Scissors className="h-5 w-5" /> },

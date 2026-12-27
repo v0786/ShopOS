@@ -16,7 +16,7 @@ export interface HealthCheckResult {
 /**
  * Run a timed check and record latency/result.
  */
-async function timedCheck(name: string, fn: () => Promise<unknown>) {
+async function timedCheck(fn: () => Promise<unknown>) {
   const start = performance.now()
   try {
     await fn()
@@ -37,13 +37,13 @@ export async function healthCheck(): Promise<HealthCheckResult> {
   const checks: Record<string, { ok: boolean; latencyMs?: number; error?: string }> = {}
 
   // Supabase connectivity check
-  checks.supabase = await timedCheck('supabase', async () => {
+  checks.supabase = await timedCheck(async () => {
     const { error } = await supabase.from('profiles').select('count', { head: true })
     if (error) throw error
   })
 
   // Auth session check
-  checks.auth = await timedCheck('auth', async () => {
+  checks.auth = await timedCheck(async () => {
     const { data, error } = await supabase.auth.getSession()
     if (error) throw error
     // Session may be null (not logged in) — that's still healthy
