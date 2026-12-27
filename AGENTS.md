@@ -44,7 +44,7 @@ India-first multi-tenant business OS. Preserve React, TypeScript, Vite, Tailwind
 ## Output
 Target small 2–3 minute slices where feasible, not a guaranteed deadline. Keep planning and reports concise.
 Report: Task ID | Status | Files | Tests | Security | Git | Blocker | Next.
-NEXT: next approved task. FIX: current failure. QA: validate. BUILD: build. STATUS: report. SYNC: docs/Git. CONTINUE: resume. REUSE: evaluate approved catalog for current task.
+Use the [repository-driven short command vocabulary](docs/agent-system/OPENCODE.md#7-command-vocabulary-plain-chat-instructions-not-shell-commands): AUDIT, STATUS, NEXT, CONTINUE, RECONSTRUCT, REUSE, BUILD, QA, FIX, REVIEW, SYNC, RELEASE, PAUSE. RELEASE prepares evidence only; DEP03 still requires explicit owner approval. These are chat instructions, not shell commands.
 
 
 ## Current delivery governance
@@ -62,3 +62,6 @@ Canonical workstream IDs and dependencies: docs/implementation-plan.md. Historic
 
 ## 2026-12-28 operational expansion and reconstruction
 Read [operational completeness](docs/OPERATIONAL-COMPLETENESS.md), canonical [tasks](docs/tasks.md), and D-017 before selecting work. Q07 is audit-only; do not redo historical DONE work without evidence. Use original P00–P17 owners and newly assigned gap tasks; P05 owns location/stock, P14 hardware, P12 internal portal/CRM/commission and P13 E15 commercial rules while P06 owns merchant UI. Annual plans Essential ₹1,499, Advance ₹2,599, Enterprise ₹4,999 + applicable GST; merchant must review, consent and complete verified payment; consultant-assisted upgrades, no employee consent/payment bypass. Preserve historical contracts; unapproved policy and live/regulated release gates remain. The new documented scope does not activate deferred corporate/domain roadmap. Dependency-driven parallel work, two implementers globally, exclusive file/migration/contract ownership, QA, docs/memory update, push main and verify before DONE. Q09 is required before staging candidate.
+
+## Repository-driven short prompts (owner-approved 2026-12-28)
+Start with `CONTINUE — follow AGENTS.md and docs/agent-system/OPENCODE.md.` Canonical repo documents supply context; do not require repeated long prompts. Classify each task/slice AI_CAN_COMPLETE, AI_CAN_BUILD_USER_REVIEW_REQUIRED or AI_CANNOT_COMPLETE_INDEPENDENTLY (separate from task status); consolidate actual owner/external decisions via REVIEW and continue independent approved work. Follow the runbook for exact command semantics and safe startup. ChatGPT/OpenCode or any authorized coding runtime share one GitHub main/task board; coordinate actual workers and exclusive file ownership, preserve Q07 audit-only and Q09/DEP03 release gates. No extra phases, tasks or application feature changes from this workflow update.

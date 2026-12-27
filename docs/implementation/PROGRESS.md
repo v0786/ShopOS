@@ -142,3 +142,6 @@ The [D04 accessibility review](D04.md) covers the dashboard shell, form controls
 
 ## 2026-12-28 · planning reconstruction (not code completion)
 Baseline main `739acd7e1abb15e9e58ef5fa57efac65288c232a`. Board inspection: 91/96 existing delivery parents marked DONE (historical, not independently revalidated). Five existing open: Q05/Q06/DEP02–04. Added 48 new TODO parents in existing phases; 91/144 historically marked DONE, 53 open. Q07 is next audit-only gate. Healthcare demo in latest commit synthetic/localStorage, not real patient workflow evidence. D-017 commercial and scope changes recorded; no app source, tests, migrations, deployment, payment or provider changes. Validate dependency DAG/IDs before remote commit; preserve historical clinical/provider and release gates.
+
+## 2026-12-28 · repository-driven workflow update
+Recorded owner-approved short-command protocol and minimal startup prompt in AGENTS.md and docs/agent-system/OPENCODE.md, D-018, fast context and orchestrator prompt. AI capability classification and consolidated owner-review queue guide existing tasks; no task status/phase/feature changes and no source/migration/deployment changes. Q07 remains next audit-only expansion gate; existing independent approved work can proceed.

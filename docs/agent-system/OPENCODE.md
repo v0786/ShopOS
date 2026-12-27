@@ -1,6 +1,6 @@
 # OpenCode agentic delivery runbook
 
-**Project:** v0786/ShopOS, UDBHAV.AI (one shared business engine platform, 18 capabilities, five industry applications). **Owner direction:** resume autonomously with frontend, backend and QA responsibilities, communicate continuously, and schedule eligible phases in parallel. This document is instructions for an OpenCode runtime, not a claim of installed or running agents.
+**Project:** v0786/ShopOS, UDBHAV.AI (one shared business engine platform, 18 shared capabilities, six industry applications plus the internal operations portal). **Owner direction:** resume autonomously with frontend, backend and QA responsibilities, communicate continuously, and schedule eligible phases in parallel. This document is instructions for an OpenCode runtime, not a claim of installed or running agents.
 
 ## 1. Start a new chat or recover a context
 
@@ -8,7 +8,7 @@
 2. Discover available agent/subagent, messaging, skill and memory capabilities in this actual OpenCode environment. Use existing agents if alive; do not launch duplicate teams. Generic workers may be assigned frontend/backend/QA prompts; read-only explore agents never implement. If delegation unavailable, perform stages sequentially and disclose; never simulate independent QA or claim a separate worker ran.
 3. The owner reports four installed skills: Elephant, Goldfish, Codex Unified and UI/UX Pro Max. Discover their actual registered names/paths and read their local instructions using the runtime. These names are not guaranteed APIs or evidence of functionality. Apply only their documented features within the repo rules. If missing/incompatible, continue with normal repository workflow and note once.
 4. Load the relevant memory/continuity artifact only if the actual skills support it. Treat memory as a shortcut, not truth: compare task/commit/contract with current repository and correct stale claims. Record concise decisions and open handoffs, no secrets, personal customer/patient data, raw credentials or unconsented external memory. Do not invent skill commands or install anything just because a name was mentioned.
-5. Activate orchestrator and available roles via the prompt files below. Resume work immediately; ordinary in-scope tasks already have approval. User can ask STATUS, NEXT, QA, FIX or PAUSE. No repeated confirmation after every task.
+5. Activate orchestrator and available roles via the prompt files below. Resume work immediately; ordinary in-scope tasks already have approval. User can use the short command vocabulary in §7; the repository, not a repeated long prompt, supplies scope. No repeated confirmation after every task.
 
 ## 2. Skills by responsibility
 
@@ -46,6 +46,48 @@ Acknowledge contract changes and shared ownership before dependent coding. Backe
 
 Select eligible TODO/READY task → agree ownership + contract + tests → delegate → implement → targeted checks → QA independently validates → fix/retest → integrate and run required checks → update single task board/progress/contracts/reuse evidence → commit/push main when authorized → immediately assign next eligible task. If a worker finishes early, reuse it on another non-conflicting eligible task. If two failed repair attempts, record blocker and move to independent work. Pause only affected critical failures; do not bypass approval. Stop on user pause, when no eligible work exists (report blocker), or when all approved scope is verified and staging/release approval is required. No infinite loop after completion and no claim of background work if the runtime stops.
 
-## 6. New chat launch prompt (copy into OpenCode)
+## 6. Short new-chat launch prompt (owner-approved, 2026-12-28)
 
-> Read AGENTS.md and docs/agent-system/OPENCODE.md first. Discover the installed Elephant, Goldfish, Codex Unified and UI/UX Pro Max skills; use their actual documented capabilities. Restore and verify context from git/task board and continue existing workers if alive. Act as orchestrator, delegate the role prompts to frontend/backend/QA workers (or real general subagents with these roles), coordinate contracts and communicate failures/fixes directly. Complete remaining Phase 0 tasks and verify Z00; after that immediately schedule independent phases simultaneously, using one shared backend, original UI and approved reuse. Execute the continuous task → code → QA → fix → commit/push → next loop; do not restart completed work or ask repeatedly for routine approval. Use short task slices and concise factual reports. Stop only for genuine approval/blockers, user pause or verified completion.
+Use this once in a new OpenCode session. Thereafter a command from §7 is sufficient. Do not paste the full PRD, audit catalogue or phase plan into chat; read relevant repository documents instead.
+
+> Act as ShopOS orchestrator. Safely sync main, read AGENTS.md, docs/FAST-CONTEXT.md, this runbook and docs/tasks.md; consult docs/OPERATIONAL-COMPLETENESS.md and the relevant phase/contract only as needed. Verify source and test evidence, discover actual installed skills/workers, resume existing tasks, and execute approved dependency-ready AI work with shared multi-tenant engines, exclusive file ownership, QA and verified main commits. Audit before implementing the new gap work (Q07); preserve historical DONE evidence, classify gaps by AI capability, and route only genuine owner/external blockers for review. Continue while approved eligible work and runtime remain. Never invent tests, approvals, hardware evidence or agents.
+
+Even shorter once the repo is opened:
+
+```text
+CONTINUE — follow AGENTS.md and docs/agent-system/OPENCODE.md.
+```
+
+## 7. Command vocabulary (plain chat instructions, not shell commands)
+
+| Command | Behavior |
+|---|---|
+| AUDIT | Inspect actual source, functions, routes, database and tests for current task/scope; report evidence and gaps. Q07 remains an audit-only task: no application changes during it. |
+| STATUS | Report live Git, current task/phase, verified evidence, pending tasks, blockers and next eligible work; no implementation requested. |
+| NEXT | Identify next dependency-ready approved task and its expected ownership/acceptance. |
+| CONTINUE | Resume eligible approved AI implementation after prerequisites; loop task → code → QA → docs/memory → commit/push main → remote verification → next task until paused, runtime ends, or no eligible work. |
+| RECONSTRUCT | Reconcile documented requirements with actual source, map gaps to existing unique task IDs/owners, split children as needed and validate the dependency DAG; do not invent phases/approve new scope. |
+| REUSE | Inventory existing reusable UI/business components, contracts and duplication; recommend or implement safe consolidation only under the approved scoped task and regression checks. |
+| BUILD | Implement next approved dependency-ready task(s) as real source code; preserve shared engines and perform required QA and Git synchronization. Unapproved decision/external gates remain. |
+| QA | Run applicable actual tests and independent acceptance/negative cases, record outcomes; do not invent test execution or claim physical/provider verification. |
+| FIX | Correct the specified verified defect within approved scope, with regression test and standard commit/push loop. |
+| REVIEW | Produce a consolidated owner decision/external-action queue: question/options, consequence, task IDs, prerequisite, recommended decision where supported. No assumed approval. |
+| SYNC | Safely reconcile repo, task board, docs/contract/progress and memory with verified work; commit/push permitted scoped changes and verify remote. Never force/reset or mark unverified work complete. |
+| RELEASE | Prepare staging/release evidence, readiness and blockers (incl. Q09/DEP02), seek explicit DEP03 owner authorization. Not permission to deploy production, charge money, or enable a regulated/provider workflow. |
+| PAUSE | Safely checkpoint work, preserve uncommitted files, record actual unfinished state/owner and stop further changes. |
+
+At startup, derive command scope from the current task and explicit latest user request. Commands are shortcuts to repository-governed actions; they do not bypass security, scope or production gates. If unclear, inspect current task and ask only when a consequential decision is genuinely missing. Do not launch a new full-repository audit for every CONTINUE; Q07 is the approved expansion audit, after which audit targeted changes.
+
+## 8. AI execution classification and owner review
+
+Maintain **one** task board (`docs/tasks.md`) and record one execution capability per task or child slice alongside existing status (capability is not status):
+
+- **AI_CAN_COMPLETE** — approved code, architecture, UI, API, RLS, migrations in isolated test environments, refactors, QA and documentation. Execute autonomously when eligible; finish QA and verified main commit.
+- **AI_CAN_BUILD_USER_REVIEW_REQUIRED** — technically build configurable or sandbox-safe foundations, but activation/publication depends on explicit policy or approval: exact subscription entitlements/limits, commission rate, pricing treatment, trial transition, agreement text, provider configuration or regulated policy. Split AI preparation from the gated portion; do not guess or hardcode decisions.
+- **AI_CANNOT_COMPLETE_INDEPENDENTLY** — physical merchant hardware validation, KYC/bank/credentials, real-world shop visits, licensing, qualified compliance/tax review, real-money/provider settlement or production authorization. Prepare safe test steps and ask owner/external party for concrete action; record BLOCKED or UNVERIFIED until evidence exists.
+
+For each review item provide task ID, decision/action, options, recommended choice if supported, consequence of delay, evidence needed, and independent work still ready. No routine approval pauses. Never ask the owner to repeatedly paste requirements; refer to canonical repo files. Scope/contract/release approval rules remain mandatory.
+
+## 9. Repository-driven collaboration
+
+The owner defines business needs and approves unresolved genuine business decisions. ChatGPT or another authorized architecture/coding assistant may audit, plan, implement or review directly in the same GitHub repo; OpenCode is one execution runtime, not a mandatory bottleneck. GitHub main, current source, approved docs and verified evidence are authoritative; conversation/memory is a shortcut only. Any runtime must follow AGENTS.md, share task IDs and exclusive file ownership, coordinate actual handoffs, run QA, update docs/memory, push and verify main before closing its task. Do not claim another runtime is running, or hand off to imaginary workers. Never work on a shared task concurrently without coordination. Read only relevant requirements and source for the current slice; no repeated long prompts or duplicate planning documents.
