@@ -170,24 +170,28 @@ function WorkspaceRoute({ locale }: { locale: Locale }) {
       return <LazyRoute loader={() => import('../industries/clinic/route')} exportName="ClinicRoute" locale={locale} />
     }
   }
-  // Healthcare demonstration module (additive, synthetic demo data only).
-  // C06.01 handoff: healthcare route remains quarantined here until
-  // src/industries/healthcare/* compile/guard defects are fixed by C06.01.
-  // C06.01 is the single writer to re-enable this path in App.tsx by replacing
-  // this gate with an explicit LazyRoute to ../industries/healthcare/route
-  // (export HealthcareRoute) after its module compiles and preserves gating.
+  // Healthcare demonstration module (DEV-only, synthetic demo data only).
+  // C06.01: re-enabled only as an explicit lazy route behind a strict gate:
+  // non-production build + authenticated clinic workspace + active access.
+  // The route itself also re-checks the same gate and uses scoped synthetic
+  // localStorage state (no production clinical records).
   if (pathname === '/healthcare') {
     const canPreviewHealthcareDemo =
       import.meta.env.DEV && workspace.industry === 'clinic' && workspace.access.has_access
+    if (!canPreviewHealthcareDemo) {
+      return (
+        <StatePanel
+          kind="permissionDenied"
+          title="Healthcare demo unavailable"
+          description="The synthetic healthcare demo is only available in non-production builds for an authenticated clinic workspace with active access."
+        />
+      )
+    }
     return (
-      <StatePanel
-        kind={canPreviewHealthcareDemo ? 'empty' : 'permissionDenied'}
-        title={canPreviewHealthcareDemo ? 'Healthcare demo is temporarily unavailable' : 'Healthcare demo unavailable'}
-        description={
-          canPreviewHealthcareDemo
-            ? 'The synthetic healthcare demo is quarantined until C06.01 repairs healthcare compile/guard defects. No demo clinical data is shown from the broken route in this build.'
-            : 'Healthcare demo routes are only available in non-production builds for an authenticated clinic workspace with active access.'
-        }
+      <LazyRoute
+        loader={() => import('../industries/healthcare/route')}
+        exportName="HealthcareRoute"
+        locale={locale}
       />
     )
   }

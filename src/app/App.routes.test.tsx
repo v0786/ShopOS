@@ -128,7 +128,30 @@ describe('App route smoke/guard wiring (U01.01)', () => {
     expect(await screen.findByText('You do not have permission to view or perform this action.')).toBeInTheDocument()
   })
 
-  it('quarantines healthcare demo route (no demo data rendered)', async () => {
+  it('gates healthcare demo route: unavailable for wrong access, DEV synthetic demo for active clinic access', async () => {
+    // wrong industry / no access => denied
+    setPath('/healthcare')
+    mockSession('user-3')
+    workspaceMocks.useWorkspace.mockReturnValue({
+      workspace: {
+        id: 'ws-1',
+        name: 'Grocery One',
+        slug: 'grocery-one',
+        industry: 'grocery',
+        modules: ['catalogue'],
+        access: { has_access: false },
+      },
+      store: { id: 'st-1', name: 'Branch 1' },
+      userId: 'user-3',
+    })
+
+    const { unmount } = render(<App />)
+    await waitFor(() => expect(screen.getByTestId('shell')).toBeInTheDocument())
+    expect(await screen.findByText('Healthcare demo unavailable')).toBeInTheDocument()
+    expect(screen.queryByText(/DEV synthetic demo/i)).not.toBeInTheDocument()
+    unmount()
+
+    // active clinic access in DEV => synthetic demo route renders (no production clinical data)
     setPath('/healthcare')
     mockSession('user-3')
     workspaceMocks.useWorkspace.mockReturnValue({
@@ -136,17 +159,19 @@ describe('App route smoke/guard wiring (U01.01)', () => {
         id: 'ws-1',
         name: 'Clinic One',
         slug: 'clinic-one',
+        organization: { id: 'org-1', name: 'Clinic One' },
+        role: 'owner',
         industry: 'clinic',
         modules: ['catalogue'],
         access: { has_access: true },
       },
+      store: { id: 'st-1', name: 'Branch 1' },
+      userId: 'user-3',
     })
 
     render(<App />)
-
     await waitFor(() => expect(screen.getByTestId('shell')).toBeInTheDocument())
-    expect(await screen.findByText('Healthcare demo is temporarily unavailable')).toBeInTheDocument()
-    expect(screen.queryByText(/Hospital command center/i)).not.toBeInTheDocument()
-    expect(screen.queryByText(/Clinical desk/i)).not.toBeInTheDocument()
+    expect(await screen.findByText(/ShopOS Healthcare \(DEV synthetic demo\)/i)).toBeInTheDocument()
+    expect(screen.getAllByText(/DEMONSTRATION — NOT VALID FOR CLINICAL USE/i).length).toBeGreaterThan(0)
   })
 })

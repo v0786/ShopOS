@@ -7,12 +7,14 @@
  * local state. No automated diagnosis. Carries the DEMONSTRATION watermark.
  */
 
-import React, { useMemo, useState } from 'react';
-import { Search, ShoppingCart, TrendingUp, Users } from 'lucide-react';
-import { Button, DataTable, TextField, StatusBadge, NotificationBanner, SelectField } from '../../../design-system/ui';
+import { useMemo, useState } from 'react';
+import { Search, ShoppingCart } from 'lucide-react';
+import { Button, DataTable, TextField, StatusBadge, SelectField } from '../../../design-system/ui';
+import type { DataTableColumn } from '../../../design-system/ui/DataTable';
 import { useHC } from '../state/HCContext';
-import { DemoBanner, SectionHeader, UHIDBadge, PrintAction } from './Primitives';
-import type { HCDiagnosticTestDefinition, HCHealthPackage } from '../types/healthcare';
+import { DemoBanner, SectionHeader } from './Primitives';
+import { HC_DEMO_WATERMARK } from '../state/HCContext';
+import type { HCDiagnosticTestDefinition } from '../types/healthcare';
 
 export function DiagnosticCatalogue() {
   const { tests, packages: pkgs, addRadiologyOrder } = useHC();
@@ -63,7 +65,7 @@ export function DiagnosticCatalogue() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search…"
-            leftIcon={<Search className="h-4 w-4" />}
+            leftAdornment={<Search className="h-4 w-4" />}
           />
         </div>
         <div className="w-full sm:w-[220px]">
@@ -77,14 +79,14 @@ export function DiagnosticCatalogue() {
       </div>
 
       <div className="bg-[#fff] border border-[#e2e8f0] rounded-xl overflow-hidden">
-        <DataTable
+        <DataTable<HCDiagnosticTestDefinition>
           caption="Diagnostic test catalogue"
-          columns={[
+          columns={([
             { key: 'code', header: 'Code', render: (r: HCDiagnosticTestDefinition) => <span className="font-mono text-xs text-[var(--udbhav-ds-text-muted)]">{r.code}</span> },
             { key: 'name', header: 'Test', render: (r: HCDiagnosticTestDefinition) => <div className="font-medium">{r.name}{r.shortName ? ` (${r.shortName})` : ''}</div> },
             { key: 'department', header: 'Department', render: (r: HCDiagnosticTestDefinition) => r.department },
             { key: 'specimen', header: 'Specimen', render: (r: HCDiagnosticTestDefinition) => r.specimen },
-            { key: 'format', header: 'Format', render: (_r: HCDiagnosticTestDefinition) => <StatusBadge tone="info" label="Configurable" compact /> },
+            { key: 'format', header: 'Format', render: (_r: HCDiagnosticTestDefinition) => <StatusBadge tone="info" label="Configurable" /> },
             { key: 'price', header: 'Price (₹)', render: (r: HCDiagnosticTestDefinition) => String(r.price) },
             { key: 'tat', header: 'TAT', render: (r: HCDiagnosticTestDefinition) => `${r.tatHours} hrs` },
             { key: 'action', header: '', render: (r: HCDiagnosticTestDefinition) => (
@@ -92,10 +94,10 @@ export function DiagnosticCatalogue() {
                 {inCart(r.id) ? 'In cart' : 'Add'}
               </Button>
             )},
-          ]}
+          ] as DataTableColumn<HCDiagnosticTestDefinition>[])}
           rows={filtered}
-          getRowKey={(r: HCDiagnosticTestDefinition) => r.id}
-          emptyMessage="No tests match search."
+          rowKey={(r: HCDiagnosticTestDefinition) => r.id}
+          emptyDescription="No tests match search."
         />
       </div>
 
@@ -120,7 +122,7 @@ export function DiagnosticCatalogue() {
         ))}
       </div>
 
-      <DemoBanner compact message={DEMO_WATERMARK_TEXT} />
+      <DemoBanner compact message={HC_DEMO_WATERMARK} />
     </div>
   );
 }
@@ -163,28 +165,28 @@ export function DiagnosticMarketplace() {
           />
         </div>
         <div className="flex-1">
-          <TextField label="Search tests & packages" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search…" leftIcon={<Search className="h-4 w-4" />} />
+          <TextField label="Search tests & packages" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search…" leftAdornment={<Search className="h-4 w-4" />} />
         </div>
       </div>
 
       <div className="bg-[#fff] border border-[#e2e8f0] rounded-xl overflow-hidden">
-        <DataTable
+        <DataTable<HCDiagnosticTestDefinition>
           caption="Bookable diagnostics"
-          columns={[
-            { key: 'name', header: 'Test / package', render: (r: any) => <div className="font-medium">{r.name}</div> },
-            { key: 'department', header: 'Department', render: (r: any) => r.department },
-            { key: 'specimen', header: 'Specimen', render: (r: any) => r.specimen },
-            { key: 'price', header: 'Price (₹)', render: (r: any) => String(r.price) },
-            { key: 'home', header: 'Home collection', render: (_r: any) => <StatusBadge tone="neutral" label="Available" compact /> },
-            { key: 'action', header: '', render: (_r: any) => <Button variant="outline" size="sm">Book</Button> },
-          ]}
+          columns={([
+            { key: 'name', header: 'Test / package', render: (r: HCDiagnosticTestDefinition) => <div className="font-medium">{r.name}</div> },
+            { key: 'department', header: 'Department', render: (r: HCDiagnosticTestDefinition) => r.department },
+            { key: 'specimen', header: 'Specimen', render: (r: HCDiagnosticTestDefinition) => r.specimen },
+            { key: 'price', header: 'Price (₹)', render: (r: HCDiagnosticTestDefinition) => String(r.price) },
+            { key: 'home', header: 'Home collection', render: (_r: HCDiagnosticTestDefinition) => <StatusBadge tone="neutral" label="Available" /> },
+            { key: 'action', header: '', render: (_r: HCDiagnosticTestDefinition) => <Button variant="outline" size="sm">Book</Button> },
+          ] as DataTableColumn<HCDiagnosticTestDefinition>[])}
           rows={filtered}
-          getRowKey={(r: any) => r.id}
-          emptyMessage="No tests match search."
+          rowKey={(r: HCDiagnosticTestDefinition) => r.id}
+          emptyDescription="No tests match search."
         />
       </div>
 
-      <DemoBanner compact message={DEMO_WATERMARK_TEXT} />
+      <DemoBanner compact message={HC_DEMO_WATERMARK} />
     </div>
   );
 }

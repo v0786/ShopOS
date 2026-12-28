@@ -7,11 +7,13 @@
  * watermark. No automated diagnosis.
  */
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Printer, Search } from 'lucide-react';
-import { Button, DataTable, TextField, StatusBadge, NotificationBanner } from '../../../design-system/ui';
+import { Button, DataTable, TextField, StatusBadge } from '../../../design-system/ui';
+import type { DataTableColumn } from '../../../design-system/ui/DataTable';
 import { useHC } from '../state/HCContext';
 import { DemoBanner, SectionHeader, BarcodePreview, PrintAction } from './Primitives';
+import { HC_DEMO_WATERMARK } from '../state/HCContext';
 import type { HCSpecimen } from '../types/healthcare';
 
 export function LaboratoryIS({ initialTab = 'reception' }: { initialTab?: 'reception' | 'results' | 'verify' }) {
@@ -65,11 +67,11 @@ export function LaboratoryIS({ initialTab = 'reception' }: { initialTab?: 'recep
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search…"
-            leftIcon={<Search className="h-4 w-4" />}
+            leftAdornment={<Search className="h-4 w-4" />}
           />
         </div>
         <div className="flex gap-2">
-          {['reception', 'results', 'verify'].map((t) => (
+          {(['reception', 'results', 'verify'] as const).map((t) => (
             <Button
               key={t}
               variant={tab === t ? 'primary' : 'outline'}
@@ -83,12 +85,12 @@ export function LaboratoryIS({ initialTab = 'reception' }: { initialTab?: 'recep
       </div>
 
       <div className="bg-[#fff] border border-[#e2e8f0] rounded-xl overflow-hidden">
-        <DataTable
+        <DataTable<HCSpecimen>
           caption="Specimen worklist"
-          columns={[
+          columns={([
             { key: 'barcode', header: 'Barcode', render: (r: HCSpecimen) => <BarcodePreview value={r.barcode} /> },
             { key: 'patient', header: 'Patient', render: (r: HCSpecimen) => patients.find((p) => p.id === r.patientId)?.fullName ?? r.patientId },
-            { key: 'status', header: 'Status', render: (r: HCSpecimen) => <StatusBadge tone="info" label={r.status.replace(/_/g, ' ')} compact /> },
+            { key: 'status', header: 'Status', render: (r: HCSpecimen) => <StatusBadge tone="info" label={r.status.replace(/_/g, ' ')} /> },
             { key: 'collected', header: 'Collected', render: (r: HCSpecimen) => r.collectedAt.slice(0, 16) },
             { key: 'action', header: '', render: (r: HCSpecimen) => (
               <div className="flex gap-1">
@@ -107,10 +109,10 @@ export function LaboratoryIS({ initialTab = 'reception' }: { initialTab?: 'recep
                 )}
               </div>
             )},
-          ]}
+          ] as DataTableColumn<HCSpecimen>[])}
           rows={filtered}
-          getRowKey={(r: HCSpecimen) => r.id}
-          emptyMessage="No specimens match search."
+          rowKey={(r: HCSpecimen) => r.id}
+          emptyDescription="No specimens match search."
         />
       </div>
 
@@ -145,7 +147,7 @@ export function LaboratoryIS({ initialTab = 'reception' }: { initialTab?: 'recep
         </div>
       )}
 
-      <DemoBanner compact message="DEMONSTRATION — NOT VALID FOR CLINICAL USE" />
+      <DemoBanner compact message={HC_DEMO_WATERMARK} />
     </div>
   );
 }

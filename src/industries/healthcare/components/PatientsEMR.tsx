@@ -6,20 +6,20 @@
  * role-gated. Every screen carries the DEMONSTRATION watermark.
  */
 
-import React, { useMemo, useState } from 'react';
-import { Lock, Search, UserPlus } from 'lucide-react';
+import { useMemo, useState, type FormEvent } from 'react';
+import { Search, UserPlus } from 'lucide-react';
 import { Button, Dialog, DataTable, TextField, StatusBadge, NotificationBanner, SelectField } from '../../../design-system/ui';
+import { StatePanel } from '../../../shared/patterns';
 import { useHC } from '../state/HCContext';
 import {
   DemoBanner,
-  ModalShell,
   SectionHeader,
-  StatusText,
   UHIDBadge,
   RestrictedScreen,
   PrintAction,
   DownloadAction,
 } from './Primitives';
+import { HC_DEMO_WATERMARK } from '../state/HCContext';
 import type { HCPatient, HCConsultation } from '../types/healthcare';
 
 const EMR_TABS = [
@@ -65,20 +65,22 @@ export function PatientsEMR() {
   const patient = patients.find((p) => p.id === selectedPatientId) ?? patients[0];
   const canViewClinical = !!patient && (patient.confidentialFlag === false || selectedPatientId === undefined);
 
-  const handleRegSubmit = (e: React.FormEvent) => {
+  const handleRegSubmit = (e: FormEvent) => {
     e.preventDefault();
     setRegError('');
     if (!fullName?.trim() || !phone?.trim()) { setRegError('Name and phone are required'); return }
     addPatient({
-      fullName: fullName.trim(), dob, gender, phone: phone.trim(), email: email.trim(),
-      address: address.trim(), bloodGroup, allergies: allergiesText ? allergiesText.split(',').map(s => s.trim()).filter(Boolean) : [],
+      fullName: fullName.trim(), dob, age: 0, gender, phone: phone.trim(), email: email.trim(),
+      address: address.trim(), preferredLanguage: 'en',
+      emergencyContactName: emergencyName.trim(), emergencyContactPhone: emergencyPhone.trim(),
+      guardianOrDependant: '', bloodGroup, allergies: allergiesText ? allergiesText.split(',').map(s => s.trim()).filter(Boolean) : [],
       existingConditions: conditionsText ? conditionsText.split(',').map(s => s.trim()).filter(Boolean) : [],
       previousSurgeries: [], currentMedications: [], insuranceProvider: 'Self Pay', policyNumber: '',
       referralSource: 'walk-in', branchId: activeBranchId ?? '', assignedDoctorId: '',
       confidentialFlag: false, familyLinks: [], consents: [],
     });
     setRegOpen(false);
-    setFullName(''); setPhone(''); setEmail(''); setAddress(''); setAllergiesText(''); setConditionsText('');
+    setFullName(''); setPhone(''); setEmail(''); setAddress(''); setAllergiesText(''); setConditionsText(''); setEmergencyName(''); setEmergencyPhone('');
   };
 
   if (!patient) {
@@ -114,7 +116,7 @@ export function PatientsEMR() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search…"
-            leftIcon={<Search className="h-4 w-4" />}
+            leftAdornment={<Search className="h-4 w-4" />}
           />
         </div>
         <div className="flex flex-col gap-2">
@@ -125,7 +127,7 @@ export function PatientsEMR() {
       </div>
 
       <div className="bg-[#fff] border border-[#e2e8f0] rounded-xl overflow-hidden">
-        <DataTable
+        <DataTable<HCPatient>
           caption="Patient directory"
           columns={[
             { key: 'uhid', header: 'UHID', render: (r: HCPatient) => <UHIDBadge uhid={r.uhid} compact /> },
@@ -135,9 +137,9 @@ export function PatientsEMR() {
             { key: 'branch', header: 'Branch', render: (_r: HCPatient) => activeBranchId ?? '—' },
           ]}
           rows={filteredPatients}
-          getRowKey={(r: HCPatient) => r.id}
+          rowKey={(r: HCPatient) => r.id}
           onRowClick={(r) => setSelectedPatientId(r.id)}
-          emptyMessage="No patients match search."
+          emptyDescription="No patients match search."
         />
       </div>
 
@@ -169,16 +171,16 @@ export function PatientsEMR() {
                 {pConsults.length === 0 ? (
                   <StatePanel kind="empty" title="No consultations" description="Create a consultation from the doctor workspace." />
                 ) : (
-                  <DataTable
+                  <DataTable<HCConsultation>
                     caption="Consultations"
                     columns={[
                       { key: 'date', header: 'Date', render: (r: HCConsultation) => r.date },
-                      { key: 'status', header: 'Status', render: (r: HCConsultation) => <StatusBadge tone="info" label={r.status} compact /> },
+                      { key: 'status', header: 'Status', render: (r: HCConsultation) => <StatusBadge tone="info" label={r.status} /> },
                       { key: 'complaint', header: 'Chief complaint', render: (r: HCConsultation) => r.chiefComplaint ?? '—' },
                     ]}
                     rows={pConsults}
-                    getRowKey={(r: HCConsultation) => r.id}
-                    emptyMessage="No consultations."
+                    rowKey={(r: HCConsultation) => r.id}
+                    emptyDescription="No consultations."
                   />
                 )}
               </div>
@@ -208,7 +210,7 @@ export function PatientsEMR() {
         </>
       )}
 
-      <Dialog open={regOpen} onClose={() => setRegOpen(false)} title="Register patient (demonstration)">
+      <Dialog open={regOpen} onClose={() => setRegOpen(false)} title="Register patient (synthetic demonstration)">
         <form onSubmit={handleRegSubmit} className="space-y-3">
           <TextField label="Full name" value={fullName} onChange={(e) => setFullName(e.target.value)} required />
           <div className="grid grid-cols-2 gap-3">
@@ -220,12 +222,20 @@ export function PatientsEMR() {
               options={['Female','Male','Other','Prefer not to say'].map(g => ({ value: g, label: g }))}
             />
           </div>
-          <TextField label="Phone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} required />
+          <div className="grid grid-cols-2 gap-3">
+            <TextField label="Phone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} required />
+            <SelectField label="Blood group" value={bloodGroup} onChange={(e) => setBloodGroup(e.target.value as HCPatient['bloodGroup'])} options={['Unknown','A+','A-','B+','B-','AB+','AB-','O+','O-'].map(v => ({value:v,label:v}))} />
+          </div>
           <TextField label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
           <TextField label="Address" value={address} onChange={(e) => setAddress(e.target.value)} />
           <TextField label="Allergies (comma separated)" value={allergiesText} onChange={(e) => setAllergiesText(e.target.value)} placeholder="e.g. Penicillin, Dust" />
           <TextField label="Existing conditions (comma separated)" value={conditionsText} onChange={(e) => setConditionsText(e.target.value)} placeholder="e.g. Diabetes, Hypertension" />
-          {regError && <NotificationBanner tone="error" title="Validation error" message={regError} />}
+          <div className="grid grid-cols-2 gap-3">
+            <TextField label="Emergency contact name" value={emergencyName} onChange={(e) => setEmergencyName(e.target.value)} />
+            <TextField label="Emergency contact phone" value={emergencyPhone} onChange={(e) => setEmergencyPhone(e.target.value)} />
+          </div>
+          {regError && <NotificationBanner tone="error" title="Validation error" description={regError} />}
+          <p className="text-xs text-[var(--udbhav-ds-text-muted)]">{HC_DEMO_WATERMARK}. Do not enter real patient clinical records.</p>
           <div className="mt-4 flex justify-end gap-2">
             <Button variant="ghost" size="sm" onClick={() => { setRegOpen(false); setRegError(''); }}>Cancel</Button>
             <Button variant="primary" size="sm" type="submit">Save patient</Button>
@@ -233,7 +243,7 @@ export function PatientsEMR() {
         </form>
       </Dialog>
 
-      <DemoBanner compact message={DEMO_WATERMARK_TEXT} />
+      <DemoBanner compact message={HC_DEMO_WATERMARK} />
     </div>
   );
 }

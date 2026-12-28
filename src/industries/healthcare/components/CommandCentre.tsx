@@ -6,16 +6,17 @@
  * synthetic HCContext demo data. Demonstration-only; carries the watermark.
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
-import { Activity, Users, Calendar, CreditCard } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { Activity } from 'lucide-react';
 import { Button, DataTable, StatusBadge, KpiCard, NotificationBanner } from '../../../design-system/ui';
-import { useHC } from '../state/HCContext';
-import { getClinicDashboardStatsSupabase } from '../../clinic/service.supabase';
+
+import { useHC, HC_DEMO_WATERMARK } from '../state/HCContext';
 import { DemoBanner, SectionHeader } from './Primitives';
+import type { HCAppointment, HCQueueToken } from '../types/healthcare';
 
 export function CommandCentre() {
   const {
-    patients, appointments, queue, invoices, claims, activeBranchId,
+    patients, appointments, queue,
     subscriptionReadOnly,
   } = useHC();
 
@@ -24,17 +25,14 @@ export function CommandCentre() {
   const [error, setError] = useState<string | null>(null);
 
   const loadStats = useCallback(async () => {
-    if (!activeBranchId) return;
+    // DEMO ONLY: show local synthetic stats; do not call production clinic services.
     setLoading(true); setError(null);
     try {
-      const s = await getClinicDashboardStatsSupabase(activeBranchId, activeBranchId);
-      setStats(s);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to load clinic stats');
+      setStats(null);
     } finally {
       setLoading(false);
     }
-  }, [activeBranchId]);
+  }, []);
 
   useEffect(() => {
     void loadStats();
@@ -49,16 +47,16 @@ export function CommandCentre() {
     <div className="space-y-5">
       <SectionHeader
         title="Clinic Command Centre"
-        subtitle="Owner/reception dashboard — real clinic stats when backed by production clinic services, otherwise demonstration data."
+        subtitle="Owner/reception dashboard — synthetic demonstration data only (no production clinical records)."
         action={
-          <Button variant="outline" size="sm" onClick={() => void loadStats()} leftIcon={<Activity className="h-4 w-4" />}>
+          <Button variant="outline" size="sm" onClick={() => void loadStats()} leftIcon={<Activity className="h-4 w-4" />} disabled={loading}>
             Refresh
           </Button>
         }
       />
       <DemoBanner compact />
 
-      {error && <NotificationBanner tone="error" title="Stats unavailable" message={error} />}
+      {error && <NotificationBanner tone="error" title="Stats unavailable" description={error} />}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <KpiCard label="Patients today" value={String(patientsToday)} delta="+0" deltaTone="neutral" />
@@ -71,43 +69,43 @@ export function CommandCentre() {
         <div className="lg:col-span-2">
           <div className="bg-[#fff] border border-[#e2e8f0] rounded-xl p-4">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--udbhav-ds-text-muted)] mb-3">Today's appointments</h3>
-            <DataTable
+            <DataTable<HCAppointment>
               caption="Appointments today"
-              columns={[
-                { key: 'time', header: 'Time', render: (r: any) => r.timeSlot },
-                { key: 'patient', header: 'Patient', render: (r: any) => patients.find((p) => p.id === r.patientId)?.fullName ?? r.patientId },
-                { key: 'doctor', header: 'Doctor', render: (r: any) => r.doctorId ?? '—' },
-                { key: 'room', header: 'Room', render: (r: any) => r.room ?? '—' },
-                { key: 'status', header: 'Status', render: (r: any) => <StatusBadge tone="info" label={r.status} compact /> },
-              ]}
+              columns={([
+                { key: 'time', header: 'Time', render: (r: HCAppointment) => r.timeSlot },
+                { key: 'patient', header: 'Patient', render: (r: HCAppointment) => patients.find((p) => p.id === r.patientId)?.fullName ?? r.patientId },
+                { key: 'doctor', header: 'Doctor', render: (r: HCAppointment) => r.doctorId ?? '—' },
+                { key: 'room', header: 'Room', render: (r: HCAppointment) => r.room ?? '—' },
+                { key: 'status', header: 'Status', render: (r: HCAppointment) => <StatusBadge tone="info" label={r.status} /> },
+              ] as import('../../../design-system/ui/DataTable').DataTableColumn<HCAppointment>[])}
               rows={appointments.filter((a) => a.date === new Date().toISOString().slice(0, 10))}
-              getRowKey={(r: any) => r.id}
-              emptyMessage="No appointments scheduled today."
+              rowKey={(r: HCAppointment) => r.id}
+              emptyDescription="No appointments scheduled today."
             />
           </div>
         </div>
         <div>
           <div className="bg-[#fff] border border-[#e2e8f0] rounded-xl p-4">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--udbhav-ds-text-muted)] mb-3">Queue</h3>
-            <DataTable
+            <DataTable<HCQueueToken>
               caption="Queue"
-              columns={[
-                { key: 'token', header: 'Token', render: (r: any) => <span className="font-mono text-xs">{r.tokenNumber}</span> },
-                { key: 'patient', header: 'Patient', render: (r: any) => patients.find((p) => p.id === r.patientId)?.fullName ?? r.patientId },
-                { key: 'status', header: 'Status', render: (r: any) => <StatusBadge tone="info" label={r.status} compact /> },
-              ]}
+              columns={([
+                { key: 'token', header: 'Token', render: (r: HCQueueToken) => <span className="font-mono text-xs">{r.tokenNumber}</span> },
+                { key: 'patient', header: 'Patient', render: (r: HCQueueToken) => patients.find((p) => p.id === r.patientId)?.fullName ?? r.patientId },
+                { key: 'status', header: 'Status', render: (r: HCQueueToken) => <StatusBadge tone="info" label={r.status} /> },
+              ] as import('../../../design-system/ui/DataTable').DataTableColumn<HCQueueToken>[])}
               rows={queue}
-              getRowKey={(r: any) => r.id}
-              emptyMessage="No queue entries."
+              rowKey={(r: HCQueueToken) => r.id}
+              emptyDescription="No queue entries."
             />
           </div>
           {subscriptionReadOnly && (
-            <NotificationBanner tone="warning" title="Read-only" message="Subscription read-only preview active — modifications are temporarily disabled." />
+            <NotificationBanner tone="warning" title="Read-only" description="Subscription read-only preview active — modifications are temporarily disabled." />
           )}
         </div>
       </div>
 
-      <DemoBanner compact message={DEMO_WATERMARK_TEXT} />
+      <DemoBanner compact message={HC_DEMO_WATERMARK} />
     </div>
   );
 }

@@ -10,22 +10,23 @@
  * DEMONSTRATION_WATERMARK_TEXT. No real patient data flows through these primitives.
  */
 
-import React, { ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { ShieldAlert, Lock, Printer, Download, QrCode } from 'lucide-react';
-import { Button, StatusBadge } from '../../../design-system/ui';
+import { Button } from '../../../design-system/ui';
 import { DEMO_WATERMARK_TEXT } from '../types/healthcare';
 
 export interface DemoBannerProps {
   compact?: boolean;
   message?: string;
+  className?: string;
 }
 
-export function DemoBanner({ compact = false, message }: DemoBannerProps) {
+export function DemoBanner({ compact = false, message, className = '' }: DemoBannerProps) {
   return (
     <div
       className={`flex items-center gap-2.5 text-xs font-medium leading-snug rounded-xl border px-3 py-2.5 bg-[#fdf3e3] border-[#ebd09e] text-[#78350f] ${
         compact ? 'px-2 py-1.5' : ''
-      }`}
+      } ${className}`.trim()}
     >
       <ShieldAlert className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
       <span>{message ?? DEMO_WATERMARK_TEXT}</span>
@@ -136,7 +137,7 @@ export function RestrictedScreen({ title, description, onUnlock }: RestrictedScr
           'Current demonstration role does not have permission to view confidential medical records. Business ownership alone does not grant clinical access.'}
       </p>
       {onUnlock && (
-        <Button variant="primary" size="sm" mt="6" onClick={onUnlock} className="mt-6">
+        <Button variant="primary" size="sm" onClick={onUnlock} className="mt-6">
           Resume Demo Session
         </Button>
       )}

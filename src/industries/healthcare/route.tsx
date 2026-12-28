@@ -1,20 +1,18 @@
 /*
- * ShopOS Healthcare — route.
+ * ShopOS Healthcare — DEV-only synthetic demo route.
  *
- * Mounts the healthcare demonstration workspaces behind the production
- * workspace/entitlement layer. All healthcare surfaces are demonstration-only
- * (synthetic localStorage state, DEMONSTRATION watermarks, role-gated records).
- * Real clinical operations require an approved backend + compliance review.
- *
- * This route is additive to production and does not replace any existing
- * industry route, auth, or business logic.
+ * C06.01: healthcare demo is mounted only through App.tsx behind
+ * import.meta.env.DEV && authenticated clinic workspace && active access.
+ * This route is defensive as well and renders only synthetic local demo state
+ * scoped to tenant/branch/user/role in HCContext (no production clinical
+ * records, no unscoped browser persistence).
  */
 
 import { useState } from 'react'
 import { useWorkspace } from '../../app/providers/workspace-provider'
 import { useNavigate } from '../../app/router'
-import { Button, StatePanel, DataTable, StatusBadge } from '../../design-system/ui'
-import { useHC, HCProvider } from './state/HCContext'
+import { Button, StatePanel } from '../../design-system/ui'
+import { HCProvider, HC_DEMO_WATERMARK } from './state/HCContext'
 import {
   CommandCentre,
   PatientsEMR,
@@ -26,6 +24,7 @@ import {
   PatientPortal,
 } from './index'
 import { DemoBanner, SectionHeader } from './components/Primitives'
+import type { HCDemoScope } from './state/HCContext'
 
 const WORKSPACES = [
   { id: 'command', label: 'Command Centre', component: CommandCentre },
@@ -38,20 +37,31 @@ const WORKSPACES = [
   { id: 'patient_portal', label: 'Patient Portal', component: PatientPortal },
 ] as const
 
-export function HealthcareRoute({ locale }: { locale: string }) {
-  const context = useWorkspace()
+export function HealthcareRoute() {
+  const context = useWorkspace() as any
   const navigate = useNavigate()
   const organization = context?.workspace?.organization
   const store = context?.store
+  const workspace = context?.workspace
+  const userId = context?.userId ?? context?.user?.id ?? ''
   const [active, setActive] = useState<string>('command')
 
-  if (!organization || !store) {
+  const canRender =
+    import.meta.env.DEV &&
+    !!organization &&
+    !!store &&
+    !!workspace &&
+    !!userId &&
+    workspace.industry === 'clinic' &&
+    workspace.access.has_access
+
+  if (!canRender || !organization || !store || !workspace || !userId) {
     return (
       <div className="space-y-4">
         <StatePanel
-          kind="permissionDenied"
-          title="Healthcare workspace"
-          description="Select a healthcare organization and branch before using the demonstration module."
+          kind="permission-denied"
+          title="Healthcare demo unavailable"
+          description="The synthetic healthcare demo is only available in non-production builds for an authenticated clinic workspace with active access. No clinical data is shown."
         />
         <div className="flex justify-end">
           <Button variant="primary" size="sm" onClick={() => navigate('/onboarding')}>
@@ -62,19 +72,27 @@ export function HealthcareRoute({ locale }: { locale: string }) {
     )
   }
 
+  const scope: HCDemoScope = {
+    organizationId: organization.id,
+    storeId: store.id,
+    userId,
+    role: workspace.role,
+  }
+
   return (
-    <HCProvider>
+    <HCProvider scope={scope}>
       <div className="space-y-5">
         <SectionHeader
-          title="ShopOS Healthcare (demonstration)"
-          subtitle={`${organization.name} · ${store.name} · Synthetic data — not valid for clinical use`}
+          title="ShopOS Healthcare (DEV synthetic demo)"
+          subtitle={`${organization.name} · ${store.name} · ${HC_DEMO_WATERMARK}`}
         />
-        <DemoBanner compact />
+        <DemoBanner />
 
         <div className="flex gap-2 overflow-x-auto pb-2 border-b border-[#e2e8f0]">
           {WORKSPACES.map((w) => (
             <button
               key={w.id}
+              type="button"
               onClick={() => setActive(w.id)}
               className={`px-3 py-2 text-xs font-medium rounded-md whitespace-nowrap transition ${
                 active === w.id
@@ -96,7 +114,7 @@ export function HealthcareRoute({ locale }: { locale: string }) {
         {active === 'radiology' && <RadiologyIS />}
         {active === 'patient_portal' && <PatientPortal />}
 
-        <DemoBanner compact message="DEMONSTRATION — NOT VALID FOR CLINICAL USE" />
+        <DemoBanner compact message={HC_DEMO_WATERMARK} />
       </div>
     </HCProvider>
   )
