@@ -156,6 +156,7 @@ describe('QR Customer Ordering — schema, RLS and tenant isolation', () => {
     let tokenId: string
     let token: string
     let sessionCode: string
+    let productId: string
 
     beforeEach(async () => {
       const f = await request<{ id: string }>(db, APEX_OWNER, `
@@ -177,6 +178,13 @@ describe('QR Customer Ordering — schema, RLS and tenant isolation', () => {
       `, [APEX_ORG, APEX_STORE_DT, tableId])
       tokenId = q[0].id
       token = q[0].token
+
+      const p = await request<{ id: string }>(db, APEX_OWNER, `
+        INSERT INTO public.products (organization_id, store_id, name, sku, default_selling_price, gst_rate, is_taxable, is_active, available, unit)
+        VALUES ($1, $2, 'Paneer Pizza', 'PPZ-001', 29900, 5, true, true, true, 'piece')
+        RETURNING id
+      `, [APEX_ORG, APEX_STORE_DT])
+      productId = p[0].id
 
       const s = await request<{ session_code: string }>(db, APEX_OWNER, `
         INSERT INTO public.dining_sessions (organization_id, store_id, restaurant_table_id, qr_token_id, opened_by, session_code)
@@ -201,6 +209,25 @@ describe('QR Customer Ordering — schema, RLS and tenant isolation', () => {
       `, ['invalid-token-xyz'])
       expect(rows[0].ok).toBe(false)
       expect(rows[0].error).toBeTruthy()
+    })
+
+    it('anon can browse the active, available public menu', async () => {
+      const rows = await request<{ id: string, name: string, default_selling_price: number }>(db, null, `
+        SELECT id, name, default_selling_price FROM public.products
+        WHERE organization_id = $1 AND store_id = $2 AND is_active = true AND available = true
+      `, [APEX_ORG, APEX_STORE_DT])
+      expect(rows.length).toBeGreaterThanOrEqual(1)
+      expect(rows.some((r) => r.id === productId)).toBe(true)
+    })
+
+    it('anon cannot browse inactive or unavailable products', async () => {
+      await request(db, APEX_OWNER, `
+        UPDATE public.products SET available = false WHERE id = $1
+      `, [productId])
+      const rows = await request<{ id: string }>(db, null, `
+        SELECT id FROM public.products WHERE id = $1
+      `, [productId])
+      expect(rows).toEqual([])
     })
 
     it('anon can join an open dining session', async () => {
