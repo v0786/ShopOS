@@ -7,8 +7,8 @@
  */
 
 import { useMemo, useState, type FormEvent } from 'react';
-import { Search, UserPlus } from 'lucide-react';
-import { Button, Dialog, DataTable, TextField, StatusBadge, NotificationBanner, SelectField } from '../../../design-system/ui';
+import { UserPlus } from 'lucide-react';
+import { Button, Dialog, DataTable, TextField, StatusBadge, NotificationBanner, SelectField } from '../../../shared/ui';
 import { StatePanel } from '../../../shared/patterns';
 import { useHC } from '../state/HCContext';
 import {
@@ -102,7 +102,8 @@ export function PatientsEMR() {
         title="Patients & Electronic Medical Record"
         subtitle="Search, register, and view patient EMR (demonstration data — not valid for clinical use)."
         action={
-          <Button variant="primary" size="sm" onClick={() => { setRegOpen(true); setRegError(''); }} leftIcon={<UserPlus className="h-4 w-4" />}>
+          <Button variant="primary" size="sm" onClick={() => { setRegOpen(true); setRegError(''); }} className="flex items-center gap-1.5">
+            <UserPlus className="h-4 w-4 shrink-0" aria-hidden="true" />
             Register Patient
           </Button>
         }
@@ -116,13 +117,12 @@ export function PatientsEMR() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search…"
-            leftAdornment={<Search className="h-4 w-4" />}
           />
         </div>
         <div className="flex flex-col gap-2">
-          <Button variant="outline" size="sm" onClick={() => setActiveTab('Overview')} className={activeTab === 'Overview' ? 'bg-[#1f2937] text-white' : ''}>Overview</Button>
-          <Button variant="outline" size="sm" onClick={() => setActiveTab('Consultations')} className={activeTab === 'Consultations' ? 'bg-[#1f2937] text-white' : ''}>Consultations</Button>
-          <Button variant="outline" size="sm" onClick={() => setActiveTab('Vitals')} className={activeTab === 'Vitals' ? 'bg-[#1f2937] text-white' : ''}>Vitals</Button>
+          <Button variant="secondary" size="sm" onClick={() => setActiveTab('Overview')} className={activeTab === 'Overview' ? 'bg-[#1f2937] text-white' : ''}>Overview</Button>
+          <Button variant="secondary" size="sm" onClick={() => setActiveTab('Consultations')} className={activeTab === 'Consultations' ? 'bg-[#1f2937] text-white' : ''}>Consultations</Button>
+          <Button variant="secondary" size="sm" onClick={() => setActiveTab('Vitals')} className={activeTab === 'Vitals' ? 'bg-[#1f2937] text-white' : ''}>Vitals</Button>
         </div>
       </div>
 
@@ -137,9 +137,9 @@ export function PatientsEMR() {
             { key: 'branch', header: 'Branch', render: (_r: HCPatient) => activeBranchId ?? '—' },
           ]}
           rows={filteredPatients}
-          rowKey={(r: HCPatient) => r.id}
+          getRowKey={(r: HCPatient) => r.id}
           onRowClick={(r) => setSelectedPatientId(r.id)}
-          emptyDescription="No patients match search."
+          emptyMessage="No patients match search."
         />
       </div>
 
@@ -179,8 +179,8 @@ export function PatientsEMR() {
                       { key: 'complaint', header: 'Chief complaint', render: (r: HCConsultation) => r.chiefComplaint ?? '—' },
                     ]}
                     rows={pConsults}
-                    rowKey={(r: HCConsultation) => r.id}
-                    emptyDescription="No consultations."
+                    getRowKey={(r: HCConsultation) => r.id}
+                    emptyMessage="No consultations."
                   />
                 )}
               </div>
@@ -234,7 +234,7 @@ export function PatientsEMR() {
             <TextField label="Emergency contact name" value={emergencyName} onChange={(e) => setEmergencyName(e.target.value)} />
             <TextField label="Emergency contact phone" value={emergencyPhone} onChange={(e) => setEmergencyPhone(e.target.value)} />
           </div>
-          {regError && <NotificationBanner tone="error" title="Validation error" description={regError} />}
+          {regError && <NotificationBanner tone="error" title="Validation error" message={regError} />}
           <p className="text-xs text-[var(--udbhav-ds-text-muted)]">{HC_DEMO_WATERMARK}. Do not enter real patient clinical records.</p>
           <div className="mt-4 flex justify-end gap-2">
             <Button variant="ghost" size="sm" onClick={() => { setRegOpen(false); setRegError(''); }}>Cancel</Button>

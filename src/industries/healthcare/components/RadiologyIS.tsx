@@ -9,8 +9,7 @@
 
 import { useState, type FormEvent } from 'react';
 import { Image as ImageIcon } from 'lucide-react';
-import { Button, DataTable, StatusBadge, SelectField, TextField } from '../../../design-system/ui';
-import type { DataTableColumn } from '../../../design-system/ui/DataTable';
+import { Button, DataTable, StatusBadge, SelectField, TextField } from '../../../shared/ui';
 import { useHC } from '../state/HCContext';
 import { DemoBanner, SectionHeader, PrintAction } from './Primitives';
 import { HC_DEMO_WATERMARK } from '../state/HCContext';
@@ -58,7 +57,8 @@ export function RadiologyIS() {
         title="Radiology Information System (RIS)"
         subtitle="Imaging investigations separated from laboratory specimens — modality schedule, DICOM viewer placeholder, manual radiologist drafting, verification, and release. No automated image interpretation."
         action={
-          <Button variant="primary" size="sm" onClick={() => setNewOpen(true)} leftIcon={<ImageIcon className="h-4 w-4" />}>
+          <Button variant="primary" size="sm" onClick={() => setNewOpen(true)} className="flex items-center gap-1.5">
+            <ImageIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
             Book imaging study
           </Button>
         }
@@ -84,19 +84,19 @@ export function RadiologyIS() {
       <div className="bg-[#fff] border border-[#e2e8f0] rounded-xl overflow-hidden">
         <DataTable<HCRadiologyOrder>
           caption="Radiology worklist"
-          columns={([
+          columns={[
             { key: 'name', header: 'Investigation', render: (r: HCRadiologyOrder) => <div className="font-medium">{r.investigationName}</div> },
             { key: 'modality', header: 'Modality', render: (r: HCRadiologyOrder) => r.modality },
             { key: 'patient', header: 'Patient', render: (r: HCRadiologyOrder) => patients.find((p) => p.id === r.patientId)?.fullName ?? r.patientId },
             { key: 'scheduled', header: 'Scheduled', render: (r: HCRadiologyOrder) => `${r.scheduledDate} ${r.scheduledTime}` },
             { key: 'status', header: 'Status', render: (r: HCRadiologyOrder) => <StatusBadge tone="info" label={r.status.replace(/_/g, ' ')} /> },
             { key: 'action', header: '', render: (r: HCRadiologyOrder) => (
-              <Button variant="outline" size="sm" onClick={() => setSelectedId(r.id)}>Open</Button>
+              <Button variant="secondary" size="sm" onClick={() => setSelectedId(r.id)}>Open</Button>
             )},
-          ] as DataTableColumn<HCRadiologyOrder>[])}
+          ]}
           rows={radiologyOrders}
-          rowKey={(r: HCRadiologyOrder) => r.id}
-          emptyDescription="No radiology orders."
+          getRowKey={(r: HCRadiologyOrder) => r.id}
+          emptyMessage="No radiology orders."
         />
       </div>
 

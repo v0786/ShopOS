@@ -68,3 +68,13 @@ Start with `CONTINUE — follow AGENTS.md and docs/agent-system/OPENCODE.md.` Ca
 
 ## Source audit checkpoint — 2026-12-28
 Read [Q07 source audit](docs/implementation/Q07-SOURCE-AUDIT.md) and [Codex build checklist](docs/agent-system/CODEX-BUILD.md) before CONTINUE. Actual pinned checks: 320 TypeScript errors, build failed, two app suites failed to load (372 executed tests passed), synthetic payment authorization denial probes failed. Q07 remains REVIEW; Q07.02 is residual audit-only after compile repairs, not a block on explicitly scoped legacy corrective children. Begin U01.01 and S04.01 in disjoint team work, then other ready repairs; never report historical DONE as current working proof. Preserve two concurrent implementers and single file/migration owner. No production release until Q09/DEP03 and actual applicable external evidence.
+
+## Frontend design intelligence (SHOS protocol)
+Read [docs/frontend/DESIGN_INTELLIGENCE.md](docs/frontend/DESIGN_INTELLIGENCE.md) plus [COMPONENT_REGISTRY.md](docs/frontend/COMPONENT_REGISTRY.md), [MOTION_SYSTEM.md](docs/frontend/MOTION_SYSTEM.md), [INDUSTRY_THEMES.md](docs/frontend/INDUSTRY_THEMES.md), [REFERENCE_LIBRARY.md](docs/frontend/REFERENCE_LIBRARY.md) before any frontend work.
+
+- **Single design system:** `src/shared/ui/` (`--udbhav-*` tokens, `src/shared/tokens.ts`/`theme.ts`) is the approved source of truth (D01–D04, tested). `src/design-system/ui/` (`--udbhav-ds-*` tokens in `tokens.css`) is a parallel duplicate of Button, TextField, SelectField, Dialog, DataTable, Tabs, StatusBadge, NotificationBanner, Skeleton plus Drawer/Toast/Pagination/Checkbox/Textarea/BrandMark/KpiCard. Do not create or extend a second design system. Consolidate `src/design-system/ui/` consumers (healthcare industry + App.tsx public/auth screens) to `src/shared/ui/` (P0).
+- **P0-3:** `src/components/StatCard.tsx` is a third unregistered card variant with hardcoded `stone-*` colours — register it or align it to `--udbhav-*` tokens.
+- **Motion:** expressive animation only on marketing/onboarding/non-critical; billing, POS, KDS, prescriptions, financial confirmations stay minimal. Respect `prefers-reduced-motion` (`src/shared/ui/Transitions.tsx`).
+- **Industry themes:** one shared system + Layer C accent tokens only; never duplicate components per industry colour.
+- **Build/test gate:** `npm run typecheck`, `npm run lint`, `npm test` clean before completion; commit and push main, verify remote before DONE.
+

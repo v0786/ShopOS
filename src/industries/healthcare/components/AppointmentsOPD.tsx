@@ -10,8 +10,7 @@
 
 import { useState, type FormEvent } from 'react';
 import { MonitorPlay, Plus } from 'lucide-react';
-import { Button, Dialog, DataTable, SelectField, TextField, StatusBadge, NotificationBanner } from '../../../design-system/ui';
-import type { DataTableColumn } from '../../../design-system/ui/DataTable';
+import { Button, Dialog, DataTable, SelectField, TextField, StatusBadge, NotificationBanner } from '../../../shared/ui';
 import { useHC } from '../state/HCContext';
 import { DemoBanner, SectionHeader } from './Primitives';
 import { HC_DEMO_WATERMARK } from '../state/HCContext';
@@ -71,10 +70,12 @@ export function AppointmentsOPD({ initialMode = 'appointments' }: { initialMode?
         subtitle="Book consultations, manage the OPD queue, and launch a full-screen waiting-room TV display. Demonstration data — not valid for clinical use."
         action={
           <div className="flex items-center gap-2">
-            <Button variant="primary" size="sm" onClick={() => { setBookOpen(true); setConflictMsg(''); }} leftIcon={<Plus className="h-4 w-4" />}>
+            <Button variant="primary" size="sm" onClick={() => { setBookOpen(true); setConflictMsg(''); }} className="flex items-center gap-1.5">
+              <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
               Book appointment
             </Button>
-            <Button variant="outline" size="sm" onClick={() => setTvOpen(true)} leftIcon={<MonitorPlay className="h-4 w-4" />}>
+            <Button variant="secondary" size="sm" onClick={() => setTvOpen(true)} className="flex items-center gap-1.5">
+              <MonitorPlay className="h-4 w-4 shrink-0" aria-hidden="true" />
               Waiting-room TV
             </Button>
           </div>
@@ -102,21 +103,21 @@ export function AppointmentsOPD({ initialMode = 'appointments' }: { initialMode?
           ) : (
             <DataTable<HCQueueToken>
               caption="OPD queue"
-              columns={([
+              columns={[
                 { key: 'token', header: 'Token', render: (r: HCQueueToken) => <span className="font-mono font-medium">{r.tokenNumber}</span> },
                 { key: 'patient', header: 'Patient', render: (r: HCQueueToken) => patients.find((p) => p.id === r.patientId)?.fullName ?? r.patientId },
                 { key: 'doctor', header: 'Doctor', render: (r: HCQueueToken) => r.doctorId ?? '—' },
                 { key: 'room', header: 'Room', render: (r: HCQueueToken) => r.room ?? '—' },
                 { key: 'status', header: 'Status', render: (r: HCQueueToken) => <StatusBadge tone="info" label={r.status} /> },
                 { key: 'action', header: '', render: (r: HCQueueToken) => (
-                  <Button variant="outline" size="sm" onClick={() => (r.appointmentId ? handleCheckIn(r.appointmentId) : updateQueueStatus(r.id, 'in_consultation'))} disabled={r.status === 'completed'}>
+                  <Button variant="secondary" size="sm" onClick={() => (r.appointmentId ? handleCheckIn(r.appointmentId) : updateQueueStatus(r.id, 'in_consultation'))} disabled={r.status === 'completed'}>
                     {r.status === 'checked_in' ? 'Mark in consultation' : r.status === 'in_consultation' ? 'Complete' : 'Update'}
                   </Button>
                 )},
-              ] as DataTableColumn<HCQueueToken>[])}
+              ]}
               rows={queue}
-              rowKey={(r: HCQueueToken) => r.id}
-              emptyDescription="No queue entries."
+              getRowKey={(r: HCQueueToken) => r.id}
+              emptyMessage="No queue entries."
             />
           )}
         </div>
@@ -180,7 +181,7 @@ export function AppointmentsOPD({ initialMode = 'appointments' }: { initialMode?
           </div>
           <TextField label="Notes" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Reason for visit…" />
           <TextField label="Fee (₹)" type="number" value={fee} onChange={(e) => setFee(e.target.value)} />
-          {conflictMsg && <NotificationBanner tone="error" title="Booking conflict" description={conflictMsg} />}
+          {conflictMsg && <NotificationBanner tone="error" title="Booking conflict" message={conflictMsg} />}
           <div className="mt-4 flex justify-end gap-2">
             <Button variant="ghost" size="sm" onClick={() => setBookOpen(false)}>Cancel</Button>
             <Button variant="primary" size="sm" type="submit">Book appointment</Button>

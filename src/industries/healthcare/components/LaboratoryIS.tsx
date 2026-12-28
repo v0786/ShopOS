@@ -8,9 +8,8 @@
  */
 
 import { useState } from 'react';
-import { Printer, Search } from 'lucide-react';
-import { Button, DataTable, TextField, StatusBadge } from '../../../design-system/ui';
-import type { DataTableColumn } from '../../../design-system/ui/DataTable';
+import { Printer } from 'lucide-react';
+import { Button, DataTable, TextField, StatusBadge } from '../../../shared/ui';
 import { useHC } from '../state/HCContext';
 import { DemoBanner, SectionHeader, BarcodePreview, PrintAction } from './Primitives';
 import { HC_DEMO_WATERMARK } from '../state/HCContext';
@@ -53,7 +52,8 @@ export function LaboratoryIS({ initialTab = 'reception' }: { initialTab?: 'recep
         title="Laboratory Information System (LIS)"
         subtitle="Specimen lifecycle, phlebotomy & barcode accessioning, home collection route preview, result entry, pathologist verification, and watermarked reports."
         action={
-          <Button variant="outline" size="sm" leftIcon={<Printer className="h-4 w-4" />}>
+          <Button variant="secondary" size="sm" className="flex items-center gap-1.5">
+            <Printer className="h-4 w-4 shrink-0" aria-hidden="true" />
             Print report
           </Button>
         }
@@ -67,14 +67,13 @@ export function LaboratoryIS({ initialTab = 'reception' }: { initialTab?: 'recep
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search…"
-            leftAdornment={<Search className="h-4 w-4" />}
           />
         </div>
         <div className="flex gap-2">
           {(['reception', 'results', 'verify'] as const).map((t) => (
             <Button
               key={t}
-              variant={tab === t ? 'primary' : 'outline'}
+              variant={tab === t ? 'primary' : 'secondary'}
               size="sm"
               onClick={() => setTab(t)}
             >
@@ -87,32 +86,32 @@ export function LaboratoryIS({ initialTab = 'reception' }: { initialTab?: 'recep
       <div className="bg-[#fff] border border-[#e2e8f0] rounded-xl overflow-hidden">
         <DataTable<HCSpecimen>
           caption="Specimen worklist"
-          columns={([
+          columns={[
             { key: 'barcode', header: 'Barcode', render: (r: HCSpecimen) => <BarcodePreview value={r.barcode} /> },
             { key: 'patient', header: 'Patient', render: (r: HCSpecimen) => patients.find((p) => p.id === r.patientId)?.fullName ?? r.patientId },
             { key: 'status', header: 'Status', render: (r: HCSpecimen) => <StatusBadge tone="info" label={r.status.replace(/_/g, ' ')} /> },
             { key: 'collected', header: 'Collected', render: (r: HCSpecimen) => r.collectedAt.slice(0, 16) },
             { key: 'action', header: '', render: (r: HCSpecimen) => (
               <div className="flex gap-1">
-                <Button variant="outline" size="sm" onClick={() => setSelectedId(r.id)}>
+                <Button variant="secondary" size="sm" onClick={() => setSelectedId(r.id)}>
                   Open
                 </Button>
                 {r.status === 'verified' && (
-                  <Button variant="outline" size="sm" onClick={() => handleRelease(r.id)}>
+                  <Button variant="secondary" size="sm" onClick={() => handleRelease(r.id)}>
                     Release
                   </Button>
                 )}
                 {r.status === 'collected' && (
-                  <Button variant="outline" size="sm" onClick={() => handleReject(r.id)}>
+                  <Button variant="secondary" size="sm" onClick={() => handleReject(r.id)}>
                     Reject
                   </Button>
                 )}
               </div>
             )},
-          ] as DataTableColumn<HCSpecimen>[])}
+          ]}
           rows={filtered}
-          rowKey={(r: HCSpecimen) => r.id}
-          emptyDescription="No specimens match search."
+          getRowKey={(r: HCSpecimen) => r.id}
+          emptyMessage="No specimens match search."
         />
       </div>
 

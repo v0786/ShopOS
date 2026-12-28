@@ -1,8 +1,8 @@
 /*
  * ShopOS Healthcare — shared primitives.
  *
- * Built on top of the production design-system UI kit
- * (src/design-system/ui). Healthcare-specific chrome (demo banner, UHID badge,
+ * Built on top of the shared production UI kit
+ * (src/shared/ui). Healthcare-specific chrome (demo banner, UHID badge,
  * section header, modal shell, restricted screen) is namespaced here and never
  * replaces production components.
  *
@@ -12,7 +12,7 @@
 
 import type { ReactNode } from 'react';
 import { ShieldAlert, Lock, Printer, Download, QrCode } from 'lucide-react';
-import { Button } from '../../../design-system/ui';
+import { Button } from '../../../shared/ui';
 import { DEMO_WATERMARK_TEXT } from '../types/healthcare';
 
 export interface DemoBannerProps {
@@ -88,7 +88,8 @@ export function ModalShell({ open, onClose, title, children }: ModalShellProps) 
       <div className="relative bg-[var(--udbhav-ds-surface)] border border-[var(--udbhav-ds-border)] rounded-[var(--udbhav-ds-radius-lg)] p-6 w-full max-w-2xl shadow-[var(--udbhav-ds-shadow-lg)]">
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-base font-semibold text-[var(--udbhav-ds-text)]">{title}</h3>
-          <Button variant="ghost" size="sm" onClick={onClose} leftIcon={<Lock className="h-4 w-4" />}>
+          <Button variant="ghost" size="sm" onClick={onClose} className="flex items-center gap-1.5">
+            <Lock className="h-4 w-4 shrink-0" aria-hidden="true" />
             Close
           </Button>
         </div>
@@ -183,7 +184,8 @@ export interface PrintActionProps {
 
 export function PrintAction({ onPrint, label = 'Print' }: PrintActionProps) {
   return (
-    <Button variant="outline" size="sm" onClick={onPrint} leftIcon={<Printer className="h-4 w-4" />}>
+    <Button variant="secondary" size="sm" onClick={onPrint} className="flex items-center gap-1.5">
+      <Printer className="h-4 w-4 shrink-0" aria-hidden="true" />
       {label}
     </Button>
   );
@@ -196,7 +198,8 @@ export interface DownloadActionProps {
 
 export function DownloadAction({ onDownload, label = 'Download' }: DownloadActionProps) {
   return (
-    <Button variant="ghost" size="sm" onClick={onDownload} leftIcon={<Download className="h-4 w-4" />}>
+    <Button variant="ghost" size="sm" onClick={onDownload} className="flex items-center gap-1.5">
+      <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
       {label}
     </Button>
   );

@@ -11,7 +11,8 @@
 import { useState } from 'react'
 import { useWorkspace } from '../../app/providers/workspace-provider'
 import { useNavigate } from '../../app/router'
-import { Button, StatePanel } from '../../design-system/ui'
+import { Button } from '../../shared/ui'
+import { StatePanel } from '../../shared/patterns'
 import { HCProvider, HC_DEMO_WATERMARK } from './state/HCContext'
 import {
   CommandCentre,
@@ -59,7 +60,7 @@ export function HealthcareRoute() {
     return (
       <div className="space-y-4">
         <StatePanel
-          kind="permission-denied"
+          kind="permissionDenied"
           title="Healthcare demo unavailable"
           description="The synthetic healthcare demo is only available in non-production builds for an authenticated clinic workspace with active access. No clinical data is shown."
         />
