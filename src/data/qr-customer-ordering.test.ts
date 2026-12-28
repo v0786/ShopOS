@@ -186,6 +186,14 @@ describe('QR Customer Ordering — schema, RLS and tenant isolation', () => {
       `, [APEX_ORG, APEX_STORE_DT])
       productId = p[0].id
 
+      await request(db, APEX_OWNER, `
+        INSERT INTO public.modifier_groups (organization_id, menu_item_id, name, required, min_selection, max_selection, options)
+        VALUES ($1, $2, 'Size', true, 1, 1, $3)
+      `, [APEX_ORG, productId, JSON.stringify([
+        { id: 'small', name: 'Small', price_delta: 0, is_default: true, available: true },
+        { id: 'large', name: 'Large', price_delta: 5000, is_default: false, available: true },
+      ])])
+
       const s = await request<{ session_code: string }>(db, APEX_OWNER, `
         INSERT INTO public.dining_sessions (organization_id, store_id, restaurant_table_id, qr_token_id, opened_by, session_code)
         VALUES ($1, $2, $3, $4, $5, 'sess_' || md5(random()::text))
@@ -246,6 +254,18 @@ describe('QR Customer Ordering — schema, RLS and tenant isolation', () => {
         SELECT * FROM public.get_public_menu($1)
       `, [sessionCode])
       expect(rows).toEqual([])
+    })
+
+    it('get_public_menu returns modifier groups for customization', async () => {
+      const rows = await request<{ product_id: string, modifier_groups: any }>(db, null, `
+        SELECT * FROM public.get_public_menu($1)
+      `, [sessionCode])
+      const pizza = rows.find((r) => r.product_id === productId)
+      expect(pizza).toBeTruthy()
+      expect(Array.isArray(pizza.modifier_groups)).toBe(true)
+      expect(pizza.modifier_groups.length).toBeGreaterThanOrEqual(1)
+      expect(pizza.modifier_groups[0].name).toEqual('Size')
+      expect(pizza.modifier_groups[0].required).toBe(true)
     })
 
     it('anon can join an open dining session', async () => {
