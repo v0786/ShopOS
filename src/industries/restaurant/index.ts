@@ -27,3 +27,16 @@ export {
   type MenuItemCardProps,
 } from './components'
 export { RestaurantRoute } from './route'
+export {
+  type CustomerOrder,
+  type CustomerOrderItem,
+  type PlaceCustomerOrderRequest,
+  type PlaceCustomerOrderResult,
+  type ConfirmCustomerOrderRequest,
+  type ConfirmCustomerOrderResult,
+  placeCustomerOrder,
+  confirmCustomerOrder,
+  getCustomerOrder,
+  getOrdersForTable,
+  getOrdersForKitchen,
+} from './customer-order.index'
