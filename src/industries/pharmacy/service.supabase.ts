@@ -19,6 +19,7 @@ import type {
   PharmacyDashboardStats,
 } from './types'
 
+
 async function requireAuth(): Promise<string> {
   const { data } = await supabase.auth.getUser()
   if (!data?.user) throw new Error('Not authenticated')
@@ -216,31 +217,61 @@ export async function createPharmacyDispensingEventSupabase(
   storeId: string,
   input: PharmacyDispensingEventInput,
 ): Promise<PharmacyDispensingEvent> {
-  await requireAuth()
+  const actorId = await requireAuth()
   if (!input.prescriptionId) throw new Error('Prescription is required')
+  if (!input.saleId) {
+    throw new Error('A verified sale is required before recording dispensing. Complete the sale through the shared sales flow first.')
+  }
   if (!input.medicineName || !input.medicineName.trim()) throw new Error('Medicine name is required')
   if (!input.batchNumber || !input.batchNumber.trim()) throw new Error('Batch number is required')
   if (input.quantityDispensed == null || input.quantityDispensed <= 0) {
     throw new Error('Quantity dispensed must be greater than zero')
   }
-  const user = (await supabase.auth.getUser()).data?.user
-  const { data, error } = await supabase
-    .from('pharmacy_dispensing_events')
-    .insert({
-      organization_id: organizationId,
-      store_id: storeId,
-      prescription_id: input.prescriptionId,
-      sale_id: input.saleId ?? null,
-      medicine_name: input.medicineName.trim(),
-      batch_number: input.batchNumber.trim(),
-      expiry_date: input.expiryDate ?? null,
-      quantity_dispensed: input.quantityDispensed,
-      dispensed_by: user?.id ?? null,
-    })
-    .select()
-    .single()
+
+  const { data, error } = await supabase.rpc('record_pharmacy_dispensing_event', {
+    p_organization_id: organizationId,
+    p_store_id: storeId,
+    p_prescription_id: input.prescriptionId,
+    p_sale_id: input.saleId,
+    p_medicine_name: input.medicineName.trim(),
+    p_batch_number: input.batchNumber.trim(),
+    p_quantity_dispensed: input.quantityDispensed,
+    p_expiry_date: input.expiryDate ?? null,
+    p_notes: null,
+  })
   if (error) throw new Error(`Dispensing event creation failed: ${error.message}`)
-  return data as PharmacyDispensingEvent
+
+  const row = (data ?? {}) as { event_id?: string }
+  const eventId = row.event_id
+  if (!eventId) {
+    throw new Error('Dispensing event creation failed: missing event id from trusted authority')
+  }
+
+  const { data: created, error: readError } = await supabase
+    .from('pharmacy_dispensing_events')
+    .select('*')
+    .eq('organization_id', organizationId)
+    .eq('store_id', storeId)
+    .eq('id', eventId)
+    .single()
+  if (readError || !created) {
+    // Trusted write succeeded; return minimal honest record if scoped read is unavailable.
+    return {
+      id: eventId,
+      organizationId,
+      storeId,
+      prescriptionId: input.prescriptionId,
+      saleId: input.saleId,
+      medicineName: input.medicineName.trim(),
+      batchNumber: input.batchNumber.trim(),
+      expiryDate: input.expiryDate ?? null,
+      quantityDispensed: input.quantityDispensed,
+      dispensedBy: actorId,
+      dispensedAt: new Date().toISOString(),
+      createdAt: new Date().toISOString(),
+    } as unknown as PharmacyDispensingEvent
+  }
+  return created as PharmacyDispensingEvent
 }
 
 /* ------------------------------------------------------------------ */
@@ -270,25 +301,82 @@ export async function createPharmacyStockBatchSupabase(
 ): Promise<PharmacyStockBatch> {
   await requireAuth()
   if (!input.medicineId) throw new Error('Medicine is required')
+  if (!input.productId) {
+    throw new Error('Product is required so stock is received through the shared inventory authority')
+  }
   if (!input.batchNumber || !input.batchNumber.trim()) throw new Error('Batch number is required')
-  const { data, error } = await supabase
-    .from('pharmacy_stock_batches')
-    .insert({
-      organization_id: organizationId,
-      store_id: storeId,
-      medicine_id: input.medicineId,
+  if (input.quantity == null || input.quantity <= 0) {
+    throw new Error('Quantity must be greater than zero')
+  }
+
+  // Shared E05A authority owns quantity truth. This creates/updates the inventory
+  // batch + store_inventory + movements atomically; pharmacy table stores metadata only.
+  const receiptPayload = {
+    lines: [{
+      product_id: input.productId,
+      quantity: input.quantity,
+      unit_cost: input.costBasis ?? 0,
       batch_number: input.batchNumber.trim(),
-      manufacture_date: input.manufactureDate ?? null,
       expiry_date: input.expiryDate ?? null,
-      quantity: input.quantity ?? 0,
-      cost_basis: input.costBasis ?? null,
-      is_quarantined: input.isQuarantined ?? false,
-      is_recalled: input.isRecalled ?? false,
-    })
-    .select()
+    }],
+    medicine_id: input.medicineId,
+  }
+  const idempotencyKey = (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function')
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(16).slice(2)}`
+  const requestHash = `pharmacy-stock:${organizationId}:${storeId}:${input.medicineId}:${input.batchNumber.trim()}:${input.quantity}:${input.costBasis ?? 0}:${input.expiryDate ?? ''}`
+  const { data: receipt, error: receiptError } = await supabase.rpc('post_stock_receipt', {
+    p_organization_id: organizationId,
+    p_store_id: storeId,
+    p_supplier_name: input.supplierName?.trim() || 'Pharmacy intake',
+    p_invoice_number: input.invoiceNumber?.trim() || `PH-${idempotencyKey}`,
+    p_invoice_date: new Date().toISOString().slice(0, 10),
+    p_intake_method: 'manual',
+    p_idempotency_key: idempotencyKey,
+    p_request_hash: requestHash,
+    p_lines: receiptPayload.lines,
+  })
+  if (receiptError) throw new Error(`Stock batch creation failed: ${receiptError.message}`)
+
+  const receiptId = (receipt as { receipt_id?: string } | null)?.receipt_id
+  if (!receiptId) throw new Error('Stock batch creation failed: missing receipt id from inventory authority')
+
+  const { data: batches, error: batchError } = await supabase
+    .from('inventory_batches')
+    .select('id, quantity_remaining, is_quarantined, expiry_date, batch_number')
+    .eq('organization_id', organizationId)
+    .eq('store_id', storeId)
+    .eq('batch_number', input.batchNumber.trim())
+    .order('created_at', { ascending: false })
+    .limit(1)
+  if (batchError || !batches?.[0]?.id) {
+    throw new Error(`Stock batch creation failed: ${batchError?.message ?? 'inventory batch not found after receipt'}`)
+  }
+  const inventoryBatch = batches[0] as { id: string }
+
+  const { data, error } = await supabase.rpc('record_pharmacy_stock_batch_metadata', {
+    p_organization_id: organizationId,
+    p_store_id: storeId,
+    p_medicine_id: input.medicineId,
+    p_inventory_batch_id: inventoryBatch.id,
+    p_manufacture_date: input.manufactureDate ?? null,
+    p_cost_basis: input.costBasis ?? null,
+  })
+  if (error) throw new Error(`Stock batch metadata linkage failed: ${error.message}`)
+
+  const row = (data ?? {}) as { id?: string }
+  if (!row.id) throw new Error('Stock batch metadata linkage failed: missing id')
+  const { data: created, error: readError } = await supabase
+    .from('pharmacy_stock_batches')
+    .select('*')
+    .eq('organization_id', organizationId)
+    .eq('store_id', storeId)
+    .eq('id', row.id)
     .single()
-  if (error) throw new Error(`Stock batch creation failed: ${error.message}`)
-  return data as PharmacyStockBatch
+  if (readError || !created) {
+    throw new Error(`Stock batch metadata linkage failed: ${readError?.message ?? 'created row not readable'}`)
+  }
+  return created as PharmacyStockBatch
 }
 
 /* ------------------------------------------------------------------ */

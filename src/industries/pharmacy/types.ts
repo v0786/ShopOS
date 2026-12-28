@@ -142,6 +142,7 @@ export interface PharmacyStockBatch {
 
 export interface PharmacyStockBatchInput {
   medicineId: string
+  productId?: string
   batchNumber: string
   manufactureDate?: string | null
   expiryDate?: string | null
@@ -149,6 +150,8 @@ export interface PharmacyStockBatchInput {
   costBasis?: number | null
   isQuarantined?: boolean
   isRecalled?: boolean
+  supplierName?: string | null
+  invoiceNumber?: string | null
 }
 
 export interface PharmacyDashboardStats {
