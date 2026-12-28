@@ -68,6 +68,17 @@ export function CustomerMenuRoute({ locale, qrToken }: CustomerMenuRouteProps) {
   const [customizing, setCustomizing] = useState<MenuItem | null>(null)
   const [modifierSelections, setModifierSelections] = useState<Record<string, string[]>>({})
   const [customizeQty, setCustomizeQty] = useState(1)
+  // Order submission state
+  const [orderView, setOrderView] = useState<'idle' | 'submitting' | 'confirmed' | 'error'>('idle')
+  const [orderResult, setOrderResult] = useState<{
+    orderId: string
+    saleId: string
+    tableNumber: string
+    total: number
+    paymentMethod: string
+    kitchenStatus: string
+  } | null>(null)
+  const [orderError, setOrderError] = useState<string | null>(null)
 
   const validateAndLoad = useCallback(async () => {
     setLoading(true)
@@ -223,6 +234,61 @@ export function CustomerMenuRoute({ locale, qrToken }: CustomerMenuRouteProps) {
     closeCustomize()
   }
 
+  const submitOrder = async () => {
+    const lines = cartStore.lines()
+    if (lines.length === 0) return
+    if (!context?.guestToken) {
+      setOrderError('Guest session is not active')
+      setOrderView('error')
+      return
+    }
+
+    setOrderView('submitting')
+    setOrderError(null)
+    try {
+      const idempotencyKey = crypto.randomUUID()
+      const { data, error: rpcError } = await supabase.rpc('place_customer_order', {
+        p_guest_token: context.guestToken,
+        p_customer_name: 'Guest Customer',
+        p_customer_phone: null,
+        p_payment_method: 'cash',
+        p_items: JSON.stringify(
+          lines.map((l) => ({
+            product_id: l.productId,
+            quantity: l.quantity,
+            modifier_selections: l.modifierSelections,
+            special_instructions: l.specialInstructions ?? '',
+          })),
+        ),
+        p_idempotency_key: idempotencyKey,
+      })
+      if (rpcError) {
+        setOrderError(rpcError.message)
+        setOrderView('error')
+        return
+      }
+      const row = (data ?? [])[0]
+      if (!row || !row.ok) {
+        setOrderError(row?.error ?? 'Order could not be placed')
+        setOrderView('error')
+        return
+      }
+      setOrderResult({
+        orderId: row.order_id,
+        saleId: row.sale_id,
+        tableNumber: row.table_number ?? context.tableNumber,
+        total: Number(row.total ?? 0),
+        paymentMethod: row.payment_method ?? 'cash',
+        kitchenStatus: row.kitchen_status ?? 'pending',
+      })
+      setOrderView('confirmed')
+      cartStore.clear()
+    } catch (err) {
+      setOrderError(err instanceof Error ? err.message : 'Order submission failed')
+      setOrderView('error')
+    }
+  }
+
   if (view === 'validating') {
     return (
       <div className="flex items-center justify-center h-screen bg-[var(--udbhav-backgroundSecondary,#fafafa)]">
@@ -300,7 +366,7 @@ export function CustomerMenuRoute({ locale, qrToken }: CustomerMenuRouteProps) {
           )}
         </div>
 
-        <CartBar locale={locale} />
+        <CartBar locale={locale} onCheckout={submitOrder} />
         {(customizing && (
           <Dialog open={Boolean(customizing)} onOpenChange={closeCustomize}>
             <Dialog.Trigger asChild>
@@ -320,6 +386,46 @@ export function CustomerMenuRoute({ locale, qrToken }: CustomerMenuRouteProps) {
             </Dialog.Content>
           </Dialog>
         ))}
+        {orderView === 'confirmed' && orderResult && (
+          <div className="mt-6 rounded-xl border border-[var(--udbhav-border,#e7e5e4)] bg-[var(--udbhav-surface,#ffffff)] p-4 shadow-lg">
+            <div className="flex items-center gap-2 mb-2">
+              <span className="w-8 h-8 rounded-full bg-[var(--udbhav-successBackground,#f0fdf4)] flex items-center justify-center">
+                <span className="text-[var(--udbhav-success,#15803d)] font-bold">✓</span>
+              </span>
+              <h3 className="text-base font-semibold" style={{ color: 'var(--udbhav-foreground,#1c1917)' }}>
+                Order placed
+              </h3>
+            </div>
+            <p className="text-sm text-[var(--udbhav-foregroundSecondary,#57534e)] mb-3">
+              Order #{orderResult.orderId.slice(-4)} · {orderResult.tableNumber}
+            </p>
+            <p className="text-xs text-[var(--udbhav-foregroundTertiary,#78716c)] mb-1">
+              Total
+            </p>
+            <p className="text-lg font-bold tabular-nums mb-3" style={{ color: 'var(--udbhav-foreground,#1c1917)' }}>
+              {formatPrice(orderResult.total)}
+            </p>
+            <p className="text-xs text-[var(--udbhav-foregroundTertiary,#78716c)] mb-3">
+              Payment: {orderResult.paymentMethod} · Kitchen: {orderResult.kitchenStatus}
+            </p>
+            <Button variant="outline" size="sm" onClick={() => setOrderView('idle')}>
+              Order more
+            </Button>
+          </div>
+        )}
+        {orderView === 'error' && (
+          <div className="mt-6 rounded-xl border border-[var(--udbhav-error,#dc2626)] bg-[var(--udbhav-errorBackground,#fffafa)] p-4">
+            <h3 className="text-sm font-semibold text-[var(--udbhav-error,#dc2626)] mb-1">
+              Order failed
+            </h3>
+            <p className="text-xs text-[var(--udbhav-foregroundSecondary,#57534e)] mb-3">
+              {orderError ?? 'Unable to place order'}
+            </p>
+            <Button variant="secondary" size="sm" onClick={() => setOrderView('idle')}>
+              {t(locale, 'common.retry')}
+            </Button>
+          </div>
+        )}
       </div>
     </div>
   )
@@ -385,7 +491,13 @@ function DishCard({
   )
 }
 
-function CartBar({ locale }: { locale: Locale }) {
+function CartBar({
+  locale,
+  onCheckout,
+}: {
+  locale: Locale
+  onCheckout: () => void
+}) {
   const [count, setCount] = useState(cartStore.count())
   useEffect(() => {
     setCount(cartStore.count())
@@ -403,7 +515,7 @@ function CartBar({ locale }: { locale: Locale }) {
             {count} item{count !== 1 ? 's' : ''} · {formatPrice(total)}
           </p>
         </div>
-        <Button variant="primary" size="sm" onClick={() => {}}>
+        <Button variant="primary" size="sm" onClick={onCheckout}>
           {t(locale, 'common.submit')}
         </Button>
       </div>
