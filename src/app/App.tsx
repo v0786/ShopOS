@@ -17,6 +17,7 @@ import { VerifyEmailScreen } from '../design-system/screens/VerifyEmailScreen'
 import { EmailVerifiedScreen } from '../design-system/screens/EmailVerifiedScreen'
 import { DashboardRoute } from './routes/dashboard'
 import { OnboardingRoute } from './routes/onboarding'
+import { CustomerMenuRoute } from './routes/menu'
 import { LazyRoute } from './LazyRoute'
 import { authService } from '../features/auth/authService'
 import { WorkspaceProvider, useWorkspace } from './providers/workspace-provider'
@@ -108,6 +109,13 @@ function AppRoutes() {
   // This marker is informational only and must never grant session/access.
   const urlParams = new URLSearchParams(window.location.search)
   const emailVerified = urlParams.get('email_verified') === '1'
+
+  // Public QR customer menu route — no authentication required.
+  // Path: /menu/t/:qrToken
+  const menuTokenMatch = pathname.match(/^\/menu\/t\/([^/]+)$/)
+  if (menuTokenMatch) {
+    return <CustomerMenuRoute locale={locale} qrToken={menuTokenMatch[1]} />
+  }
 
   if (!session || !userId) {
     if (pathname === '/login') return <SignInScreen locale={locale} />
