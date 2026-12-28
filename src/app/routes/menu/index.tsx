@@ -13,7 +13,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../../../lib/supabase'
 import { StatePanel } from '../../../shared/patterns'
-import { Button } from '../../../shared/ui'
+import { Button, Dialog } from '../../../shared/ui'
 import { t } from '../../../shared/i18n/translations'
 import { type Locale } from '../../../shared/tokens'
 import { cartStore } from './cart'
@@ -26,6 +26,20 @@ interface MenuItem {
   price_paise: number
   available: boolean
   prep_time_minutes: number
+  modifier_groups: Array<{
+    id: string
+    name: string
+    required: boolean
+    minSelection: number
+    maxSelection: number
+    options: Array<{
+      id: string
+      name: string
+      priceDelta: number
+      isDefault: boolean
+      available: boolean
+    }>
+  }>
 }
 
 interface QrTokenContext {
@@ -50,6 +64,10 @@ export function CustomerMenuRoute({ locale, qrToken }: CustomerMenuRouteProps) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [view, setView] = useState<'validating' | 'menu' | 'error'>('validating')
+  // Customization sheet state
+  const [customizing, setCustomizing] = useState<MenuItem | null>(null)
+  const [modifierSelections, setModifierSelections] = useState<Record<string, string[]>>({})
+  const [customizeQty, setCustomizeQty] = useState(1)
 
   const validateAndLoad = useCallback(async () => {
     setLoading(true)
@@ -121,6 +139,7 @@ export function CustomerMenuRoute({ locale, qrToken }: CustomerMenuRouteProps) {
             price_paise: Number(m.price_paise ?? 0),
             available: Boolean(m.available),
             prep_time_minutes: Number(m.prep_time_minutes ?? 0),
+            modifier_groups: Array.isArray(m.modifier_groups) ? m.modifier_groups : [],
           })),
         )
       }
@@ -147,6 +166,61 @@ export function CustomerMenuRoute({ locale, qrToken }: CustomerMenuRouteProps) {
       quantity: 1,
       modifierSelections: {},
     })
+  }
+
+  const openCustomize = (item: MenuItem) => {
+    setModifierSelections({})
+    setCustomizeQty(1)
+    setCustomizing(item)
+  }
+
+  const closeCustomize = () => {
+    setCustomizing(null)
+    setModifierSelections({})
+    setCustomizeQty(1)
+  }
+
+  const toggleModifier = (groupId: string, optionId: string) => {
+    const group = customizing?.modifier_groups.find((g) => g.id === groupId)
+    if (!group) return
+    const next = { ...modifierSelections }
+    const selected = next[groupId] ?? []
+    if (selected.includes(optionId)) {
+      next[groupId] = selected.filter((id) => id !== optionId)
+    } else if (group.maxSelection <= 1) {
+      next[groupId] = [optionId]
+    } else if (selected.length < group.maxSelection) {
+      next[groupId] = [...selected, optionId]
+    }
+    setModifierSelections(next)
+  }
+
+  const isModifierSelected = (groupId: string, optionId: string) =>
+    (modifierSelections[groupId] ?? []).includes(optionId)
+
+  const modifiersPrice = () => {
+    if (!customizing) return 0
+    return customizing.modifier_groups.reduce((sum, g) => {
+      return (
+        sum +
+        (modifierSelections[g.id] ?? []).reduce(
+          (oSum, oid) => oSum + (g.options.find((o) => o.id === oid)?.priceDelta ?? 0),
+          0,
+        )
+      )
+    }, 0)
+  }
+
+  const addCustomizedToCart = () => {
+    if (!customizing) return
+    cartStore.add({
+      productId: customizing.product_id,
+      name: customizing.name,
+      pricePaise: customizing.price_paise + modifiersPrice(),
+      quantity: customizeQty,
+      modifierSelections,
+    })
+    closeCustomize()
   }
 
   if (view === 'validating') {
@@ -214,12 +288,38 @@ export function CustomerMenuRoute({ locale, qrToken }: CustomerMenuRouteProps) {
             <StatePanel kind="empty" title={t(locale, 'state.empty')} description={t(locale, 'menu.caption')} />
           ) : (
             menu.map((item) => (
-              <DishCard key={item.product_id} item={item} locale={locale} onAdd={addToCart} />
+              <DishCard
+                key={item.product_id}
+                item={item}
+                locale={locale}
+                onAdd={() =>
+                  item.modifier_groups.length > 0 ? openCustomize(item) : addToCart(item)
+                }
+              />
             ))
           )}
         </div>
 
         <CartBar locale={locale} />
+        {(customizing && (
+          <Dialog open={Boolean(customizing)} onOpenChange={closeCustomize}>
+            <Dialog.Trigger asChild>
+              <button />
+            </Dialog.Trigger>
+            <Dialog.Content className="p-0 max-w-[calc(100vw-2rem)]">
+              <DishDetailsDialog
+                item={customizing}
+                locale={locale}
+                selections={modifierSelections}
+                qty={customizeQty}
+                onToggle={toggleModifier}
+                onChangeQty={setCustomizeQty}
+                onAdd={addCustomizedToCart}
+                onClose={closeCustomize}
+              />
+            </Dialog.Content>
+          </Dialog>
+        ))}
       </div>
     </div>
   )
@@ -309,6 +409,139 @@ function CartBar({ locale }: { locale: Locale }) {
       </div>
     </div>
   )
+}
+
+function DishDetailsDialog({
+  item,
+  locale,
+  selections,
+  qty,
+  onToggle,
+  onChangeQty,
+  onAdd,
+  onClose,
+}: {
+  item: MenuItem
+  locale: Locale
+  selections: Record<string, string[]>
+  qty: number
+  onToggle: (groupId: string, optionId: string) => void
+  onChangeQty: (v: number) => void
+  onAdd: () => void
+  onClose: () => void
+}) {
+  const formatPrice = (paise: number) => `₹${(paise / 100).toFixed(2)}`
+  const totalPaise = item.price_paise + modifiersPriceFor(item, selections)
+  return (
+    <div className="bg-[var(--udbhav-surface,#ffffff)] p-4">
+      <div className="flex items-center justify-between mb-3">
+        <h3 className="text-base font-semibold" style={{ color: 'var(--udbhav-foreground,#1c1917)' }}>
+          {item.name}
+        </h3>
+        <Button variant="ghost" size="sm" onClick={onClose}>
+          {t(locale, 'common.close')}
+        </Button>
+      </div>
+      {item.description && (
+        <p className="text-xs text-[var(--udbhav-foregroundTertiary,#78716c)] mb-3 line-clamp-2">
+          {item.description}
+        </p>
+      )}
+      {item.modifier_groups.length > 0 ? (
+        <>
+          <p className="text-xs font-medium mb-2" style={{ color: 'var(--udbhav-foreground,#1c1917)' }}>
+            Customize
+          </p>
+          <div className="space-y-3">
+            {item.modifier_groups.map((group) => (
+              <div key={group.id} className="space-y-1">
+                <div className="flex items-baseline gap-2">
+                  <label className="text-sm font-medium" style={{ color: 'var(--udbhav-foreground,#1c1917)' }}>
+                    {group.name}
+                  </label>
+                  {group.required && (
+                    <span className="text-xs text-[var(--udbhav-error,#dc2626)]">*</span>
+                  )}
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  {group.options.map((opt) => {
+                    const selected = isModifierSelectedFor(item.id, group.id, opt.id, selections)
+                    return (
+                      <Button
+                        key={opt.id}
+                        variant={selected ? 'primary' : 'ghost'}
+                        size="sm"
+                        disabled={!opt.available}
+                        onClick={() => onToggle(group.id, opt.id)}
+                        className={selected ? 'ring-2 ring-[var(--udbhav-primary,#15803d)]' : ''}
+                      >
+                        {opt.name}
+                        {opt.priceDelta > 0 && (
+                          <span className="ml-1 text-xs text-[var(--udbhav-foregroundTertiary,#78716c)]">
+                            +{formatPrice(opt.priceDelta)}
+                          </span>
+                        )}
+                      </Button>
+                    )
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+        </>
+      ) : null}
+      <div className="mt-4 pt-3 border-t border-[var(--udbhav-border,#e7e5e4)] flex items-center justify-between">
+        <div>
+          <p className="text-xs text-[var(--udbhav-foregroundTertiary,#78716c)]">Total</p>
+          <p className="text-base font-bold tabular-nums" style={{ color: 'var(--udbhav-foreground,#1c1917)' }}>
+            {formatPrice(totalPaise)}
+          </p>
+        </div>
+        <Button
+          variant="primary"
+          size="sm"
+          onClick={onAdd}
+          disabled={!item.available}
+        >
+          {t(locale, 'menu.addToOrder')}
+        </Button>
+      </div>
+      <div className="mt-2 flex items-end gap-2">
+        <label className="text-xs text-[var(--udbhav-foregroundTertiary,#78716c)]">Qty</label>
+        <Button variant="ghost" size="sm" onClick={() => onChangeQty(Math.max(1, qty - 1))}>
+          −
+        </Button>
+        <span className="w-8 text-center text-sm">{qty}</span>
+        <Button variant="ghost" size="sm" onClick={() => onChangeQty(qty + 1)}>
+          +
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+function modifiersPriceFor(
+  item: MenuItem,
+  selections: Record<string, string[]>,
+): number {
+  return item.modifier_groups.reduce((sum, g) => {
+    return (
+      sum +
+      (selections[g.id] ?? []).reduce(
+        (oSum, oid) => oSum + (g.options.find((o) => o.id === oid)?.priceDelta ?? 0),
+        0,
+      )
+    )
+  }, 0)
+}
+
+function isModifierSelectedFor(
+  _itemId: string,
+  groupId: string,
+  optionId: string,
+  selections: Record<string, string[]>,
+): boolean {
+  return (selections[groupId] ?? []).includes(optionId)
 }
 
 function formatPrice(paise: number) {
