@@ -230,6 +230,24 @@ describe('QR Customer Ordering — schema, RLS and tenant isolation', () => {
       expect(rows).toEqual([])
     })
 
+    it('anon can fetch the public menu for an open session', async () => {
+      const rows = await request<{ product_id: string, name: string, price_paise: number, available: boolean }>(db, null, `
+        SELECT * FROM public.get_public_menu($1)
+      `, [sessionCode])
+      expect(rows.length).toBeGreaterThanOrEqual(1)
+      expect(rows.some((r) => r.product_id === productId && r.available)).toBe(true)
+    })
+
+    it('get_public_menu returns empty for a closed session', async () => {
+      await request(db, APEX_OWNER, `
+        UPDATE public.dining_sessions SET status = 'closed' WHERE session_code = $1
+      `, [sessionCode])
+      const rows = await request<{ product_id: string }>(db, null, `
+        SELECT * FROM public.get_public_menu($1)
+      `, [sessionCode])
+      expect(rows).toEqual([])
+    })
+
     it('anon can join an open dining session', async () => {
       const rows = await request<{ ok: boolean, guest_token: string, table_number: string, error: string }>(db, null, `
         SELECT * FROM public.join_dining_session($1, $2)
