@@ -61,3 +61,6 @@ Read the [Codex team execution checklist](../agent-system/CODEX-BUILD.md). Q07 s
 - **AI_CANNOT_COMPLETE_INDEPENDENTLY**: real device/compatibility verification, Cashfree KYC/secure credentials/hosted verified sandbox settlement, qualified clinical/pharmacy/licence/tax review, merchant visits and production approval. Continue unaffected AI work; record actual external action, impact and evidence.
 
 No production change or release is authorized. Every completion follows existing QA, docs/memory, commit/push main and verify remote. This audit is the baseline for coding, not a claim of operational completion.
+
+## 2026-12-30 follow-up checkpoint (historical report preserved)
+Main 8c5d0e1 was cloned and checked again; see [current baseline](../engineering/BASELINE.md), [source-linked engineering guide](../engineering/README.md) and [remaining cards](../engineering/TASK-CARDS.md). 14 QR compiler diagnostics, lint exit 0 with warnings, 436/437 tests and confirmed synthetic anonymous organization read regression; production build blocked. The old diagnostic counts and source locations above relate to the earlier pin. Q07 remains REVIEW; this documentation supplement does not close the 15-check residual audit.

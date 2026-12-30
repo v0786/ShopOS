@@ -3,6 +3,7 @@
 India-first multi-tenant business OS. Preserve React, TypeScript, Vite, Tailwind, Supabase/PostgreSQL/RLS and the modular monolith. Work on main; preserve existing code, data and user changes.
 
 ## Fast context
+- **Latest source-linked OpenCode guide (2026-12-30):** read [engineering field manual](docs/engineering/README.md) and [current baseline](docs/engineering/BASELINE.md) before selecting work. Current audited main 8c5d0e1 has 14 QR TypeScript diagnostics and one verified anonymous tenant-table access regression (436/437 tests pass); see R06 corrective slices and 58 open canonical task cards. Earlier audit check counts below are historical. Use the exact source/SQL indexes and one task card at a time.
 - At session start read docs/FAST-CONTEXT.md, docs/tasks.md and the relevant phase playbook in docs/phases/README.md. Start with docs/phases/P00-shared-backend.md until Z00 is verified DONE. Phase 0 is the single backend and shared engine contracts; after Z00, eligible independent phases can build simultaneously without duplicating engines.
 - Read only relevant code, tests and technical document sections for the active task. Use search before opening large files. Never repeatedly scan the whole repository.
 - Detailed original engineering rules remain normative in docs/agent-system/ENGINEERING-REFERENCE.md; consult relevant sections, not the entire file by default.

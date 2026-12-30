@@ -94,3 +94,6 @@ The owner defines business needs and approves unresolved genuine business decisi
 
 ## 10. Code-first source audit checkpoint
 Use [Q07 actual source findings](../implementation/Q07-SOURCE-AUDIT.md) and [Codex team kickoff](CODEX-BUILD.md) with CONTINUE. Documentation alone is not evidence: current pinned build/typecheck and full test suite fail, and isolated payment authorization probes showed denial gaps. Start eligible corrective children, not unrelated rewrites; Q07.02 remains audit-only. Coordinate actual frontend/backend/QA with max two concurrent implementers, exclusive source and migration paths, verified main commits. Owner-dependent policy/real-world/provider/regulated decisions remain gated. No launch from existing historical status counts.
+
+## Source-linked implementation cards (2026-12-30)
+Read [engineering field manual](../engineering/README.md) and [baseline](../engineering/BASELINE.md) on CONTINUE; select the matching [task card](../engineering/TASK-CARDS.md) from the canonical task board. The guide links exact source declarations, direct calls, migration signatures/RLS/grants, and current tests. Read only the relevant indexes and actual files. Prioritize QR compile and anonymous tenant access regressions under R06; do not restart historical U01.01/D04.01/C06.01 repairs. Keep Q07.02 audit-only and run all checks before marking a task DONE.
