@@ -21,9 +21,23 @@ import { t, type TranslationKey } from '../../shared/i18n/translations'
 import { type Locale } from '../../shared/tokens'
 import { type ColorTheme } from '../../shared/theme'
 import { BrandMark, Button, StatusBadge, Tabs } from '../ui'
-import heroImage from '../assets/images/hero_indian_retail_counter_1798231980486.jpg'
+import { GroceryOrderSummary, type OrderItem } from '../../industries/grocery/GroceryOrderSummary'
+import { calculateLineTotals } from '../../industries/grocery/pos.service'
+import { formatINR } from '../../shared/i18n/format'
+import { LazyImage } from '../../shared/ui/LazyImage'
+import pharmacyImage from '../assets/images/industry_pharmacy.webp'
+import clinicImage from '../assets/images/industry_clinic.webp'
+import salonImage from '../assets/images/industry_salon.webp'
+import groceryImage from '../assets/images/industry_grocery.webp'
 import cafeImage from '../assets/images/industry_cafe_counter_1798231981795.jpg'
 import repairImage from '../assets/images/industry_electronics_repair_1798231980328.jpg'
+
+const sampleItems: OrderItem[] = [
+  { id: 'rice', productName: 'Basmati rice (5 kg)', quantity: 2, unit: 'piece', unitPrice: 460, discountAmount: 0 },
+  { id: 'oil', productName: 'Mustard oil (1 L)', quantity: 1, unit: 'piece', unitPrice: 180, discountAmount: 0 },
+  { id: 'dal', productName: 'Toor dal (1 kg)', quantity: 1, unit: 'piece', unitPrice: 200, discountAmount: 0 },
+]
+const sampleTotals = calculateLineTotals(sampleItems.map(item => ({ ...item, taxRate: 5, isTaxable: true })))
 
 export interface LandingScreenProps {
   locale: Locale
@@ -34,13 +48,12 @@ export interface LandingScreenProps {
 export function LandingScreen({ locale, theme, toggleTheme }: LandingScreenProps) {
   const navigate = useNavigate()
   const [previewTab, setPreviewTab] = useState('pos')
-  const [heroImgFailed, setHeroImgFailed] = useState(false)
 
-  const industries: Array<{ key: TranslationKey; desc: string; icon: ReactElement; image?: string }> = [
-    { key: 'landing.pharmacy', desc: 'Schedule H/H1/X flags, prescription capture, and batch expiry alerts.', icon: <Pill className="h-5 w-5" /> },
-    { key: 'landing.clinic', desc: 'Patient profiles, doctor schedules, consultation visits, and structured prescriptions.', icon: <Stethoscope className="h-5 w-5" /> },
-    { key: 'landing.salon', desc: 'Stylist calendars, service duration blocks, overlap prevention, and rebooking.', icon: <Scissors className="h-5 w-5" /> },
-    { key: 'landing.grocery', desc: 'Loose kg/litre billing, barcode POS, supplier POs, returns, and daily cash reconciliation.', icon: <ShoppingBasket className="h-5 w-5" /> },
+  const industries: Array<{ key: TranslationKey; desc: string; icon: ReactElement; image: string }> = [
+    { key: 'landing.pharmacy', desc: 'Schedule H/H1/X flags, prescription capture, and batch expiry alerts.', icon: <Pill className="h-5 w-5" />, image: pharmacyImage },
+    { key: 'landing.clinic', desc: 'Patient profiles, doctor schedules, consultation visits, and structured prescriptions.', icon: <Stethoscope className="h-5 w-5" />, image: clinicImage },
+    { key: 'landing.salon', desc: 'Stylist calendars, service duration blocks, overlap prevention, and rebooking.', icon: <Scissors className="h-5 w-5" />, image: salonImage },
+    { key: 'landing.grocery', desc: 'Loose kg/litre billing, barcode POS, supplier POs, returns, and daily cash reconciliation.', icon: <ShoppingBasket className="h-5 w-5" />, image: groceryImage },
     { key: 'landing.restaurant', desc: 'Menu categories, modifiers, prep times, dine-in and takeaway KOT tickets.', icon: <UtensilsCrossed className="h-5 w-5" />, image: cafeImage },
     { key: 'landing.mobile', desc: 'IMEI tracking and full repair lifecycle from intake condition to approved delivery.', icon: <Smartphone className="h-5 w-5" />, image: repairImage },
   ]
@@ -48,7 +61,7 @@ export function LandingScreen({ locale, theme, toggleTheme }: LandingScreenProps
   return (
     <div className="min-h-dvh bg-[var(--udbhav-ds-canvas)] text-[var(--udbhav-ds-text)]">
       <header className="sticky top-0 z-30 border-b border-[var(--udbhav-ds-border)] bg-[var(--udbhav-ds-surface)]/95 backdrop-blur-sm">
-        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 h-[64px] flex items-center justify-between gap-8">
+        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 h-[64px] flex items-center justify-between gap-1 sm:gap-8">
           <button type="button" onClick={() => navigate('/')} className="cursor-pointer shrink-0 whitespace-nowrap">
             <BrandMark showByline />
           </button>
@@ -70,7 +83,7 @@ export function LandingScreen({ locale, theme, toggleTheme }: LandingScreenProps
             >
               {theme === 'light' ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
             </button>
-            <Button variant="primary" size="md" onClick={() => navigate('/register')} rightIcon={<ArrowRight className="h-4 w-4" />}>
+            <Button variant="primary" size="md" onClick={() => navigate('/register')} rightIcon={<ArrowRight className="hidden sm:block h-4 w-4" />}>
               {t(locale, 'landing.startFree')}
             </Button>
           </div>
@@ -101,25 +114,13 @@ export function LandingScreen({ locale, theme, toggleTheme }: LandingScreenProps
               <p className="mt-7 text-[13px] text-[var(--udbhav-ds-text-muted)]">{t(locale, 'landing.trustNote')}</p>
             </div>
 
-            <div className="lg:col-span-6 min-h-[280px] lg:min-h-[420px]">
-              <div className="h-full w-full overflow-hidden rounded-[var(--udbhav-ds-radius-xl)] border border-[var(--udbhav-ds-border)] bg-[var(--udbhav-ds-surface-sunken)]">
-                {heroImgFailed ? (
-                  <div className="h-full w-full flex flex-col items-center justify-center p-8 text-center">
-                    <BrandMark size="lg" showByline />
-                    <p className="text-[14px] text-[var(--udbhav-ds-text-muted)] mt-4 max-w-xs">
-                      Modern neighbourhood counter running ShopOS POS, UPI QR, and thermal receipts.
-                    </p>
-                  </div>
-                ) : (
-                  <img
-                    src={heroImage}
-                    alt="Modern Indian retail counter with tablet POS terminal, UPI QR stand, and thermal printer"
-                    onError={() => setHeroImgFailed(true)}
-                    className="w-full h-full object-cover"
-                  />
-                )}
+            <aside aria-label="ShopOS grocery POS preview" className="lg:col-span-6 min-w-0 self-center rounded-[var(--udbhav-ds-radius-xl)] border border-[var(--udbhav-ds-border)] bg-[var(--udbhav-ds-surface-sunken)] p-2 sm:p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 px-2 pb-3 pt-1">
+                <span className="font-semibold">ShopOS · Grocery POS</span>
+                <StatusBadge tone="info" label="Sample order" />
               </div>
-            </div>
+              <GroceryOrderSummary items={sampleItems} cartTotals={sampleTotals} />
+            </aside>
           </div>
 
           <div className="mt-10 pt-6 border-t border-[var(--udbhav-ds-border)] flex flex-wrap items-center gap-x-5 gap-y-2 text-[13.5px] font-medium text-[var(--udbhav-ds-text-muted)]">
@@ -135,7 +136,7 @@ export function LandingScreen({ locale, theme, toggleTheme }: LandingScreenProps
           </div>
         </section>
 
-        <section id="preview" className="border-y border-[var(--udbhav-ds-border)] bg-[var(--udbhav-ds-surface)]">
+        <section id="preview" className="scroll-mt-16 border-y border-[var(--udbhav-ds-border)] bg-[var(--udbhav-ds-surface)]">
           <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-14">
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
               <div>
@@ -168,39 +169,33 @@ export function LandingScreen({ locale, theme, toggleTheme }: LandingScreenProps
                       <div>
                         <p className="text-[15px] font-semibold">Invoice Preview · DMK/26-27/1084</p>
                         <p className="text-[12.5px] text-[var(--udbhav-ds-text-muted)]">
-                          Kothrud Main Counter · GST Inclusive · 25 Dec 2026, 12:38 IST
+                          Kothrud Main Counter · Sample grocery invoice
                         </p>
                       </div>
-                      <StatusBadge tone="success" label="UPI settled" />
+                      <StatusBadge tone="info" label="UPI demo" />
                     </div>
                     <div className="divide-y divide-[var(--udbhav-ds-border)] text-[14px]">
-                      <div className="flex justify-between py-2.5 gap-3">
-                        <span>Indrayani Basmati Rice (5 kg) × 2</span>
-                        <span className="tabular-nums font-medium">₹920.00</span>
-                      </div>
-                      <div className="flex justify-between py-2.5 gap-3">
-                        <span>Fortune Mustard Oil (1 L) × 1</span>
-                        <span className="tabular-nums font-medium">₹178.00</span>
-                      </div>
-                      <div className="flex justify-between py-2.5 gap-3">
-                        <span>Augmentin 625 Duo (Batch AG2604B · Rx)</span>
-                        <span className="tabular-nums font-medium">₹205.00</span>
-                      </div>
+                      {sampleItems.map(item => (
+                        <div key={item.id} className="flex justify-between py-2.5 gap-3">
+                          <span>{item.productName} × {item.quantity}</span>
+                          <span className="tabular-nums font-medium">{formatINR(item.quantity * item.unitPrice, locale)}</span>
+                        </div>
+                      ))}
                     </div>
                   </div>
                   <div className="flex flex-col justify-between p-4 rounded-[var(--udbhav-ds-radius-lg)] border border-[var(--udbhav-ds-border)] bg-[var(--udbhav-ds-surface)]">
                     <div className="space-y-2 text-[13.5px]">
                       <div className="flex justify-between text-[var(--udbhav-ds-text-muted)]">
                         <span>Taxable value</span>
-                        <span className="tabular-nums">₹1,226.40</span>
+                        <span className="tabular-nums">{formatINR(sampleTotals.subtotal, locale)}</span>
                       </div>
                       <div className="flex justify-between text-[var(--udbhav-ds-text-muted)]">
                         <span>CGST + SGST</span>
-                        <span className="tabular-nums">₹76.60</span>
+                        <span className="tabular-nums">{formatINR(sampleTotals.totalTax, locale)}</span>
                       </div>
                       <div className="flex justify-between text-[16px] font-bold pt-2 border-t border-[var(--udbhav-ds-border)]">
                         <span>Grand Total</span>
-                        <span className="tabular-nums">₹1,303.00</span>
+                        <span className="tabular-nums">{formatINR(sampleTotals.grandTotal, locale)}</span>
                       </div>
                     </div>
                     <Button variant="primary" fullWidth className="mt-5" onClick={() => navigate('/register')}>
@@ -268,7 +263,7 @@ export function LandingScreen({ locale, theme, toggleTheme }: LandingScreenProps
           </div>
         </section>
 
-        <section id="industries" className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pb-16">
+        <section id="industries" className="scroll-mt-16 max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pb-16">
           <div className="mb-8">
             <h2 className="text-[24px] sm:text-[28px] font-bold tracking-tight text-[var(--udbhav-ds-text)]">
               {t(locale, 'landing.forIndustries')}
@@ -286,11 +281,9 @@ export function LandingScreen({ locale, theme, toggleTheme }: LandingScreenProps
                 onClick={() => navigate('/register')}
                 className="group text-left flex flex-col overflow-hidden rounded-[var(--udbhav-ds-radius-lg)] border border-[var(--udbhav-ds-border)] bg-[var(--udbhav-ds-surface)] hover:border-[var(--udbhav-ds-border-strong)] transition-colors cursor-pointer"
               >
-                {ind.image && (
-                  <div className="h-40 w-full overflow-hidden border-b border-[var(--udbhav-ds-border)] bg-[var(--udbhav-ds-surface-sunken)]">
-                    <img src={ind.image} alt={t(locale, ind.key)} className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300" />
-                  </div>
-                )}
+                <div className="aspect-[12/5] w-full overflow-hidden border-b border-[var(--udbhav-ds-border)]">
+                  <LazyImage src={ind.image} alt="" className="w-full h-full object-cover motion-safe:transition-transform motion-safe:group-hover:scale-[1.02]" />
+                </div>
                 <div className="p-5 flex-1 flex flex-col">
                   <div className="flex items-center justify-between gap-2 text-[var(--udbhav-ds-primary-text)] mb-2">
                     <span className="inline-flex items-center gap-2 text-[15px] font-semibold text-[var(--udbhav-ds-text)]">
