@@ -4,14 +4,14 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "node node_modules/.bin/vite",
-    "build": "node node_modules/.bin/tsc -b && node node_modules/.bin/vite build && node scripts/brotli-compress.js dist",
-    "build:vercel": "node node_modules/.bin/vite build && node scripts/brotli-compress.js dist",
-    "lint": "node node_modules/.bin/oxlint",
-    "preview": "node node_modules/.bin/vite preview",
-    "test": "node node_modules/.bin/vitest run",
-    "test:watch": "node node_modules/.bin/vitest",
-    "typecheck": "node node_modules/.bin/tsc -b --pretty"
+    "dev": "vite",
+    "build": "tsc -b && vite build && node scripts/brotli-compress.js dist",
+    "build:vercel": "vite build && node scripts/brotli-compress.js dist",
+    "lint": "oxlint",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc -b --pretty"
   },
   "dependencies": {
     "@fontsource-variable/bodoni-moda": "^5.3.1",

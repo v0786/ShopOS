@@ -145,3 +145,10 @@ Baseline main `739acd7e1abb15e9e58ef5fa57efac65288c232a`. Board inspection: 91/9
 
 ## 2026-12-28 · repository-driven workflow update
 Recorded owner-approved short-command protocol and minimal startup prompt in AGENTS.md and docs/agent-system/OPENCODE.md, D-018, fast context and orchestrator prompt. AI capability classification and consolidated owner-review queue guide existing tasks; no task status/phase/feature changes and no source/migration/deployment changes. Q07 remains next audit-only expansion gate; existing independent approved work can proceed.
+
+### Landing screen verification
+
+2026-12-30 · U01 / D04 · REVIEW on base `f2f0752`. Codex extracted the grocery payment summary into `GroceryOrderSummary.tsx` for reuse by `LandingScreen.tsx`. The sample uses existing grocery totals and INR formatting. Only the authenticated counter owns payment controls. No change to posting, permissions or migrations. The pharmacy, clinic, salon and grocery WebP assets were generated for the project.
+
+- `npm test -- src/design-system/screens/LandingScreen.test.tsx --maxWorkers=1` passed both tests. Independent Chromium 134 checks of the offline HTML covered initial scroll, all six image decodes, the ₹1,365.00 sample, mobile price wrapping, stock and repair tabs, dark mode and disabled registration. No external requests or page errors occurred.
+- `npm run lint` exited 0 with warnings. Standalone Vite bundling passed. `npm run typecheck` and `npm run build` encountered the existing 14 restaurant QR diagnostics in the menu route and QR test. The Q02 anonymous tenant access assertion also failed in local PGlite. See [baseline](../engineering/BASELINE.md). No hosted verification or release.

@@ -8,11 +8,12 @@
  */
 
 import React, { useState } from 'react';
-import { Printer, Search, CheckCircle2, Image as ImageIcon } from 'lucide-react';
-import { Button, DataTable, TextField, StatusBadge, NotificationBanner } from '../../../design-system/ui';
+import { Image as ImageIcon } from 'lucide-react';
+import { Button, DataTable, Dialog, TextField, SelectField, StatusBadge } from '../../../design-system/ui';
 import { useHC } from '../state/HCContext';
 import { DemoBanner, SectionHeader, PrintAction } from './Primitives';
 import type { HCRadiologyOrder } from '../types/healthcare';
+import { DEMO_WATERMARK_TEXT } from '../types/healthcare';
 
 export function RadiologyIS() {
   const { radiologyOrders, patients, tests, addRadiologyOrder, updateRadiologyOrder: _u } = useHC();
@@ -77,10 +78,42 @@ export function RadiologyIS() {
             )},
           ]}
           rows={radiologyOrders}
-          getRowKey={(r: HCRadiologyOrder) => r.id}
-          emptyMessage="No radiology orders."
+          rowKey={(r: HCRadiologyOrder) => r.id}
+          emptyTitle="No radiology orders."
         />
       </div>
+
+      <Dialog open={newOpen} onClose={() => setNewOpen(false)} title="Book imaging study (demonstration)">
+        <form onSubmit={handleCreate} className="space-y-3">
+          <SelectField
+            label="Patient"
+            value={newPatientId}
+            onChange={(e) => setNewPatientId(e.target.value)}
+            required
+            options={[
+              { value: '', label: 'Select patient…' },
+              ...patients.map((p) => ({ value: p.id, label: `${p.fullName} · ${p.uhid}` })),
+            ]}
+          />
+          <SelectField
+            label="Investigation"
+            value={newTestId}
+            onChange={(e) => setNewTestId(e.target.value)}
+            options={[
+              { value: '', label: 'Select investigation…' },
+              ...radTests.map((t) => ({ value: t.id, label: `${t.name} · ₹${t.price}` })),
+            ]}
+          />
+          <div className="grid grid-cols-2 gap-3">
+            <TextField label="Date" type="date" value={newDate} onChange={(e) => setNewDate(e.target.value)} required />
+            <TextField label="Time" type="time" value={newTime} onChange={(e) => setNewTime(e.target.value)} required />
+          </div>
+          <div className="mt-4 flex justify-end gap-2">
+            <Button variant="ghost" size="sm" onClick={() => setNewOpen(false)}>Cancel</Button>
+            <Button variant="primary" size="sm" type="submit">Book study</Button>
+          </div>
+        </form>
+      </Dialog>
 
       {active && (
         <div className="mt-4 bg-[#fff] border border-[#e2e8f0] rounded-xl p-4">

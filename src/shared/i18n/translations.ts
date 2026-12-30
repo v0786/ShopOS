@@ -361,7 +361,7 @@ export function t(
   key: TranslationKey,
   params?: Record<string, string | number>,
 ): string {
-  const dict = TRANSLATIONS[locale] ?? TRANSLATIONS.en
+  const dict: Partial<Record<TranslationKey, string>> = TRANSLATIONS[locale]
   let text: string = dict[key] ?? TRANSLATIONS.en[key] ?? key
   if (params) {
     for (const [k, v] of Object.entries(params)) {

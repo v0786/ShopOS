@@ -115,9 +115,9 @@ export function clearCsrfTokenCookie(): void {
 }
 
 /** Build fetch headers that include the CSRF token for state-changing requests. */
-export function csrfHeaders(): HeadersInit {
+export function csrfHeaders(): Record<string, string> {
   const token = getCsrfTokenCookie()
-  const headers: HeadersInit = {}
+  const headers: Record<string, string> = {}
   if (token) headers[CSRF_HEADER_NAME] = token
   return headers
 }

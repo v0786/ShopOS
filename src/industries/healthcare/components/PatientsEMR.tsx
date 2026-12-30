@@ -7,20 +7,19 @@
  */
 
 import React, { useMemo, useState } from 'react';
-import { Lock, Search, UserPlus } from 'lucide-react';
-import { Button, Dialog, DataTable, TextField, StatusBadge, NotificationBanner, SelectField } from '../../../design-system/ui';
+import { Search, UserPlus } from 'lucide-react';
+import { Button, Dialog, DataTable, TextField, StatusBadge, NotificationBanner, SelectField, StatePanel } from '../../../design-system/ui';
 import { useHC } from '../state/HCContext';
 import {
   DemoBanner,
-  ModalShell,
   SectionHeader,
-  StatusText,
   UHIDBadge,
   RestrictedScreen,
   PrintAction,
   DownloadAction,
 } from './Primitives';
 import type { HCPatient, HCConsultation } from '../types/healthcare';
+import { DEMO_WATERMARK_TEXT } from '../types/healthcare';
 
 const EMR_TABS = [
   'Overview', 'Demographics', 'Medical history', 'Allergies', 'Current medications',
@@ -69,16 +68,23 @@ export function PatientsEMR() {
     e.preventDefault();
     setRegError('');
     if (!fullName?.trim() || !phone?.trim()) { setRegError('Name and phone are required'); return }
+    const age = dob
+      ? Math.max(0, Math.floor((Date.now() - new Date(dob).getTime()) / (365.25 * 24 * 60 * 60 * 1000)))
+      : 0;
     addPatient({
-      fullName: fullName.trim(), dob, gender, phone: phone.trim(), email: email.trim(),
+      fullName: fullName.trim(), dob, age, gender, phone: phone.trim(), email: email.trim(),
       address: address.trim(), bloodGroup, allergies: allergiesText ? allergiesText.split(',').map(s => s.trim()).filter(Boolean) : [],
       existingConditions: conditionsText ? conditionsText.split(',').map(s => s.trim()).filter(Boolean) : [],
       previousSurgeries: [], currentMedications: [], insuranceProvider: 'Self Pay', policyNumber: '',
       referralSource: 'walk-in', branchId: activeBranchId ?? '', assignedDoctorId: '',
+      preferredLanguage: 'en',
+      emergencyContactName: emergencyName.trim(), emergencyContactPhone: emergencyPhone.trim(),
+      guardianOrDependant: '',
       confidentialFlag: false, familyLinks: [], consents: [],
     });
     setRegOpen(false);
     setFullName(''); setPhone(''); setEmail(''); setAddress(''); setAllergiesText(''); setConditionsText('');
+    setEmergencyName(''); setEmergencyPhone(''); setBloodGroup('Unknown');
   };
 
   if (!patient) {
@@ -114,7 +120,7 @@ export function PatientsEMR() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search…"
-            leftIcon={<Search className="h-4 w-4" />}
+            leftAdornment={<Search className="h-4 w-4" />}
           />
         </div>
         <div className="flex flex-col gap-2">
@@ -135,9 +141,9 @@ export function PatientsEMR() {
             { key: 'branch', header: 'Branch', render: (_r: HCPatient) => activeBranchId ?? '—' },
           ]}
           rows={filteredPatients}
-          getRowKey={(r: HCPatient) => r.id}
+          rowKey={(r: HCPatient) => r.id}
           onRowClick={(r) => setSelectedPatientId(r.id)}
-          emptyMessage="No patients match search."
+          emptyTitle="No patients match search."
         />
       </div>
 
@@ -177,8 +183,8 @@ export function PatientsEMR() {
                       { key: 'complaint', header: 'Chief complaint', render: (r: HCConsultation) => r.chiefComplaint ?? '—' },
                     ]}
                     rows={pConsults}
-                    getRowKey={(r: HCConsultation) => r.id}
-                    emptyMessage="No consultations."
+                    rowKey={(r: HCConsultation) => r.id}
+                    emptyTitle="No consultations."
                   />
                 )}
               </div>
@@ -225,7 +231,17 @@ export function PatientsEMR() {
           <TextField label="Address" value={address} onChange={(e) => setAddress(e.target.value)} />
           <TextField label="Allergies (comma separated)" value={allergiesText} onChange={(e) => setAllergiesText(e.target.value)} placeholder="e.g. Penicillin, Dust" />
           <TextField label="Existing conditions (comma separated)" value={conditionsText} onChange={(e) => setConditionsText(e.target.value)} placeholder="e.g. Diabetes, Hypertension" />
-          {regError && <NotificationBanner tone="error" title="Validation error" message={regError} />}
+          <div className="grid grid-cols-2 gap-3">
+            <SelectField
+              label="Blood group"
+              value={bloodGroup}
+              onChange={(e) => setBloodGroup(e.target.value as HCPatient['bloodGroup'])}
+              options={['A+','A-','B+','B-','AB+','AB-','O+','O-','Unknown'].map(g => ({ value: g, label: g }))}
+            />
+            <TextField label="Emergency contact name" value={emergencyName} onChange={(e) => setEmergencyName(e.target.value)} />
+          </div>
+          <TextField label="Emergency contact phone" type="tel" value={emergencyPhone} onChange={(e) => setEmergencyPhone(e.target.value)} />
+          {regError && <NotificationBanner tone="error" title="Validation error" description={regError} />}
           <div className="mt-4 flex justify-end gap-2">
             <Button variant="ghost" size="sm" onClick={() => { setRegOpen(false); setRegError(''); }}>Cancel</Button>
             <Button variant="primary" size="sm" type="submit">Save patient</Button>

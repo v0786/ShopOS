@@ -7,9 +7,9 @@
  * watermark. No automated diagnosis.
  */
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Printer, Search } from 'lucide-react';
-import { Button, DataTable, TextField, StatusBadge, NotificationBanner } from '../../../design-system/ui';
+import { Button, DataTable, TextField, StatusBadge } from '../../../design-system/ui';
 import { useHC } from '../state/HCContext';
 import { DemoBanner, SectionHeader, BarcodePreview, PrintAction } from './Primitives';
 import type { HCSpecimen } from '../types/healthcare';
@@ -65,11 +65,11 @@ export function LaboratoryIS({ initialTab = 'reception' }: { initialTab?: 'recep
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search…"
-            leftIcon={<Search className="h-4 w-4" />}
+            leftAdornment={<Search className="h-4 w-4" />}
           />
         </div>
         <div className="flex gap-2">
-          {['reception', 'results', 'verify'].map((t) => (
+          {(['reception', 'results', 'verify'] as const).map((t) => (
             <Button
               key={t}
               variant={tab === t ? 'primary' : 'outline'}
@@ -109,8 +109,8 @@ export function LaboratoryIS({ initialTab = 'reception' }: { initialTab?: 'recep
             )},
           ]}
           rows={filtered}
-          getRowKey={(r: HCSpecimen) => r.id}
-          emptyMessage="No specimens match search."
+          rowKey={(r: HCSpecimen) => r.id}
+          emptyTitle="No specimens match search."
         />
       </div>
 

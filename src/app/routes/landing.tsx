@@ -1,7 +1,7 @@
 import { useRouter } from '../router'
 import { Button } from '../../shared/ui/Button'
 import { t } from '../../shared/i18n/translations'
-import type { Locale } from '../../shared/i18n/translations'
+import type { Locale } from '../../shared/tokens'
 
 interface LandingRouteProps {
   locale: Locale

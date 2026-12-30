@@ -6,6 +6,7 @@ import {
   buildSecurityEvent,
   isSecurityEvent,
   SECURITY_ACTIONS,
+  type SecurityEvent,
   type SecurityEventCategory,
 } from './security-events'
 

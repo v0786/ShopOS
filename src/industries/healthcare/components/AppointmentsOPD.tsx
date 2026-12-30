@@ -9,22 +9,18 @@
  */
 
 import React, { useState } from 'react';
-import { MonitorPlay, Plus, X } from 'lucide-react';
+import { MonitorPlay, Plus } from 'lucide-react';
 import { Button, Dialog, DataTable, SelectField, TextField, StatusBadge, NotificationBanner } from '../../../design-system/ui';
 import { useHC } from '../state/HCContext';
 import {
   DemoBanner,
-  ModalShell,
   SectionHeader,
-  StatusText,
 } from './Primitives';
-import type { HCAppointment, HCQueueStatus } from '../types/healthcare';
-
-const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+import { DEMO_WATERMARK_TEXT } from '../types/healthcare';
 
 export function AppointmentsOPD({ initialMode = 'appointments' }: { initialMode?: 'appointments' | 'opd' }) {
   const {
-    patients, appointments, queue, addAppointment, checkInToQueue, updateQueueStatus,
+    patients, appointments, queue, addAppointment, checkInToQueue,
     activeBranchId,
   } = useHC();
 
@@ -123,8 +119,8 @@ export function AppointmentsOPD({ initialMode = 'appointments' }: { initialMode?
                 )},
               ]}
               rows={queue}
-              getRowKey={(r: any) => r.id}
-              emptyMessage="No queue entries."
+              rowKey={(r: any) => r.id}
+              emptyTitle="No queue entries."
             />
           )}
         </div>
@@ -188,7 +184,7 @@ export function AppointmentsOPD({ initialMode = 'appointments' }: { initialMode?
           </div>
           <TextField label="Notes" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Reason for visit…" />
           <TextField label="Fee (₹)" type="number" value={fee} onChange={(e) => setFee(e.target.value)} />
-          {conflictMsg && <NotificationBanner tone="error" title="Booking conflict" message={conflictMsg} />}
+          {conflictMsg && <NotificationBanner tone="error" title="Booking conflict" description={conflictMsg} />}
           <div className="mt-4 flex justify-end gap-2">
             <Button variant="ghost" size="sm" onClick={() => setBookOpen(false)}>Cancel</Button>
             <Button variant="primary" size="sm" type="submit">Book appointment</Button>

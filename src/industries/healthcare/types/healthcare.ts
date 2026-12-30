@@ -318,7 +318,9 @@ export type HCDiagnosticDepartment =
   | 'Pulmonology'
   | 'Neurology'
   | 'Immunology'
-  | 'Health Package';
+  | 'Health Package'
+  | 'Pathology'
+  | 'Therapeutic Drug Monitoring';
 
 export type HCResultFormat = 'numeric' | 'tabular' | 'categorical' | 'descriptive' | 'culture-report' | 'imaging-report';
 
@@ -346,7 +348,8 @@ export interface HCDiagnosticTestDefinition {
   aliases: string[];
   altNames: string[];
   format: HCResultFormat;
-  method?: string;
+  /** Analysis method; the auto-generated seed uses `null` until lab review fills it in. */
+  method?: string | null;
   prep?: string;
   home?: boolean;
   rx?: boolean;

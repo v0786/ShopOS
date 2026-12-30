@@ -8,7 +8,7 @@
 
 import { type ImgHTMLAttributes } from 'react'
 
-interface LazyImageProps extends ImgHTMLAttributes<HTMLImageElement> {
+export interface LazyImageProps extends ImgHTMLAttributes<HTMLImageElement> {
   src: string
   alt: string
   width?: number | string

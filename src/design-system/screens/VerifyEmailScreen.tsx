@@ -2,7 +2,6 @@ import { MailCheck, RefreshCw } from 'lucide-react'
 import { useNavigate } from '../../app/router'
 import { Button } from '../ui'
 import { AuthShell } from './AuthShell'
-import { authService } from '../../features/auth/authService'
 
 export function VerifyEmailScreen() {
   const navigate = useNavigate()

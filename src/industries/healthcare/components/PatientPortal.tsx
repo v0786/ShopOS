@@ -9,23 +9,22 @@
 
 import React, { useState } from 'react';
 import { Download, Users, Calendar, FileText, CreditCard } from 'lucide-react';
-import { Button, DataTable, StatusBadge, NotificationBanner } from '../../../design-system/ui';
+import { DataTable, StatusBadge } from '../../../design-system/ui';
 import { useHC } from '../state/HCContext';
 import { DemoBanner, SectionHeader, UHIDBadge, PrintAction, DownloadAction } from './Primitives';
-import type { HCPatient } from '../types/healthcare';
+import { DEMO_WATERMARK_TEXT } from '../types/healthcare';
 
 type PortalTab = 'home' | 'reports' | 'radiology' | 'appointments' | 'bills' | 'privacy';
 
 export function PatientPortal() {
   const {
     patients,
-    specimens, radiologyOrders, appointments, queue, invoices, claims,
+    specimens, radiologyOrders, appointments, invoices,
   } = useHC();
 
   const [tab, setTab] = useState<PortalTab>('home');
 
   const patient = patients[0];
-  const authorizedFamilyIds = patient?.familyLinks.filter((f) => f.authorizedForPortal).map((f) => f.patientId) ?? [];
 
   // Only RELEASED reports appear in the portal.
   const releasedLab = specimens.filter((s) => s.patientId === patient?.id && s.status === 'released');
@@ -57,7 +56,7 @@ export function PatientPortal() {
 
   return (
     <div className="space-y-4">
-      <SectionHeader title="Patient Portal" subtitle={`Welcome, ${patient.fullName} · UHID {patient.uhid}`} />
+      <SectionHeader title="Patient Portal" subtitle={`Welcome, ${patient.fullName} · UHID ${patient.uhid}`} />
       <DemoBanner compact />
 
       <div className="flex gap-1 overflow-x-auto pb-2 border-b border-[#e2e8f0]">
@@ -108,8 +107,8 @@ export function PatientPortal() {
               { key: 'action', header: '', render: () => <div className="flex gap-1"><PrintAction onPrint={() => window.print()} /><DownloadAction onDownload={() => {}} /></div> },
             ]}
             rows={releasedLab}
-            getRowKey={(r: any) => r.id}
-            emptyMessage="No released lab reports."
+            rowKey={(r: any) => r.id}
+            emptyTitle="No released lab reports."
           />
         </div>
       )}
@@ -125,8 +124,8 @@ export function PatientPortal() {
               { key: 'action', header: '', render: () => <PrintAction onPrint={() => window.print()} /> },
             ]}
             rows={releasedRad}
-            getRowKey={(r: any) => r.id}
-            emptyMessage="No released radiology reports."
+            rowKey={(r: any) => r.id}
+            emptyTitle="No released radiology reports."
           />
         </div>
       )}
@@ -141,8 +140,8 @@ export function PatientPortal() {
               { key: 'status', header: 'Status', render: (r: any) => <StatusBadge tone="info" label={r.status} compact /> },
             ]}
             rows={myAppts}
-            getRowKey={(r: any) => r.id}
-            emptyMessage="No appointments."
+            rowKey={(r: any) => r.id}
+            emptyTitle="No appointments."
           />
         </div>
       )}
@@ -157,8 +156,8 @@ export function PatientPortal() {
               { key: 'status', header: 'Status', render: (r: any) => <StatusBadge tone="info" label={r.status} compact /> },
             ]}
             rows={myInvoices}
-            getRowKey={(r: any) => r.id}
-            emptyMessage="No bills."
+            rowKey={(r: any) => r.id}
+            emptyTitle="No bills."
           />
         </div>
       )}

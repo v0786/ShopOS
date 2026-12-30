@@ -13,12 +13,11 @@
  * demonstration-only local state.
  */
 
-import React, {
+import {
   createContext,
   useCallback,
   useContext,
   useEffect,
-  useMemo,
   useState,
   type ReactNode,
 } from 'react';
@@ -31,7 +30,6 @@ import type {
   HCMotionPreset,
   HCOrganizationConfig,
   HCQueueStatus,
-  HCRoleId,
   HCThemeMode,
   HCQueueToken,
   HCPatient,
@@ -44,10 +42,10 @@ import type {
   HCBed,
   HCAdmission,
   HCAuditEntry,
-  DEMO_WATERMARK_TEXT,
-} from './healthcare'
-import { HC_DIAGNOSTIC_TEST_CATALOGUE, HC_DIAGNOSTIC_CATALOGUE_META } from '../data/diagnosticCatalogue.seed'
-import { bookClinicAppointmentSupabase, listClinicQueueSupabase } from '../../clinic/service.supabase';
+} from '../types/healthcare'
+import { DEMO_WATERMARK_TEXT } from '../types/healthcare'
+export { DEMO_WATERMARK_TEXT }
+import { HC_DIAGNOSTIC_TEST_CATALOGUE } from '../data/diagnosticCatalogue.seed'
 
 const DEMO_STORAGE_KEY = 'shopos_healthcare_demo_v1';
 
@@ -57,6 +55,7 @@ interface HCContextValue {
   activeBranchId: string | null;
   setActiveBranchId: (id: string | null) => void;
   orgConfig: HCOrganizationConfig | null;
+  setOrgConfig: (config: HCOrganizationConfig | null) => void;
   patients: HCPatient[];
   appointments: HCAppointment[];
   queue: HCQueueToken[];
@@ -67,6 +66,7 @@ interface HCContextValue {
   invoices: HCInvoice[];
   claims: HCInsuranceClaim[];
   beds: HCBed[];
+  emergencyCases: any[];
   admissions: HCAdmission[];
   auditLog: HCAuditEntry[];
   tests: HCDiagnosticTestDefinition[];
@@ -87,12 +87,30 @@ interface HCContextValue {
   addConsultation: (c: Omit<HCConsultation, 'id'>) => void;
   updateSpecimenStatus: (id: string, status: HCSpecimen['status']) => void;
   addRadiologyOrder: (o: Omit<HCRadiologyOrder, 'id'>) => void;
+  updateRadiologyOrder: (id: string, patch: Partial<Omit<HCRadiologyOrder, 'id'>>) => void;
   addInvoice: (i: Omit<HCInvoice, 'id'>) => void;
   updateClaimStatus: (id: string, status: HCInsuranceClaim['status']) => void;
   adjustInventoryQty: (id: string, qty: number) => void;
   updateHousekeepingStatus: (id: string, status: string) => void;
   addNotificationPreview: (n: { channel: string; message: string }) => void;
   resetDemoData: () => void;
+  admitPatient: (admission: {
+    patientId: string;
+    admissionType: string;
+    admittingDoctorId: string;
+    department: string;
+    reason: string;
+    bedId: string;
+    wardCategory: string;
+    admittedAt: string;
+    depositPaid: number;
+    attendantName: string;
+    attendantPhone: string;
+    insuranceProvider: string;
+    consentChecklistDone: boolean;
+  }) => { ok: boolean; error?: string };
+  completeDischarge: (bedId: string) => void;
+  markBedCleaned: (bedId: string) => void;
 }
 
 const HCContext = createContext<HCContextValue | null>(null);
@@ -116,7 +134,7 @@ function saveDemo(state: any) {
 }
 
 export function HCProvider({ children }: { children: ReactNode }) {
-  const [branches, setBranches] = useState<HCBranch[]>([
+  const [branches] = useState<HCBranch[]>([
     { id: 'br-1', name: 'Main Branch', code: 'MAIN', city: 'Demo City', address: 'Demo Address', phone: '+91 00000 00000', operatingHours: '09:00-18:00', roomsCount: 4, bedsCount: 12, hasLab: true, hasRadiology: true, hasPharmacy: true },
   ]);
   const [activeBranchId, setActiveBranchId] = useState<string | null>('br-1');
@@ -131,6 +149,7 @@ export function HCProvider({ children }: { children: ReactNode }) {
   const [invoices, setInvoices] = useState<HCInvoice[]>([]);
   const [claims, setClaims] = useState<HCInsuranceClaim[]>([]);
   const [beds, setBeds] = useState<HCBed[]>([]);
+  const [emergencyCases, setEmergencyCases] = useState<any[]>([]);
   const [admissions, setAdmissions] = useState<HCAdmission[]>([]);
   const [auditLog, setAuditLog] = useState<HCAuditEntry[]>([]);
   const [locale, setLocale] = useState<HCLocale>('en');
@@ -155,6 +174,7 @@ export function HCProvider({ children }: { children: ReactNode }) {
       setInvoices(saved.invoices ?? []);
       setClaims(saved.claims ?? []);
       setBeds(saved.beds ?? []);
+      setEmergencyCases(saved.emergencyCases ?? []);
       setAdmissions(saved.admissions ?? []);
       setAuditLog(saved.auditLog ?? []);
       setOrgConfig(saved.orgConfig ?? null);
@@ -166,12 +186,12 @@ export function HCProvider({ children }: { children: ReactNode }) {
     const handler = () => {
       saveDemo({
         patients, appointments, queue, vitals, consultations, specimens,
-        radiologyOrders, invoices, claims, beds, admissions, auditLog,
+        radiologyOrders, invoices, claims, beds, emergencyCases, admissions, auditLog,
         orgConfig, subscriptionReadOnly, tests, packages,
       });
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    const deps = [patients, appointments, queue, vitals, consultations, specimens, radiologyOrders, invoices, claims, beds, admissions, auditLog, orgConfig, subscriptionReadOnly, tests, packages];
+    const deps = [patients, appointments, queue, vitals, consultations, specimens, radiologyOrders, invoices, claims, beds, emergencyCases, admissions, auditLog, orgConfig, subscriptionReadOnly, tests, packages];
     // Use an effect that persists whenever any demo state changes.
     void deps;
     window.addEventListener('shopos.hc.persist', handler);
@@ -263,6 +283,11 @@ export function HCProvider({ children }: { children: ReactNode }) {
     persist();
   }, [persist]);
 
+  const updateRadiologyOrder = useCallback((id: string, patch: Partial<Omit<HCRadiologyOrder, 'id'>>) => {
+    setRadiologyOrders((cur) => cur.map((o) => (o.id === id ? { ...o, ...patch } : o)));
+    persist();
+  }, [persist]);
+
   const addInvoice = useCallback((i: Omit<HCInvoice, 'id'>) => {
     const next: HCInvoice = { ...i, id: `hc-inv-${Date.now()}` };
     setInvoices((cur) => [next, ...cur]);
@@ -305,20 +330,99 @@ export function HCProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const admitPatient = useCallback((admission: {
+    patientId: string;
+    admissionType: string;
+    admittingDoctorId: string;
+    department: string;
+    reason: string;
+    bedId: string;
+    wardCategory: string;
+    admittedAt: string;
+    depositPaid: number;
+    attendantName: string;
+    attendantPhone: string;
+    insuranceProvider: string;
+    consentChecklistDone: boolean;
+  }) => {
+    const bed = beds.find((b) => b.id === admission.bedId);
+    if (!bed) {
+      return { ok: false, error: 'Bed not found' };
+    }
+    if (bed.status !== 'vacant') {
+      return { ok: false, error: 'Bed is not vacant' };
+    }
+    const id = `hc-adm-${Date.now()}`;
+    const next: HCAdmission = {
+      id,
+      patientId: admission.patientId,
+      bedId: admission.bedId,
+      branchId: activeBranchId ?? '',
+      admittedAt: admission.admittedAt,
+      status: 'admitted',
+    };
+    setAdmissions((cur) => [next, ...cur]);
+    setBeds((cur) => cur.map((b) => (b.id === admission.bedId ? { ...b, status: 'occupied', patientId: admission.patientId } : b)));
+    const entry: HCAuditEntry = {
+      id: `hc-audit-${Date.now()}`,
+      resource: 'admissions',
+      action: 'admit_patient',
+      actorId: 'demo',
+      actorRole: 'receptionist',
+      at: new Date().toISOString(),
+      details: `Admitted patient ${admission.patientId} to bed ${admission.bedId}`,
+    };
+    setAuditLog((cur) => [entry, ...cur]);
+    persist();
+    return { ok: true };
+  }, [beds, activeBranchId, persist]);
+
+  const completeDischarge = useCallback((bedId: string) => {
+    setAdmissions((cur) => cur.map((a) => (a.bedId === bedId && a.status === 'admitted' ? { ...a, status: 'discharged', dischargedAt: new Date().toISOString() } : a)));
+    setBeds((cur) => cur.map((b) => (b.id === bedId ? { ...b, status: 'dirty', patientId: undefined } : b)));
+    const entry: HCAuditEntry = {
+      id: `hc-audit-${Date.now()}`,
+      resource: 'admissions',
+      action: 'discharge_patient',
+      actorId: 'demo',
+      actorRole: 'receptionist',
+      at: new Date().toISOString(),
+      details: `Discharged patient from bed ${bedId}`,
+    };
+    setAuditLog((cur) => [entry, ...cur]);
+    persist();
+  }, [persist]);
+
+  const markBedCleaned = useCallback((bedId: string) => {
+    setBeds((cur) => cur.map((b) => (b.id === bedId ? { ...b, status: 'vacant', patientId: undefined } : b)));
+    const entry: HCAuditEntry = {
+      id: `hc-audit-${Date.now()}`,
+      resource: 'beds',
+      action: 'mark_bed_cleaned',
+      actorId: 'demo',
+      actorRole: 'housekeeping_staff',
+      at: new Date().toISOString(),
+      details: `Bed ${bedId} marked cleaned`,
+    };
+    setAuditLog((cur) => [entry, ...cur]);
+    persist();
+  }, [persist]);
+
   const value: HCContextValue = {
     branches, activeBranchId, setActiveBranchId,
     orgConfig, setOrgConfig,
     patients, appointments, queue, vitals, consultations, specimens,
-    radiologyOrders, invoices, claims, beds, admissions, auditLog,
+    radiologyOrders, invoices, claims, beds, emergencyCases, admissions, auditLog,
     tests, packages,
     locale, setLocale,
     theme, setTheme,
     motion, setMotion,
     subscriptionReadOnly,
     addPatient, addAppointment, checkInToQueue, updateQueueStatus,
-    addVitals, addConsultation, updateSpecimenStatus, addRadiologyOrder,
+    addVitals, addConsultation, updateSpecimenStatus, addRadiologyOrder, updateRadiologyOrder,
     addInvoice, updateClaimStatus, adjustInventoryQty, updateHousekeepingStatus,
     addNotificationPreview, resetDemoData,
+    admitPatient, completeDischarge, markBedCleaned,
   };
 
   return (

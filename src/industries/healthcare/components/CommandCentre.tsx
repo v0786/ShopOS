@@ -6,16 +6,17 @@
  * synthetic HCContext demo data. Demonstration-only; carries the watermark.
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
-import { Activity, Users, Calendar, CreditCard } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { Activity } from 'lucide-react';
 import { Button, DataTable, StatusBadge, KpiCard, NotificationBanner } from '../../../design-system/ui';
 import { useHC } from '../state/HCContext';
 import { getClinicDashboardStatsSupabase } from '../../clinic/service.supabase';
 import { DemoBanner, SectionHeader } from './Primitives';
+import { DEMO_WATERMARK_TEXT } from '../types/healthcare';
 
 export function CommandCentre() {
   const {
-    patients, appointments, queue, invoices, claims, activeBranchId,
+    patients, appointments, queue, activeBranchId,
     subscriptionReadOnly,
   } = useHC();
 
@@ -51,14 +52,14 @@ export function CommandCentre() {
         title="Clinic Command Centre"
         subtitle="Owner/reception dashboard — real clinic stats when backed by production clinic services, otherwise demonstration data."
         action={
-          <Button variant="outline" size="sm" onClick={() => void loadStats()} leftIcon={<Activity className="h-4 w-4" />}>
+          <Button variant="outline" size="sm" onClick={() => void loadStats()} loading={loading} leftIcon={<Activity className="h-4 w-4" />}>
             Refresh
           </Button>
         }
       />
       <DemoBanner compact />
 
-      {error && <NotificationBanner tone="error" title="Stats unavailable" message={error} />}
+      {error && <NotificationBanner tone="error" title="Stats unavailable" description={error} />}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <KpiCard label="Patients today" value={String(patientsToday)} delta="+0" deltaTone="neutral" />
@@ -81,8 +82,8 @@ export function CommandCentre() {
                 { key: 'status', header: 'Status', render: (r: any) => <StatusBadge tone="info" label={r.status} compact /> },
               ]}
               rows={appointments.filter((a) => a.date === new Date().toISOString().slice(0, 10))}
-              getRowKey={(r: any) => r.id}
-              emptyMessage="No appointments scheduled today."
+              rowKey={(r: any) => r.id}
+              emptyTitle="No appointments scheduled today."
             />
           </div>
         </div>
@@ -97,12 +98,12 @@ export function CommandCentre() {
                 { key: 'status', header: 'Status', render: (r: any) => <StatusBadge tone="info" label={r.status} compact /> },
               ]}
               rows={queue}
-              getRowKey={(r: any) => r.id}
-              emptyMessage="No queue entries."
+              rowKey={(r: any) => r.id}
+              emptyTitle="No queue entries."
             />
           </div>
           {subscriptionReadOnly && (
-            <NotificationBanner tone="warning" title="Read-only" message="Subscription read-only preview active — modifications are temporarily disabled." />
+            <NotificationBanner tone="warning" title="Read-only" description="Subscription read-only preview active — modifications are temporarily disabled." />
           )}
         </div>
       </div>

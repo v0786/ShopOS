@@ -7,12 +7,13 @@
  * local state. No automated diagnosis. Carries the DEMONSTRATION watermark.
  */
 
-import React, { useMemo, useState } from 'react';
-import { Search, ShoppingCart, TrendingUp, Users } from 'lucide-react';
-import { Button, DataTable, TextField, StatusBadge, NotificationBanner, SelectField } from '../../../design-system/ui';
+import { useMemo, useState } from 'react';
+import { Search, ShoppingCart } from 'lucide-react';
+import { Button, DataTable, TextField, StatusBadge, SelectField } from '../../../design-system/ui';
 import { useHC } from '../state/HCContext';
-import { DemoBanner, SectionHeader, UHIDBadge, PrintAction } from './Primitives';
-import type { HCDiagnosticTestDefinition, HCHealthPackage } from '../types/healthcare';
+import { DemoBanner, SectionHeader } from './Primitives';
+import type { HCDiagnosticTestDefinition } from '../types/healthcare';
+import { DEMO_WATERMARK_TEXT } from '../types/healthcare';
 
 export function DiagnosticCatalogue() {
   const { tests, packages: pkgs, addRadiologyOrder } = useHC();
@@ -63,7 +64,7 @@ export function DiagnosticCatalogue() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search…"
-            leftIcon={<Search className="h-4 w-4" />}
+            leftAdornment={<Search className="h-4 w-4" />}
           />
         </div>
         <div className="w-full sm:w-[220px]">
@@ -94,8 +95,8 @@ export function DiagnosticCatalogue() {
             )},
           ]}
           rows={filtered}
-          getRowKey={(r: HCDiagnosticTestDefinition) => r.id}
-          emptyMessage="No tests match search."
+          rowKey={(r: HCDiagnosticTestDefinition) => r.id}
+          emptyTitle="No tests match search."
         />
       </div>
 
@@ -163,7 +164,7 @@ export function DiagnosticMarketplace() {
           />
         </div>
         <div className="flex-1">
-          <TextField label="Search tests & packages" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search…" leftIcon={<Search className="h-4 w-4" />} />
+          <TextField label="Search tests & packages" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search…" leftAdornment={<Search className="h-4 w-4" />} />
         </div>
       </div>
 
@@ -179,8 +180,8 @@ export function DiagnosticMarketplace() {
             { key: 'action', header: '', render: (_r: any) => <Button variant="outline" size="sm">Book</Button> },
           ]}
           rows={filtered}
-          getRowKey={(r: any) => r.id}
-          emptyMessage="No tests match search."
+          rowKey={(r: any) => r.id}
+          emptyTitle="No tests match search."
         />
       </div>
 

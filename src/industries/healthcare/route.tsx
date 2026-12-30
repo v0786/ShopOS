@@ -13,8 +13,8 @@
 import { useState } from 'react'
 import { useWorkspace } from '../../app/providers/workspace-provider'
 import { useNavigate } from '../../app/router'
-import { Button, StatePanel, DataTable, StatusBadge } from '../../design-system/ui'
-import { useHC, HCProvider } from './state/HCContext'
+import { Button, StatePanel } from '../../design-system/ui'
+import { HCProvider } from './state/HCContext'
 import {
   CommandCentre,
   PatientsEMR,
@@ -38,7 +38,7 @@ const WORKSPACES = [
   { id: 'patient_portal', label: 'Patient Portal', component: PatientPortal },
 ] as const
 
-export function HealthcareRoute({ locale }: { locale: string }) {
+export function HealthcareRoute({ locale: _locale }: { locale: string }) {
   const context = useWorkspace()
   const navigate = useNavigate()
   const organization = context?.workspace?.organization
@@ -49,7 +49,7 @@ export function HealthcareRoute({ locale }: { locale: string }) {
     return (
       <div className="space-y-4">
         <StatePanel
-          kind="permissionDenied"
+          kind="permission-denied"
           title="Healthcare workspace"
           description="Select a healthcare organization and branch before using the demonstration module."
         />

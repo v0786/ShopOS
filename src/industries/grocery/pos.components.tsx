@@ -4,9 +4,9 @@
 // Touch/keyboard optimized for grocery counter workflows.
 import { useState, useCallback, useEffect, useRef, useMemo } from 'react'
 import { Button } from '../../shared/ui'
-import { DataTable } from '../../shared/ui/DataTable'
+import { GroceryOrderSummary } from './GroceryOrderSummary'
 import { StatePanel } from '../../shared/patterns'
-import { formatGroceryQty, type GroceryUnit } from './types'
+import type { GroceryUnit } from './types'
 import {
   lookupProductByBarcode,
   searchProducts,
@@ -539,27 +539,7 @@ export function GroceryPos() {
         {view === 'payment' && (
           <div className="flex flex-col h-full">
             <div className="flex-1 overflow-y-auto p-4 space-y-4">
-              {/* Order summary */}
-              <div className="bg-[var(--udbhav-surface,#ffffff)] rounded-lg border border-[var(--udbhav-border,#e7e5e4)] p-4">
-                <h3 className="font-semibold mb-3">Order Summary</h3>
-                <DataTable
-                  caption="Items"
-                  columns={[
-                    { key: 'name', header: 'Item', render: (r: PosCartItem) => r.productName },
-                    { key: 'qty', header: 'Qty', numeric: true, render: (r: PosCartItem) => formatGroceryQty(r.quantity, r.unit) },
-                    { key: 'price', header: 'Price', numeric: true, render: (r: PosCartItem) => `₹${r.unitPrice.toFixed(2)}` },
-                    { key: 'total', header: 'Total', numeric: true, render: (r: PosCartItem) => `₹${(r.quantity * r.unitPrice - r.discountAmount).toFixed(2)}` },
-                  ]}
-                  rows={cart.items}
-                  getRowKey={(r) => r.id}
-                />
-                <div className="mt-3 space-y-1 text-sm">
-                  <div className="flex justify-between"><span>Subtotal</span><span>₹{cartTotals.subtotal.toFixed(2)}</span></div>
-                  {cartTotals.totalDiscount > 0 && <div className="flex justify-between text-[var(--udbhav-success,#15803d)]"><span>Discount</span><span>-₹{cartTotals.totalDiscount.toFixed(2)}</span></div>}
-                  <div className="flex justify-between"><span>Tax</span><span>₹{cartTotals.totalTax.toFixed(2)}</span></div>
-                  <div className="flex justify-between border-t border-[var(--udbhav-border,#e7e5e4)] pt-1 font-semibold text-lg"><span>Total</span><span>₹{cartTotals.grandTotal.toFixed(2)}</span></div>
-                </div>
-              </div>
+              <GroceryOrderSummary items={cart.items} cartTotals={cartTotals} />
 
               {/* Payment methods */}
               <div className="bg-[var(--udbhav-surface,#ffffff)] rounded-lg border border-[var(--udbhav-border,#e7e5e4)] p-4">

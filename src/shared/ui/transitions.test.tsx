@@ -25,6 +25,6 @@ describe('Transitions (UX-02)', () => {
   it('applies className to PageTransition root', () => {
     const { getByText, container } = render(<PageTransition className="custom-wrap">Transition wrap</PageTransition>)
     expect(getByText('Transition wrap')).toBeDefined()
-    expect(container.firstChild?.className).toContain('custom-wrap')
+    expect(container.firstElementChild?.className).toContain('custom-wrap')
   })
 })

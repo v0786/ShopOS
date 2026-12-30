@@ -1,6 +1,6 @@
 /**
  * StatCard - A statistic card component for ShopOS dashboards
- * 
+ *
  * Design guidelines (from docs/design.md):
  * - Calm, high-contrast retail interface
  * - Restrained green/neutral base
@@ -9,10 +9,10 @@
  * - Status colors never communicated by color alone
  * - Tailwind for common layout/spacing/typography
  * - Minimal animation, no decoration competing with data
- * 
+ *
  * Uses Udbhav design tokens from src/shared/tokens.ts
  */
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
 /**
  * Props for StatCard component
@@ -34,13 +34,20 @@ export interface StatCardProps {
   className?: string
 }
 
+const TONE_ACCENT: Record<NonNullable<StatCardProps['tone']>, string> = {
+  success: '#15803d',
+  warning: '#854d0e',
+  error: '#dc2626',
+  info: '#2563eb',
+}
+
 /**
  * StatCard - A statistic card component for ShopOS dashboards
- * 
+ *
  * Displays a label, value, and optional description with status tone styling.
  * Follows the ShopOS design system: restrained green/neutral base, legible typography,
  * clear numeric hierarchy, and compact card layout.
- * 
+ *
  * Usage:
  * <StatCard
  *   label="Total Sales"
@@ -49,157 +56,98 @@ export interface StatCardProps {
  *   onClick={() => console.log('View details')}
  * />
  */
-export function StatCard({ 
-  label, 
-  value, 
-  tone = 'success', 
-  interactive = false, 
-  onClick, 
+export function StatCard({
+  label,
+  value,
+  tone = 'success',
+  interactive = false,
+  onClick,
   description,
-  className 
+  className = '',
 }: StatCardProps) {
   const [isActive, setIsActive] = useState(false)
 
   const handleClick = () => {
+    if (!interactive) return
     setIsActive(true)
     onClick?.()
     // Reset active state after a brief moment
     setTimeout(() => setIsActive(false), 150)
   }
 
-  // Determine styles based on theme and tone
-  const getStyle = (theme: 'light' | 'dark') => {
-    const base = {
-      light: {
-        background: '#ffffff',
-        border: '1px solid #e7e5e4',
+  const accent = TONE_ACCENT[tone]
+
+  return (
+    <div
+      role={interactive ? 'button' : undefined}
+      tabIndex={interactive ? 0 : undefined}
+      onClick={handleClick}
+      onKeyDown={
+        interactive
+          ? (e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault()
+                handleClick()
+              }
+            }
+          : undefined
+      }
+      className={className}
+      style={{
+        background: 'var(--udbhav-surface, #ffffff)',
+        border: '1px solid var(--udbhav-border, #e7e5e4)',
+        borderLeft: `3px solid ${accent}`,
         borderRadius: '6px',
         padding: '16px',
         marginBottom: '24px',
         boxShadow: '0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)',
         transition: 'all 150ms ease',
-      },
-      dark: {
-        background: '#0a0908',
-        border: '1px solid #44403c',
-        borderRadius: '6px',
-        padding: '16px',
-        marginBottom: '24px',
-        boxShadow: '0 1px 3px 0 rgb(0 0 0 / 0.4), 0 1px 2px -1px rgb(0 0 0 / 0.4)',
-        transition: 'all 150ms ease',
-      },
-    }
-
-    const toneStyles = {
-      success: {
-        light: {
-          borderLeft: '3px solid #15803d',
-          background: '#f0fdf4',
-        },
-        dark: {
-          borderLeft: '3px solid #4ade80',
-          background: '#052e16',
-        },
-      },
-      warning: {
-        light: {
-          borderLeft: '3px solid #854d0e',
-          background: '#fbfbdc',
-        },
-        dark: {
-          borderLeft: '3px solid #fcd34d',
-          background: '#332800',
-        },
-      },
-      error: {
-        light: {
-          borderLeft: '3px solid #dc2626',
-          background: '#fffafa',
-        },
-        dark: {
-          borderLeft: '3px solid #f87171',
-          background: '#450a0a',
-        },
-      },
-      info: {
-        light: {
-          borderLeft: '3px solid #2563eb',
-          background: '#eff6ff',
-        },
-        dark: {
-          borderLeft: '3px solid #60a5fa',
-          background: '#172554',
-        },
-      },
-    }
-
-    const style = base[theme]
-    const toneStyle = toneStyles[tone]?.[theme] || {}
-
-    return {
-      ...style,
-      ...toneStyle,
-      color: theme === 'light' ? '#1c1917' : '#fafafa',
-    }
-  }
-
-  useEffect(() => {
-    // Apply theme-based styles on mount
-    const theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
-    const styles = getStyle(theme)
-    // Styles are applied via CSS-in-JS or class mapping
-    console.log(`StatCard initialized with ${theme} theme`, styles)
-  }, [])
-
-  return `
-    <div 
-      style={{
-        ...getStyle('light'), /* Will be overridden by actual theme at runtime */
-        ...(isActive && {
-          transform: 'scale(0.98)',
-          boxShadow: '0 0 0 1px var(--udbhav-primary)',
-        }),
+        transform: isActive ? 'scale(0.98)' : undefined,
+        cursor: interactive ? 'pointer' : undefined,
       }}
-      onClick="${interactive ? 'handleClick()' : 'undefined'}'
-      tabindex="${interactive ? '0' : '-1'}"
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-        <span style={{ 
-          fontSize: '0.875rem', 
-          fontWeight: '500', 
-          color: '#57534e',
-          textTransform: 'uppercase',
-          letterSpacing: '0.01em',
-        }}>
+        <span
+          style={{
+            fontSize: '0.875rem',
+            fontWeight: 500,
+            color: 'var(--udbhav-text-muted, #57534e)',
+            textTransform: 'uppercase',
+            letterSpacing: '0.01em',
+          }}
+        >
           {label}
         </span>
-        <div style={{
-          fontSize: '2rem',
-          fontWeight: '700',
-          color: tone === 'success' ? '#15803d' : tone === 'error' ? '#dc2626' : tone === 'info' ? '#2563eb' : '#854d0e',
-          lineHeight: '1.2',
-        }}>
-          {typeof value === 'number' ? 
-            new Intl.NumberFormat('en-IN', { 
-              style: 'currency', 
-              currency: 'INR',
-              maximumFractionDigits: 0
-            }).format(value) : 
-            value
-          }
+        <div
+          style={{
+            fontSize: '2rem',
+            fontWeight: 700,
+            color: accent,
+            lineHeight: 1.2,
+          }}
+        >
+          {typeof value === 'number'
+            ? new Intl.NumberFormat('en-IN', {
+                style: 'currency',
+                currency: 'INR',
+                maximumFractionDigits: 0,
+              }).format(value)
+            : value}
         </div>
         {description && (
-          <span style={{
-            fontSize: '0.75rem',
-            color: '#68615c',
-            lineHeight: '1.5',
-          }}>
+          <span
+            style={{
+              fontSize: '0.75rem',
+              color: 'var(--udbhav-text-muted, #68615c)',
+              lineHeight: 1.5,
+            }}
+          >
             {description}
           </span>
         )}
       </div>
     </div>
-  `
+  )
 }
 
 /**
@@ -209,7 +157,7 @@ export const statCardVariants = {
   revenue: {
     label: 'Total Revenue',
     tone: 'success' as const,
-    description: 'Today\'s sales across all channels',
+    description: "Today's sales across all channels",
   },
   customers: {
     label: 'Active Customers',

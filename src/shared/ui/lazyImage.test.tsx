@@ -3,7 +3,7 @@
  */
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render } from '@testing-library/react'
 import { LazyImage } from './LazyImage'
 
 describe('LazyImage (PERF-04)', () => {

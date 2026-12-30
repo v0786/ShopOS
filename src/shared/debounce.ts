@@ -34,7 +34,7 @@ export function debounce<T extends (...args: unknown[]) => unknown>(
     }
     timer = setTimeout(invoke, delay)
     return undefined as unknown as ReturnType<T>
-  } as unknown as T
+  } as unknown as T & { cancel: () => void; flush: () => void; pending: () => boolean }
 
   debounced.cancel = () => {
     if (timer) {
