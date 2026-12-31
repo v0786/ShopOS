@@ -24,9 +24,21 @@ export interface MobileProductInput {
   hsn?: string
 }
 
-export interface MobileProduct extends MobileProductInput {
+/** Product projection returned by get_mobile_workspace (decimal strings preserved). */
+export interface MobileProduct {
   id: string
+  name: string
+  sku: string | null
+  barcode: string | null
+  brand: string
+  model: string
+  variant: string | null
   stockQty: number
+  sellingPrice: string
+  imeiRequired: boolean
+  serialRequired: boolean
+  warrantyMonths: number
+  accessoryType: AccessoryType | null
 }
 
 export interface MobileUnit {
@@ -36,7 +48,7 @@ export interface MobileUnit {
   imei: string | null
   serialNumber: string | null
   status: 'in_stock' | 'sold' | 'returned' | 'written_off'
-  reserved: boolean
+  costBasis: string
 }
 
 export interface MobileHistory {

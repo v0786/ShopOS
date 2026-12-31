@@ -1,9 +1,9 @@
 // P08 M01 — Mobile & Electronics catalogue & stock route.
 //
-// Entry point for mobile/electronics workflows: product catalogue, add product,
-// and serial/IMEI stock tracking. Wired to shared E04/E05 engines via the
-// mobile service layer.
-import { useState } from 'react'
+// Wired to the server-authoritative get_mobile_workspace / post_mobile_command
+// RPCs through src/industries/mobile/service.ts. No fixture state: tenant and
+// branch scope come from the workspace provider and are enforced by the RPCs.
+import { useCallback, useEffect, useState } from 'react'
 import { useWorkspace } from '../../app/providers/workspace-provider'
 import { useNavigate } from '../../app/router'
 import { Button } from '../../shared/ui'
@@ -17,7 +17,40 @@ import {
   MobileWarrantyAlerts,
   type MobileProductRow,
 } from './index'
-import type { MobileBatch } from './types'
+import { getMobileWorkspace, postMobileCommand } from './service'
+import type { MobileBatch, MobileProductInput, MobileScope } from './types'
+
+const LOW_STOCK_THRESHOLD = 5
+
+function toProductRow(product: Awaited<ReturnType<typeof getMobileWorkspace>>['products'][number]): MobileProductRow {
+  return {
+    id: product.id,
+    name: product.name,
+    sku: product.sku,
+    brand: product.brand,
+    model: product.model,
+    variant: product.variant ?? '',
+    imeiRequired: product.imeiRequired,
+    serialRequired: product.serialRequired,
+    warrantyMonths: product.warrantyMonths,
+    accessoryType: product.accessoryType,
+    stockQty: product.stockQty,
+    sellingPrice: product.sellingPrice,
+    isLowStock: product.stockQty <= LOW_STOCK_THRESHOLD,
+  }
+}
+
+function toBatch(unit: Awaited<ReturnType<typeof getMobileWorkspace>>['units'][number]): MobileBatch {
+  return {
+    id: unit.id,
+    productId: unit.productId,
+    productName: unit.productName,
+    imei: unit.imei,
+    serialNumber: unit.serialNumber,
+    status: unit.status,
+    costBasis: Number(unit.costBasis ?? 0),
+  }
+}
 
 export function MobileRoute({ locale }: { locale: Locale }) {
   // The workspace provider exposes { workspaces, workspace, store, select, refresh };
@@ -27,17 +60,34 @@ export function MobileRoute({ locale }: { locale: Locale }) {
   const store = context?.store
   const navigate = useNavigate()
 
+  const scope: MobileScope | null = organization && store
+    ? { organizationId: organization.id, storeId: store.id }
+    : null
+
   const [view, setView] = useState<'catalogue' | 'add' | 'serial'>('catalogue')
-  const [products, setProducts] = useState<MobileProductRow[]>([
-    { id: '1', name: 'iPhone 15 Pro', sku: 'IPH15P-001', brand: 'Apple', model: 'iPhone 15 Pro', variant: '128GB Natural Titanium', imeiRequired: true, serialRequired: false, warrantyMonths: 12, accessoryType: null, stockQty: 5, isLowStock: false },
-    { id: '2', name: 'Samsung Galaxy S24', sku: 'SGS24-001', brand: 'Samsung', model: 'Galaxy S24', variant: '256GB Onyx Black', imeiRequired: true, serialRequired: false, warrantyMonths: 12, accessoryType: null, stockQty: 3, isLowStock: true },
-    { id: '3', name: 'Wireless Charger', sku: 'WC-001', brand: 'Anker', model: 'PowerWave', variant: '15W', imeiRequired: false, serialRequired: false, warrantyMonths: 18, accessoryType: 'charger', stockQty: 50, isLowStock: false },
-  ])
-  const [serialStock] = useState<MobileBatch[]>([
-    { id: 'unit-1', productId: '1', productName: 'iPhone 15 Pro', imei: '351234567890123', serialNumber: null, status: 'in_stock', costBasis: 85000 },
-    { id: 'unit-2', productId: '1', productName: 'iPhone 15 Pro', imei: '351234567890124', serialNumber: null, status: 'in_stock', costBasis: 85000 },
-    { id: 'unit-3', productId: '2', productName: 'Samsung Galaxy S24', imei: '359876543210987', serialNumber: null, status: 'in_stock', costBasis: 70000 },
-  ])
+  const [products, setProducts] = useState<MobileProductRow[]>([])
+  const [serialStock, setSerialStock] = useState<MobileBatch[]>([])
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const load = useCallback(async (active: MobileScope) => {
+    setLoading(true)
+    setError(null)
+    try {
+      const board = await getMobileWorkspace(active)
+      setProducts((board.products ?? []).map(toProductRow))
+      setSerialStock((board.units ?? []).map(toBatch))
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to load mobile workspace')
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!scope) return
+    void load(scope)
+  }, [scope?.organizationId, scope?.storeId, load])
 
   if (!context) {
     return <StatePanel kind="loading" title={t(locale, 'state.loading')} />
@@ -59,7 +109,9 @@ export function MobileRoute({ locale }: { locale: Locale }) {
     )
   }
 
-  const handleAddProduct = (product: {
+  const activeScope: MobileScope = { organizationId: organization.id, storeId: store.id }
+
+  const handleAddProduct = async (product: {
     name: string
     sku: string | null
     barcode: string | null
@@ -73,20 +125,20 @@ export function MobileRoute({ locale }: { locale: Locale }) {
     sellingPrice: number
     purchasePrice: number | null
   }) => {
-    setProducts([...products, {
-      id: String(Date.now()),
+    const input: MobileProductInput = {
       name: product.name,
       sku: product.sku,
+      barcode: product.barcode,
       brand: product.brand,
       model: product.model,
       variant: product.variant,
-      imeiRequired: product.imeiRequired,
-      serialRequired: product.serialRequired,
+      tracking: product.imeiRequired ? 'imei' : product.serialRequired ? 'serial' : 'none',
+      accessoryType: product.accessoryType as MobileProductInput['accessoryType'],
       warrantyMonths: product.warrantyMonths,
-      accessoryType: product.accessoryType,
-      stockQty: 0,
-      isLowStock: true,
-    }])
+      sellingPrice: product.sellingPrice.toFixed(2),
+    }
+    await postMobileCommand(activeScope, crypto.randomUUID(), { action: 'product', ...input })
+    await load(activeScope)
     setView('catalogue')
   }
 
@@ -116,6 +168,10 @@ export function MobileRoute({ locale }: { locale: Locale }) {
         </div>
       </div>
 
+      {error && (
+        <StatePanel kind="error" title="Mobile workspace" description={error} onRetry={() => void load(activeScope)} />
+      )}
+
       {view === 'catalogue' && (
         <div className="space-y-4">
           <MobileCatalogue products={products} onAdd={() => setView('add')} />
@@ -131,6 +187,7 @@ export function MobileRoute({ locale }: { locale: Locale }) {
       )}
       {view === 'add' && <MobileAddProduct onSave={handleAddProduct} />}
       {view === 'serial' && <MobileSerialStock stock={serialStock} />}
+      {loading && <StatePanel kind="loading" title={t(locale, 'state.loading')} />}
     </div>
   )
 }
