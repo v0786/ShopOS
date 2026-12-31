@@ -30,6 +30,10 @@ These consume `--udbhav-*` tokens from `src/shared/tokens.ts` and `src/shared/th
 | Skeleton | `src/shared/ui/Skeleton.tsx` | `SkeletonText`, `SkeletonBlock`, `SkeletonCircle`, `SkeletonList`, `SkeletonCard` | DONE | reduced-motion aware | `skeleton.test.tsx` | Loading states |
 | LazyImage | `src/shared/ui/LazyImage.tsx` | `src`, `alt`, loading/error states | DONE | alt text, error fallback | `lazyImage.test.tsx` | Images |
 | Transitions | `src/shared/ui/Transitions.tsx` | `transitionDuration`, `transitionEase`, `transition`, `prefersReducedMotion()`, `PageTransition` | DONE | respects prefers-reduced-motion | `transitions.test.tsx` | Route/page enter-exit |
+| StoragePicker | `src/shared/ui/StoragePicker.tsx` | `locale`, `levels`, `value`, `onChange`, `required`, `error`, `disabled`, `label`, `hint`; zone→aisle→rack→shelf/bin cascade | DONE (D05) | label→control association, alert error, disabled child levels, confirm disabled until complete | `d05.test.tsx` | Stock/receiving (E05C), pharmacy (PH07) |
+| ScanPrintStates | `src/shared/ui/ScanPrintStates.tsx` | `operation` (scan|print), `status` (idle|loading|success|error), `message`, `onRetry`, `locale` | DONE (D05) | symbol + label (never color alone), aria-busy while loading, Retry disabled when unwired | `d05.test.tsx` | Barcode/label/receipt (I06) |
+| Drawer | `src/shared/ui/Drawer.tsx` | `open`, `title`, `description`, `onClose`, `children`, `footer`, `placement`, `closeOnBackdrop`, `locale` | DONE (D05) | focus trapped + returned to opener, Escape closes, backdrop close | `d05.test.tsx` | Forms/modals across industries |
+| BottomNav | `src/shared/ui/BottomNav.tsx` | `items[]`, `activeId`, `onChange`, `locale`; null above 768px | DONE (D05) | aria-current active item, navigation role, aria-label | `d05.test.tsx` | Admin/field mobile shell |
 
 ## 3. Shared patterns — `src/shared/patterns/` (D03)
 
