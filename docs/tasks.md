@@ -98,7 +98,7 @@ Planned ownership: BE / FE. QA is independent.
 | A02 | A01,DB02 | E02 workspace + branch creation/switching | create_organization_with_store RPC verified: creates org, owner membership, store, assignment atomically; rejects duplicate slug atomically (no partial org). | DONE |
 | A03 | A02 | E03 staff, roles and branch permissions | Verified in PGlite tests: staff denied membership creation (least privilege), owner can deactivate membership, deactivated membership denied all access, staff restricted to assigned stores only, staff denied unassigned branch store, P12 replaces implicit platform reads with a scoped workspace summary. | DONE |
 | A04 | A03,DB04 | Authorization integration gate | Verified in PGlite tests: two-tenant org isolation, multi-branch store isolation, cross-tenant store read/insert denial, role-based access (owner/admin/staff/deactivated/unregistered), composite FK containment. Route guards are UX only; API and RLS enforce access. | DONE |
-| A05 | Q07,A04,DB05 | [BE+SEC] Internal staff identity and permissions boundary | Invite/offboard platform staff, separate platform grants/scopes from merchant memberships, explicit least privilege and negative RLS tests; no automatic merchant-data access | TODO |
+| A05 | Q07,A04,DB05 | [BE+SEC] Internal staff identity and permissions boundary | Invite/offboard platform staff, separate platform grants/scopes from merchant memberships, explicit least privilege and negative RLS tests; no automatic merchant-data access | IN_PROGRESS |
 
 ## P05 — Shared business engines E04–E18
 
@@ -221,6 +221,8 @@ Planned ownership: BE / FE. QA is independent.
 
 ## P12 — Platform Super Admin
 
+**2026-12-31 · Separate portal implementation, in progress.** [Installation, architecture and limits](../admin/README.md). A05 and SA05–08, SA12–14 have a scoped implementation under `admin/` and `src/admin/` with three additive migrations. The merchant dashboard contributes the feedback entry. AI_CAN_COMPLETE covers local development and synthetic verification. AI_CAN_BUILD_USER_REVIEW_REQUIRED covers connection configuration, invitations and integration requests. Existing external policy, provider and release gates remain. Outstanding work includes hosted Auth and device acceptance, complete translations, subscription lifecycle evidence, outbound delivery, monitoring and the remaining dependency-specific workflows. No production changes or DONE claims.
+
 Planned ownership: BE / FE / Security. QA is independent.
 
 | Task | Dependencies | Scope | Acceptance / evidence required | Status |
@@ -229,16 +231,16 @@ Planned ownership: BE / FE / Security. QA is independent.
 | SA02 | SA01,U02,Z00 | Workspace lifecycle, support and module registry | List/filter tenants, lifecycle status, configuration/diagnostics and authorized support; no unrestricted data mutation | DONE |
 | SA03 | SA01,S01,E14,Z00 | Subscription admin and aggregate metrics | Versioned plans, permitted activation/reconciliation, platform metrics without unauthorized customer disclosure | DONE |
 | SA04 | SA02,SA03,Z00 | Super Admin acceptance | Admin vs owner negative cases, audit, tenant privacy, activation and disabling behavior | DONE |
-| SA05 | Q07,SA04,A05,D05 | [BE+FE] Internal operations shell and founder overview | Separate internal route/auth guard and navigation; scoped platform roles, aggregate registrations/subscriptions/ARR/collections/renewal/churn/territory without sensitive tenant records | TODO |
-| SA06 | SA05 | [BE+FE] Merchant administration and scoped support timeline | Verification, status, plan/payment/invoice/agreement pointers, assigned representative and notes, audit; time-limited approval for exceptional support access | TODO |
-| SA07 | SA05,E12 | [BE+FE] Internal organization, staff, territories and field calendar | Founder/ops/regional/area/coordinator/executive/consultant/finance/HR/support/tech/compliance, reporting hierarchy/PIN territories, attendance/leave/expenses/training and role-based targets; avoid merchant staff reuse as identity | TODO |
-| SA08 | SA06,SA07,S11 | [BE+FE] Sales CRM, coordinator and lead assignment | New acquisition/upgrade interest, dedupe, assignment/availability, appointments, reminders, followups/escalation, state history; scoped read model links to E15 | TODO |
+| SA05 | Q07,SA04,A05,D05 | [BE+FE] Internal operations shell and founder overview | Separate internal route/auth guard and navigation; scoped platform roles, aggregate registrations/subscriptions/ARR/collections/renewal/churn/territory without sensitive tenant records | IN_PROGRESS |
+| SA06 | SA05 | [BE+FE] Merchant administration and scoped support timeline | Verification, status, plan/payment/invoice/agreement pointers, assigned representative and notes, audit; time-limited approval for exceptional support access | IN_PROGRESS |
+| SA07 | SA05,E12 | [BE+FE] Internal organization, staff, territories and field calendar | Founder/ops/regional/area/coordinator/executive/consultant/finance/HR/support/tech/compliance, reporting hierarchy/PIN territories, attendance/leave/expenses/training and role-based targets; avoid merchant staff reuse as identity | IN_PROGRESS |
+| SA08 | SA06,SA07,S11 | [BE+FE] Sales CRM, coordinator and lead assignment | New acquisition/upgrade interest, dedupe, assignment/availability, appointments, reminders, followups/escalation, state history; scoped read model links to E15 | IN_PROGRESS |
 | SA09 | SA08 | [FE+BE] Executive mobile field workflow | Assigned leads, create/qualify, visit/check-in/out, demo, assisted onboarding, followups, activity/expense/target and incentive views; never accept terms or mark payment | TODO |
 | SA10 | SA08,S10 | [FE+BE] Consultant mobile workflow and quotation proposal | Assigned visits, assessment/gaps, demo/recommendation, proposal forwarded to S10 for verified pricing, visit report, quote status and incentive view; offline drafts only | TODO |
 | SA11 | S10,SA09,SA10,E16 | [BE+FE] Commission and incentive ledger | Configurable rules; no assumed rate; payment event attribution, unique commission, pending/eligibility/manager+finance approval/payable/paid/reversed, refund reversal and payout reconciliation | TODO |
-| SA12 | SA06,S09,SA11 | [BE+FE] Platform subscription finance and admin console | Plan/policy admin UI calls E15; collections, settlement/reconciliation, refunds/credit notes authorization, expense review, commission payout and platform P&L; no duplicate E15 transactions | TODO |
-| SA13 | SA06,SA07 | [BE+FE] Customer support desk and internal knowledge base | Tickets, queues, priority/SLA, assignment/communication, hardware and billing help, bug/feature escalation, training, satisfaction; sandbox messaging | TODO |
-| SA14 | SA05,E18 | [BE+FE] Technical operations and compliance console | Read-only health/API/db/job/webhook/notification/deploy/backup/security metrics; incident tracking, audited controlled feature rollout, policy links; no privileged secret browser | TODO |
+| SA12 | SA06,S09,SA11 | [BE+FE] Platform subscription finance and admin console | Plan/policy admin UI calls E15; collections, settlement/reconciliation, refunds/credit notes authorization, expense review, commission payout and platform P&L; no duplicate E15 transactions | IN_PROGRESS |
+| SA13 | SA06,SA07 | [BE+FE] Customer support desk and internal knowledge base | Tickets, queues, priority/SLA, assignment/communication, hardware and billing help, bug/feature escalation, training, satisfaction; sandbox messaging | IN_PROGRESS |
+| SA14 | SA05,E18 | [BE+FE] Technical operations and compliance console | Read-only health/API/db/job/webhook/notification/deploy/backup/security metrics; incident tracking, audited controlled feature rollout, policy links; no privileged secret browser | IN_PROGRESS |
 | SA15 | SA09,SA10,SA12,SA13,SA14,S10 | [QA] Internal operations end-to-end acceptance | Lead→coordinator→consultant visit→quote→merchant consent→verified payment→commission→approval/payout; negative role/access/refund/duplicate checks | TODO |
 
 ## P13 — Subscription and entitlements (E15)

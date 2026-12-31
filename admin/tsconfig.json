@@ -1,0 +1,10 @@
+{
+  "extends": "../tsconfig.app.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "../node_modules/.tmp/shopos-portal.tsbuildinfo",
+    "incremental": true
+  },
+  "include": [
+    "entry.ts", "../src/admin", "../src/data/admin-*.test.ts", "../src/**/*.d.ts"
+  ]
+}

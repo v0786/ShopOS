@@ -32,11 +32,12 @@ export async function queryAsUser<T = Record<string, unknown>>(
   userId: string | null,
   sql: string,
   params: unknown[] = [],
+  aal: 'aal1' | 'aal2' = 'aal1',
 ): Promise<T[]> {
   if ('transaction' in db) {
-    return db.transaction(tx => queryAsUser<T>(tx, userId, sql, params))
+    return db.transaction(tx => queryAsUser<T>(tx, userId, sql, params, aal))
   }
-  return withTestIdentity(db, userId, async () => (await db.query<T>(sql, params)).rows)
+  return withTestIdentity(db, userId, async () => (await db.query<T>(sql, params)).rows, aal)
 }
 
 /** Service adapters can issue multiple queries as a single isolated test identity. */
@@ -44,6 +45,7 @@ export async function withTestIdentity<T>(
   db: Transaction,
   userId: string | null,
   run: () => Promise<T>,
+  aal: 'aal1' | 'aal2' = 'aal1',
 ): Promise<T> {
   await db.exec('SAVEPOINT request_identity')
   try {
@@ -53,7 +55,8 @@ export async function withTestIdentity<T>(
              coalesce(current_setting('request.jwt.claims', true), '') AS claims
     `)
     await db.exec(userId === null ? 'SET LOCAL ROLE anon' : 'SET LOCAL ROLE authenticated')
-    const claims = userId === null ? { role: 'anon' } : { role: 'authenticated', sub: userId }
+    const claims = userId === null ? { role: 'anon' } : { role: 'authenticated', sub: userId, aal,
+      amr: aal === 'aal2' ? [{ method: 'totp', timestamp: Math.floor(Date.now()/1000) }] : [] }
     await db.query(`
       SELECT set_config('request.jwt.claim.sub', $1, true),
              set_config('request.jwt.claims', $2, true)

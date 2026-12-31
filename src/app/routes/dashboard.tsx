@@ -1,3 +1,4 @@
+import { MerchantFeedback } from '../../admin/inbox/MerchantFeedback'
 import { useEffect, useState } from 'react'
 import { ALL_MODULES, INDUSTRIES, getDashboard, type Dashboard } from '../../modules/workspace'
 import { Button, SelectField, StatusBadge, TextField } from '../../shared/ui'
@@ -28,6 +29,7 @@ export function DashboardRoute({ locale }: { locale: Locale }) {
           <p className="text-sm">{organization.name}{industry && ' · ' + industry.label}</p>
         </div>
         <div className="flex flex-wrap gap-2 items-center text-sm">
+          <MerchantFeedback key={organization.id} org={organization.id} locale={locale}/>
           <StatusBadge tone={access.has_access ? 'success' : 'warning'} label={access.status} />
           {access.trial_ends_at && <span>Trial ends {formatDateTimeIST(access.trial_ends_at, locale)}</span>}
         </div>

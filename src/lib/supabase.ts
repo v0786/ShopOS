@@ -21,3 +21,13 @@ export const supabase: SupabaseClient = new Proxy({} as SupabaseClient, {
     return value
   },
 })
+
+// The independent admin bundle obtains public connection metadata at runtime.
+// Merchant entry points continue to use the build-time public environment.
+export function initializePortal(url: string, publishableKey: string) {
+  if (clientInstance) throw new Error('Already connected. Reload before changing projects.')
+  clientInstance = createClient(url, publishableKey, {
+    auth: { storageKey: 'shopos-portal-auth', storage: window.sessionStorage },
+  })
+  return clientInstance
+}

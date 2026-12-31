@@ -1,0 +1,11 @@
+{
+  "name": "shopos-admin-portal",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --pretty false",
+    "build": "npm run typecheck && vite build --config vite.config.mjs",
+    "start": "node server.mjs",
+    "test": "cd .. && vitest run --maxWorkers=1 admin/server.test.mjs src/admin src/data/admin-"
+  }
+}
