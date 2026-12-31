@@ -8,19 +8,17 @@
  * business logic. Carries the DEMONSTRATION watermark.
  */
 
-import React, { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { MonitorPlay, Plus } from 'lucide-react';
-import { Button, Dialog, DataTable, SelectField, TextField, StatusBadge, NotificationBanner } from '../../../design-system/ui';
+import { Button, Dialog, DataTable, SelectField, TextField, StatusBadge, NotificationBanner } from '../../../shared/ui';
 import { useHC } from '../state/HCContext';
-import {
-  DemoBanner,
-  SectionHeader,
-} from './Primitives';
-import { DEMO_WATERMARK_TEXT } from '../types/healthcare';
+import { DemoBanner, SectionHeader } from './Primitives';
+import { HC_DEMO_WATERMARK } from '../state/HCContext';
+import type { HCQueueToken } from '../types/healthcare';
 
 export function AppointmentsOPD({ initialMode = 'appointments' }: { initialMode?: 'appointments' | 'opd' }) {
   const {
-    patients, appointments, queue, addAppointment, checkInToQueue,
+    patients, appointments, queue, addAppointment, checkInToQueue, updateQueueStatus,
     activeBranchId,
   } = useHC();
 
@@ -38,13 +36,11 @@ export function AppointmentsOPD({ initialMode = 'appointments' }: { initialMode?
   const [fee, setFee] = useState('600');
   const [conflictMsg, setConflictMsg] = useState('');
 
-  const handleBook = (e: React.FormEvent) => {
+  const handleBook = (e: FormEvent) => {
     e.preventDefault();
     setConflictMsg('');
     if (!patientId || !doctorId) { setConflictMsg('Patient and doctor are required'); return }
-    const id = `hc-appt-${Date.now()}`;
-    const next = {
-      id,
+    addAppointment({
       patientId,
       doctorId,
       department,
@@ -54,18 +50,17 @@ export function AppointmentsOPD({ initialMode = 'appointments' }: { initialMode?
       timeSlot,
       durationMinutes: 20,
       type,
-      status: 'scheduled' as const,
+      status: 'scheduled',
       fee: Number(fee) || 0,
       notes,
-    };
-    addAppointment(next);
+    });
     setBookOpen(false);
     setConflictMsg('');
     setDoctorId(''); setDepartment('General Medicine'); setFee('600'); setNotes('');
   };
 
-  const handleCheckIn = (id: string) => {
-    checkInToQueue(id);
+  const handleCheckIn = (appointmentId: string) => {
+    checkInToQueue(appointmentId);
   };
 
   return (
@@ -75,10 +70,12 @@ export function AppointmentsOPD({ initialMode = 'appointments' }: { initialMode?
         subtitle="Book consultations, manage the OPD queue, and launch a full-screen waiting-room TV display. Demonstration data — not valid for clinical use."
         action={
           <div className="flex items-center gap-2">
-            <Button variant="primary" size="sm" onClick={() => { setBookOpen(true); setConflictMsg(''); }} leftIcon={<Plus className="h-4 w-4" />}>
+            <Button variant="primary" size="sm" onClick={() => { setBookOpen(true); setConflictMsg(''); }} className="flex items-center gap-1.5">
+              <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
               Book appointment
             </Button>
-            <Button variant="outline" size="sm" onClick={() => setTvOpen(true)} leftIcon={<MonitorPlay className="h-4 w-4" />}>
+            <Button variant="secondary" size="sm" onClick={() => setTvOpen(true)} className="flex items-center gap-1.5">
+              <MonitorPlay className="h-4 w-4 shrink-0" aria-hidden="true" />
               Waiting-room TV
             </Button>
           </div>
@@ -91,7 +88,7 @@ export function AppointmentsOPD({ initialMode = 'appointments' }: { initialMode?
           <TextField label="Date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
         </div>
         <div className="flex-1">
-          <SelectField label="View" value={view} onChange={(e) => setView(e.target.value as any)}
+          <SelectField label="View" value={view} onChange={(e) => setView(e.target.value as 'day' | 'week' | 'month')}
             options={['day','week','month'].map(v => ({ value: v, label: v.charAt(0).toUpperCase() + v.slice(1) }))} />
         </div>
       </div>
@@ -104,23 +101,23 @@ export function AppointmentsOPD({ initialMode = 'appointments' }: { initialMode?
               No patients in queue today.
             </div>
           ) : (
-            <DataTable
+            <DataTable<HCQueueToken>
               caption="OPD queue"
               columns={[
-                { key: 'token', header: 'Token', render: (r: any) => <span className="font-mono font-medium">{r.tokenNumber}</span> },
-                { key: 'patient', header: 'Patient', render: (r: any) => patients.find((p) => p.id === r.patientId)?.fullName ?? r.patientId },
-                { key: 'doctor', header: 'Doctor', render: (r: any) => r.doctorId ?? '—' },
-                { key: 'room', header: 'Room', render: (r: any) => r.room ?? '—' },
-                { key: 'status', header: 'Status', render: (r: any) => <StatusBadge tone="info" label={r.status} compact /> },
-                { key: 'action', header: '', render: (r: any) => (
-                  <Button variant="outline" size="sm" onClick={() => handleCheckIn(r.id)} disabled={r.status !== 'checked_in'}>
-                    {r.status === 'checked_in' ? 'Update status' : 'Check in'}
+                { key: 'token', header: 'Token', render: (r: HCQueueToken) => <span className="font-mono font-medium">{r.tokenNumber}</span> },
+                { key: 'patient', header: 'Patient', render: (r: HCQueueToken) => patients.find((p) => p.id === r.patientId)?.fullName ?? r.patientId },
+                { key: 'doctor', header: 'Doctor', render: (r: HCQueueToken) => r.doctorId ?? '—' },
+                { key: 'room', header: 'Room', render: (r: HCQueueToken) => r.room ?? '—' },
+                { key: 'status', header: 'Status', render: (r: HCQueueToken) => <StatusBadge tone="info" label={r.status} /> },
+                { key: 'action', header: '', render: (r: HCQueueToken) => (
+                  <Button variant="secondary" size="sm" onClick={() => (r.appointmentId ? handleCheckIn(r.appointmentId) : updateQueueStatus(r.id, 'in_consultation'))} disabled={r.status === 'completed'}>
+                    {r.status === 'checked_in' ? 'Mark in consultation' : r.status === 'in_consultation' ? 'Complete' : 'Update'}
                   </Button>
                 )},
               ]}
               rows={queue}
-              rowKey={(r: any) => r.id}
-              emptyTitle="No queue entries."
+              getRowKey={(r: HCQueueToken) => r.id}
+              emptyMessage="No queue entries."
             />
           )}
         </div>
@@ -172,7 +169,7 @@ export function AppointmentsOPD({ initialMode = 'appointments' }: { initialMode?
             <SelectField
               label="Type"
               value={type}
-              onChange={(e) => setType(e.target.value as any)}
+              onChange={(e) => setType(e.target.value as 'new_consultation' | 'follow_up' | 'walk_in' | 'specialist' | 'teleconsult' | 'diagnostic' | 'procedure')}
               options={[
                 { value: 'new_consultation', label: 'New consultation' },
                 { value: 'follow_up', label: 'Follow up' },
@@ -184,7 +181,7 @@ export function AppointmentsOPD({ initialMode = 'appointments' }: { initialMode?
           </div>
           <TextField label="Notes" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Reason for visit…" />
           <TextField label="Fee (₹)" type="number" value={fee} onChange={(e) => setFee(e.target.value)} />
-          {conflictMsg && <NotificationBanner tone="error" title="Booking conflict" description={conflictMsg} />}
+          {conflictMsg && <NotificationBanner tone="error" title="Booking conflict" message={conflictMsg} />}
           <div className="mt-4 flex justify-end gap-2">
             <Button variant="ghost" size="sm" onClick={() => setBookOpen(false)}>Cancel</Button>
             <Button variant="primary" size="sm" type="submit">Book appointment</Button>
@@ -207,7 +204,7 @@ export function AppointmentsOPD({ initialMode = 'appointments' }: { initialMode?
                 <div key={q.id} className="p-4 rounded-xl border border-[#e2e8f0] flex flex-col justify-between">
                   <div className="text-4xl font-mono font-bold text-[var(--udbhav-ds-primary)]">{q.tokenNumber}</div>
                   <div className="text-xs text-[var(--udbhav-ds-text-muted)]">{q.department} · {q.room}</div>
-                  <StatusBadge tone={q.status === 'called' ? 'warning' : 'info'} label={q.status} compact />
+                  <StatusBadge tone={q.status === 'called' ? 'warning' : 'info'} label={q.status} />
                 </div>
               ))}
             </div>
@@ -215,7 +212,7 @@ export function AppointmentsOPD({ initialMode = 'appointments' }: { initialMode?
         </div>
       </Dialog>
 
-      <DemoBanner compact message={DEMO_WATERMARK_TEXT} />
+      <DemoBanner compact message={HC_DEMO_WATERMARK} />
     </div>
   );
 }

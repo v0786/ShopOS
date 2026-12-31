@@ -1,4 +1,6 @@
-import { type Locale } from '../tokens'
+import type { Locale } from '../tokens'
+
+export type { Locale }
 
 export const TRANSLATIONS = {
   en: {
@@ -355,14 +357,17 @@ export const TRANSLATIONS = {
 
 export type TranslationKey = keyof (typeof TRANSLATIONS)['en']
 
+type TranslationDictionary = Record<TranslationKey, string>
+
 /** Translate key into `locale` with automatic fallback to English and `{param}` interpolation. */
 export function t(
   locale: Locale,
   key: TranslationKey,
   params?: Record<string, string | number>,
 ): string {
-  const dict: Partial<Record<TranslationKey, string>> = TRANSLATIONS[locale]
-  let text: string = dict[key] ?? TRANSLATIONS.en[key] ?? key
+  const dict = (TRANSLATIONS[locale] ?? TRANSLATIONS.en) as TranslationDictionary
+  const en = TRANSLATIONS.en as TranslationDictionary
+  let text = dict[key] ?? en[key] ?? key
   if (params) {
     for (const [k, v] of Object.entries(params)) {
       text = text.replaceAll(`{${k}}`, String(v))

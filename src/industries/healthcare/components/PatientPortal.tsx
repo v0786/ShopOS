@@ -7,12 +7,13 @@
  * production. Carries the DEMONSTRATION watermark.
  */
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Download, Users, Calendar, FileText, CreditCard } from 'lucide-react';
-import { DataTable, StatusBadge } from '../../../design-system/ui';
+import { DataTable, StatusBadge } from '../../../shared/ui';
 import { useHC } from '../state/HCContext';
 import { DemoBanner, SectionHeader, UHIDBadge, PrintAction, DownloadAction } from './Primitives';
-import { DEMO_WATERMARK_TEXT } from '../types/healthcare';
+import { HC_DEMO_WATERMARK } from '../state/HCContext';
+import type { HCSpecimen, HCRadiologyOrder, HCAppointment, HCInvoice } from '../types/healthcare';
 
 type PortalTab = 'home' | 'reports' | 'radiology' | 'appointments' | 'bills' | 'privacy';
 
@@ -98,66 +99,66 @@ export function PatientPortal() {
 
       {tab === 'reports' && (
         <div className="bg-[#fff] border border-[#e2e8f0] rounded-xl overflow-hidden">
-          <DataTable
+          <DataTable<HCSpecimen>
             caption="Released lab reports"
             columns={[
-              { key: 'barcode', header: 'Barcode', render: (r: any) => <UHIDBadge uhid={r.barcode} compact /> },
-              { key: 'status', header: 'Status', render: () => <StatusBadge tone="success" label="Released" compact /> },
-              { key: 'result', header: 'Results', render: (r: any) => `${r.results.length} parameter(s)` },
+              { key: 'barcode', header: 'Barcode', render: (r: HCSpecimen) => <UHIDBadge uhid={r.barcode} compact /> },
+              { key: 'status', header: 'Status', render: () => <StatusBadge tone="success" label="Released" /> },
+              { key: 'result', header: 'Results', render: (r: HCSpecimen) => `${r.results.length} parameter(s)` },
               { key: 'action', header: '', render: () => <div className="flex gap-1"><PrintAction onPrint={() => window.print()} /><DownloadAction onDownload={() => {}} /></div> },
             ]}
             rows={releasedLab}
-            rowKey={(r: any) => r.id}
-            emptyTitle="No released lab reports."
+            getRowKey={(r: HCSpecimen) => r.id}
+            emptyMessage="No released lab reports."
           />
         </div>
       )}
 
       {tab === 'radiology' && (
         <div className="bg-[#fff] border border-[#e2e8f0] rounded-xl overflow-hidden">
-          <DataTable
+          <DataTable<HCRadiologyOrder>
             caption="Released radiology reports"
             columns={[
-              { key: 'name', header: 'Investigation', render: (r: any) => r.investigationName },
-              { key: 'modality', header: 'Modality', render: (r: any) => r.modality },
-              { key: 'status', header: 'Status', render: () => <StatusBadge tone="success" label="Released" compact /> },
+              { key: 'name', header: 'Investigation', render: (r: HCRadiologyOrder) => r.investigationName },
+              { key: 'modality', header: 'Modality', render: (r: HCRadiologyOrder) => r.modality },
+              { key: 'status', header: 'Status', render: () => <StatusBadge tone="success" label="Released" /> },
               { key: 'action', header: '', render: () => <PrintAction onPrint={() => window.print()} /> },
             ]}
             rows={releasedRad}
-            rowKey={(r: any) => r.id}
-            emptyTitle="No released radiology reports."
+            getRowKey={(r: HCRadiologyOrder) => r.id}
+            emptyMessage="No released radiology reports."
           />
         </div>
       )}
 
       {tab === 'appointments' && (
         <div className="bg-[#fff] border border-[#e2e8f0] rounded-xl overflow-hidden">
-          <DataTable
+          <DataTable<HCAppointment>
             caption="My appointments"
             columns={[
-              { key: 'date', header: 'Date', render: (r: any) => r.date },
-              { key: 'time', header: 'Time', render: (r: any) => r.timeSlot },
-              { key: 'status', header: 'Status', render: (r: any) => <StatusBadge tone="info" label={r.status} compact /> },
+              { key: 'date', header: 'Date', render: (r: HCAppointment) => r.date },
+              { key: 'time', header: 'Time', render: (r: HCAppointment) => r.timeSlot },
+              { key: 'status', header: 'Status', render: (r: HCAppointment) => <StatusBadge tone="info" label={r.status} /> },
             ]}
             rows={myAppts}
-            rowKey={(r: any) => r.id}
-            emptyTitle="No appointments."
+            getRowKey={(r: HCAppointment) => r.id}
+            emptyMessage="No appointments."
           />
         </div>
       )}
 
       {tab === 'bills' && (
         <div className="bg-[#fff] border border-[#e2e8f0] rounded-xl overflow-hidden">
-          <DataTable
+          <DataTable<HCInvoice>
             caption="My bills"
             columns={[
-              { key: 'date', header: 'Date', render: (r: any) => r.date },
-              { key: 'total', header: 'Total (₹)', render: (r: any) => String(r.total) },
-              { key: 'status', header: 'Status', render: (r: any) => <StatusBadge tone="info" label={r.status} compact /> },
+              { key: 'date', header: 'Date', render: (r: HCInvoice) => r.date },
+              { key: 'total', header: 'Total (₹)', render: (r: HCInvoice) => String(r.total) },
+              { key: 'status', header: 'Status', render: (r: HCInvoice) => <StatusBadge tone="info" label={r.status} /> },
             ]}
             rows={myInvoices}
-            rowKey={(r: any) => r.id}
-            emptyTitle="No bills."
+            getRowKey={(r: HCInvoice) => r.id}
+            emptyMessage="No bills."
           />
         </div>
       )}
@@ -170,11 +171,11 @@ export function PatientPortal() {
             demonstration records are shown. No real patient data is stored in browser storage for
             production. Authorised family members see only records you have authorised.
           </p>
-          <DemoBanner compact message={DEMO_WATERMARK_TEXT} className="mt-4" />
+          <DemoBanner compact message={HC_DEMO_WATERMARK} className="mt-4" />
         </div>
       )}
 
-      <DemoBanner compact message={DEMO_WATERMARK_TEXT} />
+      <DemoBanner compact message={HC_DEMO_WATERMARK} />
     </div>
   );
 }

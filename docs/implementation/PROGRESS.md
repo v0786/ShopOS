@@ -1,5 +1,15 @@
 # Development progress
 
+**2026-12-28 · Q07 code-first corrective checkpoint (pinned `aada1c7` baseline: 320 TS errors, build failure, 2 unloadable app suites, payment authority probes failing).**
+- U01.01 DONE — app shell/import/auth recovery restored: `EmailVerifiedScreen`, real `authService.resendEmailVerification`, explicit named lazy route loaders, `/healthcare` quarantined pending C06.01 (single App.tsx writer handoff). QA: 4 app suites 21/21; full suite 46 files / 394 tests pass.
+- S04.01 DONE — additive `20261231000003_subscription_payment_authority.sql` enforces owner-only server-derived checkout and `service_role`-only verified capture with tenant-scoped idempotency, owner/admin RLS and payload minimization; `cashfree-sandbox.service.ts` no longer hardcodes prices or accepts browser capture clients. QA: 14/14 payment tests pass incl. negative probes; no live provider calls or activation.
+- D04.01 DONE — all 31 non-healthcare TS diagnostics resolved at root cause (`Locale`/typed `t()`, real accessible `StatCard`, `TTLCache`/`RateLimiter` class fields, typed debounce, exported `LazyImageProps`, shared test typings); `npm run typecheck` now has 0 diagnostics outside `src/industries/healthcare/*`, `npm run lint` exit 0, targeted 21 suites / 127 tests pass.
+- E05B.01 DONE — additive `20261231000004_eligible_lot_stock.sql` enforces sale-eligible FEFO lots (non-quarantined, non-expired by IST business date) with atomic `23514` rollback when eligible stock is insufficient, preserves disposal/write-off, sale-return lot restoration and quarantine-preserving transfers, plus owner/admin audited quarantine RPC. QA: 8/8 new synthetic tests; `src/data` + `src/modules/stock` + `src/modules/sale` 15 suites / 203 tests pass.
+- R01.01 DONE — restaurant production path now uses typed `service.supabase.ts` (actor-checked, org/store-scoped RLS reads + exact 9-arg `post_stock_receipt` RPC) with no `execute_sql`; honest unavailable UI states replace fake actions. QA: 2 suites / 13 tests pass, 0 TS diagnostics in owned files.
+- C06.01 DONE — all healthcare TS diagnostics cleared (0 in `src/industries/healthcare/*`), synthetic demo storage scoped by tenant/branch/user/role with versioned validation and legacy key cleanup, `/healthcare` re-enabled in `App.tsx` via explicit named `LazyRoute` ONLY in DEV + authenticated clinic workspace + active access with route-level re-check. QA: 6 suites / 37 tests pass, lint exit 0. Healthcare remains a DEV-only synthetic demo (no clinical/production claims).
+- PH04.01 DONE — pharmacy dispensing/stock authority unified with shared E05/E06: client DML revoked, `pharmacy_stock_batches` mirrors authoritative `inventory_batches` via composite FK + sync/guard triggers, trusted metadata-link and dispensing RPCs enforce role/branch/prescription/sale-allocation/non-expired/non-quarantine checks. QA: 3/3 synthetic tests, `npm run typecheck` 0 diagnostics, lint exit 0. Regulated activation remains OFF.
+- Q07 P0 baseline compile repairs (U01.01, S04.01, D04.01, E05B.01, R01.01, C06.01, PH04.01) now landed; L03.01 in progress; full `typecheck`/`test`/`build` gate pending L03.01 completion.
+
 **2026-12-23 · P02 Design system, P06 Dashboard and onboarding, and P12 Super Admin are complete.**
 
 | Metric | Verified status |
@@ -145,6 +155,9 @@ Baseline main `739acd7e1abb15e9e58ef5fa57efac65288c232a`. Board inspection: 91/9
 
 ## 2026-12-28 · repository-driven workflow update
 Recorded owner-approved short-command protocol and minimal startup prompt in AGENTS.md and docs/agent-system/OPENCODE.md, D-018, fast context and orchestrator prompt. AI capability classification and consolidated owner-review queue guide existing tasks; no task status/phase/feature changes and no source/migration/deployment changes. Q07 remains next audit-only expansion gate; existing independent approved work can proceed.
+
+## 2026-12-28 · Q07 source-first audit checkpoint (not development completion)
+Pinned `aada1c74bd65527010077b9a566e424f07684234`. Three real specialist reviewers + orchestrator; 250 text source/schema/script files materialized/hash-verified, 209 script files AST-indexed, 630 named records; source traces/catalogued gaps in [Q07-SOURCE-AUDIT](Q07-SOURCE-AUDIT.md) and linked reports. Installed dependencies locally; npm typecheck/build exit 2 with 320 errors; lint exit 0 with 106 warning lines; tests exit 1 (43 files passed, 2 failed-to-load, 372 executed tests passed). Three expected synthetic payment authorization denials instead accepted; no hosted/provider/activation or hardware access tested. Q07 REVIEW, 12 TODO correction/audit child rows listed in existing phase tables; 144 parent tasks unchanged, historical 91 DONE not re-asserted current working; no source, migration or deployment changes. [Codex build checklist](../agent-system/CODEX-BUILD.md) establishes immediate nonoverlapping repair task assignments, Q07.02 residual evidence, and original acceptance/owner gates.
 
 ### Landing screen verification
 

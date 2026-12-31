@@ -15,9 +15,9 @@ import { CreateAccountScreen } from '../design-system/screens/CreateAccountScree
 import { ForgotPasswordScreen } from '../design-system/screens/ForgotPasswordScreen'
 import { VerifyEmailScreen } from '../design-system/screens/VerifyEmailScreen'
 import { EmailVerifiedScreen } from '../design-system/screens/EmailVerifiedScreen'
-import { HealthcareRoute } from '../industries/healthcare/route'
 import { DashboardRoute } from './routes/dashboard'
 import { OnboardingRoute } from './routes/onboarding'
+import { CustomerMenuRoute } from './routes/menu'
 import { LazyRoute } from './LazyRoute'
 import { authService } from '../features/auth/authService'
 import { WorkspaceProvider, useWorkspace } from './providers/workspace-provider'
@@ -105,9 +105,17 @@ function AppRoutes() {
     )
   }
 
-  // Check if email was just verified via Supabase redirect
+  // Check if email was just verified via Supabase redirect.
+  // This marker is informational only and must never grant session/access.
   const urlParams = new URLSearchParams(window.location.search)
   const emailVerified = urlParams.get('email_verified') === '1'
+
+  // Public QR customer menu route — no authentication required.
+  // Path: /menu/t/:qrToken
+  const menuTokenMatch = pathname.match(/^\/menu\/t\/([^/]+)$/)
+  if (menuTokenMatch) {
+    return <CustomerMenuRoute locale={locale} qrToken={menuTokenMatch[1]} />
+  }
 
   if (!session || !userId) {
     if (pathname === '/login') return <SignInScreen locale={locale} />
@@ -151,43 +159,63 @@ function WorkspaceRoute({ locale }: { locale: Locale }) {
   const { workspace } = context
   if (workspace.industry === 'grocery' && workspace.access.has_access) {
     if (pathname === '/grocery' && workspace.modules.includes('stock')) {
-      return <LazyRoute loader={() => import('../industries/grocery/route')} locale={locale} />
+      return <LazyRoute loader={() => import('../industries/grocery/route')} exportName="GroceryRoute" locale={locale} />
     }
     if (pathname === '/grocery/pos' && workspace.modules.includes('sales')) {
-      return <LazyRoute loader={() => import('../industries/grocery/pos.route')} />
+      return <LazyRoute loader={() => import('../industries/grocery/pos.route')} exportName="GroceryPosRoute" />
     }
     if (pathname === '/grocery/returns' && workspace.modules.includes('sales')) {
-      return <LazyRoute loader={() => import('../industries/grocery/returns.route')} />
+      return <LazyRoute loader={() => import('../industries/grocery/returns.route')} exportName="GroceryReturnsRoute" />
     }
   }
   if (workspace.industry === 'restaurant' && workspace.access.has_access) {
     if (pathname === '/restaurant' && workspace.modules.includes('catalogue')) {
-      return <LazyRoute loader={() => import('../industries/restaurant/route')} locale={locale} />
+      return <LazyRoute loader={() => import('../industries/restaurant/route')} exportName="RestaurantRoute" locale={locale} />
     }
   }
   if (workspace.industry === 'clinic' && workspace.access.has_access) {
     if (pathname === '/clinic') {
-      return <LazyRoute loader={() => import('../industries/clinic/route')} locale={locale} />
+      return <LazyRoute loader={() => import('../industries/clinic/route')} exportName="ClinicRoute" locale={locale} />
     }
   }
-  // Healthcare demonstration module (additive). Role/entitlement gating is
-  // preserved; healthcare surfaces are synthetic demo data with watermarks.
+  // Healthcare demonstration module (DEV-only, synthetic demo data only).
+  // C06.01: re-enabled only as an explicit lazy route behind a strict gate:
+  // non-production build + authenticated clinic workspace + active access.
+  // The route itself also re-checks the same gate and uses scoped synthetic
+  // localStorage state (no production clinical records).
   if (pathname === '/healthcare') {
-    return <HealthcareRoute locale={locale} />
+    const canPreviewHealthcareDemo =
+      import.meta.env.DEV && workspace.industry === 'clinic' && workspace.access.has_access
+    if (!canPreviewHealthcareDemo) {
+      return (
+        <StatePanel
+          kind="permissionDenied"
+          title="Healthcare demo unavailable"
+          description="The synthetic healthcare demo is only available in non-production builds for an authenticated clinic workspace with active access."
+        />
+      )
+    }
+    return (
+      <LazyRoute
+        loader={() => import('../industries/healthcare/route')}
+        exportName="HealthcareRoute"
+        locale={locale}
+      />
+    )
   }
   if (workspace.industry === 'pharmacy' && workspace.access.has_access) {
     if (pathname === '/pharmacy') {
-      return <LazyRoute loader={() => import('../industries/pharmacy/route')} locale={locale} />
+      return <LazyRoute loader={() => import('../industries/pharmacy/route')} exportName="PharmacyRoute" locale={locale} />
     }
   }
   if (workspace.industry === 'salon' && workspace.access.has_access) {
     if (pathname === '/salon' && workspace.modules.includes('appointments')) {
-      return <LazyRoute loader={() => import('../industries/salon')} locale={locale} />
+      return <LazyRoute loader={() => import('../industries/salon/route')} exportName="SalonRoute" locale={locale} />
     }
   }
   if (workspace.industry === 'mobile' && workspace.access.has_access) {
     if (pathname === '/mobile' && workspace.modules.includes('catalogue')) {
-      return <LazyRoute loader={() => import('../industries/mobile')} locale={locale} />
+      return <LazyRoute loader={() => import('../industries/mobile/route')} exportName="MobileRoute" locale={locale} />
     }
   }
   return <DashboardRoute locale={locale} />

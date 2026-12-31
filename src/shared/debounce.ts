@@ -5,36 +5,39 @@
  * Used for search inputs to avoid sending a query on every keystroke.
  * Returns a cancel function and a flush function.
  */
-export function debounce<T extends (...args: unknown[]) => unknown>(
-  callback: T,
-  delay: number,
-): {
+export interface DebouncedFunction<T extends (...args: unknown[]) => unknown> {
+  (...args: Parameters<T>): void
   cancel: () => void
   flush: () => void
   pending: () => boolean
-} & T {
+}
+
+export function debounce<T extends (...args: unknown[]) => unknown>(
+  callback: T,
+  delay: number,
+): DebouncedFunction<T> {
   let timer: ReturnType<typeof setTimeout> | null = null
-  let lastArgs: unknown[] | null = null
+  let lastArgs: Parameters<T> | null = null
   let lastThis: unknown = null
 
   const invoke = () => {
     timer = null
     if (lastArgs) {
-      callback.apply(lastThis, lastArgs)
+      const args = lastArgs
       lastArgs = null
+      callback.apply(lastThis, args)
       lastThis = null
     }
   }
 
-  const debounced = function (this: unknown, ...args: unknown[]) {
+  const debounced = function (this: unknown, ...args: Parameters<T>) {
     lastThis = this
     lastArgs = args
     if (timer) {
       clearTimeout(timer)
     }
     timer = setTimeout(invoke, delay)
-    return undefined as unknown as ReturnType<T>
-  } as unknown as T & { cancel: () => void; flush: () => void; pending: () => boolean }
+  } as DebouncedFunction<T>
 
   debounced.cancel = () => {
     if (timer) {

@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useWorkspace } from '../../app/providers/workspace-provider'
 import {
-  Button, TextField, SelectField, StatusBadge, DataTable, NotificationBanner,
+  Button, StatusBadge, DataTable, NotificationBanner,
 } from '../../shared/ui'
 import { StatePanel } from '../../shared/patterns'
 import { t } from '../../shared/i18n/translations'
@@ -62,8 +62,7 @@ export function PharmacyRoute({ locale }: { locale: Locale }) {
   }>({ medicinesToday: 0, prescriptionsToday: 0, pendingDispensing: 0, dispensedToday: 0, lowStockItems: 0, expiringSoonItems: 0 })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [openMedicine, setOpenMedicine] = useState(false)
-  const [medicineName, setMedicineName] = useState('')
+  const [actionNotice, setActionNotice] = useState('')
 
   const loadData = useCallback(async () => {
     if (!workspace || !store) return
@@ -141,6 +140,7 @@ export function PharmacyRoute({ locale }: { locale: Locale }) {
       </div>
 
       {error && <NotificationBanner tone="error" title={error} />}
+      {actionNotice && <NotificationBanner tone="warning" title={actionNotice} />}
 
       <div className="flex gap-2">
         {tabs.map(tab => (
@@ -175,7 +175,7 @@ export function PharmacyRoute({ locale }: { locale: Locale }) {
       {activeTab === 'medicines' && (
         <div className="flex flex-col gap-4">
           <div className="flex flex-wrap items-end gap-2">
-            <Button variant="primary" size="sm" onClick={() => setOpenMedicine(true)}>{t(locale, 'pharmacy.addMedicine')}</Button>
+            <Button variant="primary" size="sm" onClick={() => setActionNotice('Medicine/stock/dispensing writes require the shared inventory + verified-sale authority. This regulated workflow is not enabled for direct client-side creation.')}>{t(locale, 'pharmacy.addMedicine')}</Button>
           </div>
           <DataTable
             caption={t(locale, 'pharmacy.medicinesCaption')}
@@ -228,24 +228,6 @@ export function PharmacyRoute({ locale }: { locale: Locale }) {
             getRowKey={(b) => b.id}
             emptyMessage={t(locale, 'pharmacy.noStock')}
           />
-        </div>
-      )}
-
-      {/* Add medicine dialog */}
-      {openMedicine && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
-          <div className="bg-[var(--udbhav-card)] rounded p-6 w-full max-w-md shadow-xl">
-            <h2 className="text-lg font-semibold mb-4">{t(locale, 'pharmacy.addMedicine')}</h2>
-            <form onSubmit={(e) => {
-              e.preventDefault()
-              setOpenMedicine(false)
-            }} className="space-y-3">
-              <TextField label={t(locale, 'pharmacy.colName')} value={medicineName} onChange={e => setMedicineName(e.currentTarget.value)} required />
-              <SelectField label={t(locale, 'pharmacy.colSchedule')} value="" options={[]} onChange={() => {}} />
-              <Button variant="primary" type="submit">{t(locale, 'common.save')}</Button>
-              <Button variant="secondary" type="button" onClick={() => setOpenMedicine(false)}>{t(locale, 'common.cancel')}</Button>
-            </form>
-          </div>
         </div>
       )}
     </div>

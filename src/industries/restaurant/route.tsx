@@ -2,8 +2,8 @@
 //
 // Entry point for restaurant/cafe workflows: menu catalogue, item cards with
 // modifiers, and ingredient stock receipt. Wired to shared E04/E05 engines
-// via the restaurant service layer: the menu catalogue reads real products
-// through getMenuItems() over the Supabase DbClient adapter.
+// via the typed Supabase restaurant adapter (RLS-protected reads + trusted
+// post_stock_receipt RPC). No raw SQL / no execute_sql in the production path.
 import { useState, useEffect, useCallback } from 'react'
 import { useWorkspace } from '../../app/providers/workspace-provider'
 import { useNavigate } from '../../app/router'
@@ -11,7 +11,6 @@ import { Button, NotificationBanner } from '../../shared/ui'
 import { StatePanel } from '../../shared/patterns'
 import { t } from '../../shared/i18n/translations'
 import { type Locale } from '../../shared/tokens'
-import { dbClient } from '../../lib/dbClient'
 import { authService } from '../../features/auth/authService'
 import {
   MenuCatalogue,
@@ -19,7 +18,7 @@ import {
   MenuCategoryPicker,
   type MenuItemRow,
 } from './index'
-import { getMenuItems } from './service'
+import { getMenuItemsSupabase } from './service.supabase'
 
 export function RestaurantRoute({ locale }: { locale: Locale }) {
   const context = useWorkspace()
@@ -32,21 +31,27 @@ export function RestaurantRoute({ locale }: { locale: Locale }) {
   const [menuItems, setMenuItems] = useState<MenuItemRow[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [infoMessage, setInfoMessage] = useState<string | null>(null)
 
   const loadData = useCallback(async () => {
-    if (!organization || !store) return
+    if (!organization || !store) {
+      setMenuItems([])
+      setLoading(false)
+      return
+    }
     setLoading(true)
     setError(null)
     try {
       const user = await authService.getCurrentUser()
-      const rows = await getMenuItems(dbClient, user?.id, organization.id, store.id)
+      const rows = await getMenuItemsSupabase(user?.id, organization.id, store.id, selectedCategory)
       setMenuItems(rows)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load menu')
+      setMenuItems([])
     } finally {
       setLoading(false)
     }
-  }, [organization, store])
+  }, [organization, store, selectedCategory])
 
   useEffect(() => {
     loadData()
@@ -54,7 +59,7 @@ export function RestaurantRoute({ locale }: { locale: Locale }) {
 
   // Listen for workspace changes
   useEffect(() => {
-    const handleWorkspaceChange = () => loadData()
+    const handleWorkspaceChange = () => { void loadData() }
     window.addEventListener('shopos.workspace-changed', handleWorkspaceChange)
     return () => window.removeEventListener('shopos.workspace-changed', handleWorkspaceChange)
   }, [loadData])
@@ -85,8 +90,19 @@ export function RestaurantRoute({ locale }: { locale: Locale }) {
   }
 
   const handleAddToOrder = (_selection: { itemId: string; modifierSelections: Record<string, string[]> }) => {
+    // P09 R01 does not post restaurant orders; keep the UI honest and avoid a
+    // fabricated success state. The menu card remains a catalogue/preview.
+    setInfoMessage('Adding menu items to an order is not available in this build. Use the POS/billing flow to place orders.')
     setSelectedItem(null)
   }
+
+  const visibleCategories = Array.from(
+    new Map(
+      menuItems
+        .filter((item) => item.category)
+        .map((item) => [item.category as string, { id: item.category as string, name: item.category as string, sortOrder: 0 }]),
+    ).values(),
+  )
 
   return (
     <div className="space-y-5">
@@ -117,11 +133,20 @@ export function RestaurantRoute({ locale }: { locale: Locale }) {
       {error && (
         <NotificationBanner tone="error" title="Error" message={error} />
       )}
+      {infoMessage && (
+        <NotificationBanner tone="info" title="Not available" message={infoMessage} />
+      )}
 
       {view === 'menu' && (
         <div className="space-y-4">
           {loading ? (
             <StatePanel kind="loading" title={t(locale, 'state.loading')} />
+          ) : menuItems.length === 0 ? (
+            <StatePanel
+              kind="empty"
+              title="No menu items available"
+              description="Active menu products for this branch will appear here. Stock receipts use the shared stock ledger; posting a receipt from this screen is not available yet."
+            />
           ) : (
             <MenuCatalogue items={menuItems} locale={locale} onSelect={handleSelectItem} />
           )}
@@ -144,20 +169,23 @@ export function RestaurantRoute({ locale }: { locale: Locale }) {
         </div>
       )}
       {view === 'categories' && (
-        <MenuCategoryPicker
-          categories={[
-            { id: '1', name: 'Pizza', sortOrder: 1 },
-            { id: '2', name: 'Mains', sortOrder: 2 },
-            { id: '3', name: 'Breads', sortOrder: 3 },
-            { id: '4', name: 'Beverages', sortOrder: 4 },
-          ]}
-          locale={locale}
-          value={selectedCategory}
-          onChange={(id) => {
-            setSelectedCategory(id)
-            setView('menu')
-          }}
-        />
+        visibleCategories.length > 0 ? (
+          <MenuCategoryPicker
+            categories={visibleCategories}
+            locale={locale}
+            value={selectedCategory}
+            onChange={(id) => {
+              setSelectedCategory(id)
+              setView('menu')
+            }}
+          />
+        ) : (
+          <StatePanel
+            kind="empty"
+            title="No categories available"
+            description="Menu categories are shown from active branch menu items. None are available for this branch yet."
+          />
+        )
       )}
       {view === 'receive' && (
         <div className="space-y-4">
@@ -165,8 +193,14 @@ export function RestaurantRoute({ locale }: { locale: Locale }) {
             Receive Ingredients
           </h2>
           <p className="text-sm text-[var(--udbhav-foregroundSecondary,#57534e)]">
-            Stock receipt with batch/expiry tracking via E05 post_stock_receipt RPC.
+            Ingredient stock receipts post through the shared E05 post_stock_receipt RPC (batch/expiry supported).
+            Posting a receipt from this screen is not available in this build; use the stock receipt workflow when it is enabled.
           </p>
+          <NotificationBanner
+            tone="warning"
+            title="Receipt posting unavailable"
+            message="This build does not fabricate a stock receipt. No inventory was posted."
+          />
           <Button variant="primary" size="sm" onClick={() => setView('menu')}>
             Back to Menu
           </Button>

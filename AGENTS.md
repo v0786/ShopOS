@@ -3,6 +3,7 @@
 India-first multi-tenant business OS. Preserve React, TypeScript, Vite, Tailwind, Supabase/PostgreSQL/RLS and the modular monolith. Work on main; preserve existing code, data and user changes.
 
 ## Fast context
+- **Latest source-linked OpenCode guide (2026-12-30):** read [engineering field manual](docs/engineering/README.md) and [current baseline](docs/engineering/BASELINE.md) before selecting work. Current audited main 8c5d0e1 has 14 QR TypeScript diagnostics and one verified anonymous tenant-table access regression (436/437 tests pass); see R06 corrective slices and 58 open canonical task cards. Earlier audit check counts below are historical. Use the exact source/SQL indexes and one task card at a time.
 - At session start read docs/FAST-CONTEXT.md, docs/tasks.md and the relevant phase playbook in docs/phases/README.md. Start with docs/phases/P00-shared-backend.md until Z00 is verified DONE. Phase 0 is the single backend and shared engine contracts; after Z00, eligible independent phases can build simultaneously without duplicating engines.
 - Read only relevant code, tests and technical document sections for the active task. Use search before opening large files. Never repeatedly scan the whole repository.
 - Detailed original engineering rules remain normative in docs/agent-system/ENGINEERING-REFERENCE.md; consult relevant sections, not the entire file by default.
@@ -65,3 +66,16 @@ Read [operational completeness](docs/OPERATIONAL-COMPLETENESS.md), canonical [ta
 
 ## Repository-driven short prompts (owner-approved 2026-12-28)
 Start with `CONTINUE — follow AGENTS.md and docs/agent-system/OPENCODE.md.` Canonical repo documents supply context; do not require repeated long prompts. Classify each task/slice AI_CAN_COMPLETE, AI_CAN_BUILD_USER_REVIEW_REQUIRED or AI_CANNOT_COMPLETE_INDEPENDENTLY (separate from task status); consolidate actual owner/external decisions via REVIEW and continue independent approved work. Follow the runbook for exact command semantics and safe startup. ChatGPT/OpenCode or any authorized coding runtime share one GitHub main/task board; coordinate actual workers and exclusive file ownership, preserve Q07 audit-only and Q09/DEP03 release gates. No extra phases, tasks or application feature changes from this workflow update.
+
+## Source audit checkpoint — 2026-12-28
+Read [Q07 source audit](docs/implementation/Q07-SOURCE-AUDIT.md) and [Codex build checklist](docs/agent-system/CODEX-BUILD.md) before CONTINUE. Actual pinned checks: 320 TypeScript errors, build failed, two app suites failed to load (372 executed tests passed), synthetic payment authorization denial probes failed. Q07 remains REVIEW; Q07.02 is residual audit-only after compile repairs, not a block on explicitly scoped legacy corrective children. Begin U01.01 and S04.01 in disjoint team work, then other ready repairs; never report historical DONE as current working proof. Preserve two concurrent implementers and single file/migration owner. No production release until Q09/DEP03 and actual applicable external evidence.
+
+## Frontend design intelligence (SHOS protocol)
+Read [docs/frontend/DESIGN_INTELLIGENCE.md](docs/frontend/DESIGN_INTELLIGENCE.md) plus [COMPONENT_REGISTRY.md](docs/frontend/COMPONENT_REGISTRY.md), [MOTION_SYSTEM.md](docs/frontend/MOTION_SYSTEM.md), [INDUSTRY_THEMES.md](docs/frontend/INDUSTRY_THEMES.md), [REFERENCE_LIBRARY.md](docs/frontend/REFERENCE_LIBRARY.md) before any frontend work.
+
+- **Single design system:** `src/shared/ui/` (`--udbhav-*` tokens, `src/shared/tokens.ts`/`theme.ts`) is the approved source of truth (D01–D04, tested). `src/design-system/ui/` (`--udbhav-ds-*` tokens in `tokens.css`) is a parallel duplicate of Button, TextField, SelectField, Dialog, DataTable, Tabs, StatusBadge, NotificationBanner, Skeleton plus Drawer/Toast/Pagination/Checkbox/Textarea/BrandMark/KpiCard. Do not create or extend a second design system. Consolidate `src/design-system/ui/` consumers (healthcare industry + App.tsx public/auth screens) to `src/shared/ui/` (P0).
+- **P0-3:** `src/components/StatCard.tsx` is a third unregistered card variant with hardcoded `stone-*` colours — register it or align it to `--udbhav-*` tokens.
+- **Motion:** expressive animation only on marketing/onboarding/non-critical; billing, POS, KDS, prescriptions, financial confirmations stay minimal. Respect `prefers-reduced-motion` (`src/shared/ui/Transitions.tsx`).
+- **Industry themes:** one shared system + Layer C accent tokens only; never duplicate components per industry colour.
+- **Build/test gate:** `npm run typecheck`, `npm run lint`, `npm test` clean before completion; commit and push main, verify remote before DONE.
+

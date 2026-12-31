@@ -12,37 +12,58 @@ import { StatePanel } from '../shared/patterns'
 import { type Locale } from '../shared/tokens'
 import { t } from '../shared/i18n/translations'
 
+type RouteModule = Record<string, unknown>
+type RouteComponent = ComponentType<Record<string, unknown>>
+type RouteLoader = () => Promise<RouteModule>
+
 interface LazyRouteProps {
-  loader: () => Promise<Record<string, unknown>>
+  loader: RouteLoader
+  /** Named export to render. Defaults to "default" for backward compatibility. */
+  exportName?: string
   locale?: Locale
   fallbackElement?: React.ReactNode
 }
 
-/** Resolve the route component from a dynamic-import module (default or first named export). */
-function resolveComponent(mod: Record<string, unknown>): ComponentType<Record<string, unknown>> {
-  const defaultExport = (mod as { default?: unknown }).default
-  if (defaultExport && typeof defaultExport === 'function') {
-    return defaultExport as ComponentType<Record<string, unknown>>
+const lazyCache = new WeakMap<RouteLoader, Map<string, React.LazyExoticComponent<RouteComponent>>>()
+
+/** Resolve a specific route component export from a dynamic-import module. */
+function resolveComponent(mod: RouteModule, exportName = 'default'): RouteComponent {
+  const resolved = (mod as Record<string, unknown>)[exportName]
+  if (typeof resolved === 'function') {
+    return resolved as RouteComponent
   }
-  const named = Object.values(mod).find(
-    (v): v is ComponentType<Record<string, unknown>> => typeof v === 'function',
-  )
-  if (named) return named
-  throw new Error('LazyRoute: module exports no renderable component')
+
+  const available = Object.keys(mod).filter((key) => typeof mod[key] === 'function')
+  const availableMessage = available.length > 0 ? ` Available function exports: ${available.join(', ')}` : ' No function exports were found.'
+  throw new Error(`LazyRoute: export "${exportName}" is missing or not a component.${availableMessage}`)
+}
+
+function getLazyComponent(loader: RouteLoader, exportName: string): React.LazyExoticComponent<RouteComponent> {
+  let byName = lazyCache.get(loader)
+  if (!byName) {
+    byName = new Map<string, React.LazyExoticComponent<RouteComponent>>()
+    lazyCache.set(loader, byName)
+  }
+
+  const cached = byName.get(exportName)
+  if (cached) return cached
+
+  const component = lazy(async () => {
+    const mod = await loader()
+    return { default: resolveComponent(mod, exportName) }
+  })
+  byName.set(exportName, component)
+  return component
 }
 
 /** Render a lazily-loaded route with a loading fallback. */
 export function LazyRoute({
   loader,
+  exportName = 'default',
   locale,
   fallbackElement,
 }: LazyRouteProps) {
-  const LazyComponent: React.LazyExoticComponent<
-    ComponentType<Record<string, unknown>>
-  > = lazy(async () => {
-    const mod = await loader()
-    return { default: resolveComponent(mod) }
-  })
+  const LazyComponent = React.useMemo(() => getLazyComponent(loader, exportName), [loader, exportName])
 
   const props: Record<string, unknown> = {}
   if (locale) props.locale = locale

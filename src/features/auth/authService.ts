@@ -7,6 +7,12 @@ export interface SignUpParams {
   phone?: string
 }
 
+function buildEmailVerificationRedirect(): string {
+  const emailRedirectTo = new URL('/', window.location.origin)
+  emailRedirectTo.searchParams.set('email_verified', '1')
+  return emailRedirectTo.toString()
+}
+
 export const authService = {
   async signInWithOAuth(provider: 'google' | 'facebook', redirectTo = window.location.origin) {
     const { data, error } = await supabase.auth.signInWithOAuth({
@@ -18,13 +24,11 @@ export const authService = {
   },
 
   async signUp({ email, password, fullName, phone }: SignUpParams) {
-    const emailRedirectTo = new URL('/', window.location.origin)
-    emailRedirectTo.searchParams.set('email_verified', '1')
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
       options: {
-        emailRedirectTo: emailRedirectTo.toString(),
+        emailRedirectTo: buildEmailVerificationRedirect(),
         data: {
           full_name: fullName,
           phone,
@@ -34,6 +38,19 @@ export const authService = {
     if (error) throw error
 
     return data
+  },
+
+  async resendEmailVerification(email: string) {
+    const normalizedEmail = email.trim()
+    if (!normalizedEmail) {
+      throw new Error('Enter the email address you used to create the account.')
+    }
+    const { error } = await supabase.auth.resend({
+      type: 'signup',
+      email: normalizedEmail,
+      options: { emailRedirectTo: buildEmailVerificationRedirect() },
+    })
+    if (error) throw error
   },
 
   async ensureProfile(userId: string, fullName: string, phone?: string) {

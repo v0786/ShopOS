@@ -7,16 +7,16 @@
  * the DEMONSTRATION watermark. No real patient data.
  */
 
-import React, { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Image as ImageIcon } from 'lucide-react';
-import { Button, DataTable, Dialog, TextField, SelectField, StatusBadge } from '../../../design-system/ui';
+import { Button, DataTable, StatusBadge, SelectField, TextField } from '../../../shared/ui';
 import { useHC } from '../state/HCContext';
 import { DemoBanner, SectionHeader, PrintAction } from './Primitives';
+import { HC_DEMO_WATERMARK } from '../state/HCContext';
 import type { HCRadiologyOrder } from '../types/healthcare';
-import { DEMO_WATERMARK_TEXT } from '../types/healthcare';
 
 export function RadiologyIS() {
-  const { radiologyOrders, patients, tests, addRadiologyOrder, updateRadiologyOrder: _u } = useHC();
+  const { radiologyOrders, patients, tests, addRadiologyOrder } = useHC();
 
   const [selectedId, setSelectedId] = useState(radiologyOrders[0]?.id ?? '');
   const [newOpen, setNewOpen] = useState(false);
@@ -28,10 +28,10 @@ export function RadiologyIS() {
   const radTests = tests.filter((t) => t.isRadiology);
   const active = radiologyOrders.find((r) => r.id === selectedId) ?? radiologyOrders[0];
 
-  const handleCreate = (e: React.FormEvent) => {
+  const handleCreate = (e: FormEvent) => {
     e.preventDefault();
     const t = radTests.find((x) => x.id === newTestId) ?? radTests[0];
-    if (!t) return;
+    if (!t || !newPatientId) return;
     addRadiologyOrder({
       patientId: newPatientId,
       testId: t.id,
@@ -57,63 +57,48 @@ export function RadiologyIS() {
         title="Radiology Information System (RIS)"
         subtitle="Imaging investigations separated from laboratory specimens — modality schedule, DICOM viewer placeholder, manual radiologist drafting, verification, and release. No automated image interpretation."
         action={
-          <Button variant="primary" size="sm" onClick={() => setNewOpen(true)} leftIcon={<ImageIcon className="h-4 w-4" />}>
+          <Button variant="primary" size="sm" onClick={() => setNewOpen(true)} className="flex items-center gap-1.5">
+            <ImageIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
             Book imaging study
           </Button>
         }
       />
       <DemoBanner compact />
 
+      {newOpen && (
+        <form onSubmit={handleCreate} className="p-4 border border-[#e2e8f0] rounded-xl bg-[#f8fafc] space-y-3">
+          <h3 className="text-sm font-medium">Book imaging study (synthetic demo)</h3>
+          <div className="grid grid-cols-2 gap-3">
+            <SelectField label="Patient" value={newPatientId} onChange={(e) => setNewPatientId(e.target.value)} options={[{ value: '', label: 'Select patient…' }, ...patients.map((p) => ({ value: p.id, label: `${p.fullName} · ${p.uhid}` }))]} />
+            <SelectField label="Test" value={newTestId} onChange={(e) => setNewTestId(e.target.value)} options={[{ value: '', label: 'Select test…' }, ...radTests.map((t) => ({ value: t.id, label: t.name }))]} />
+            <TextField label="Date" type="date" value={newDate} onChange={(e) => setNewDate(e.target.value)} />
+            <TextField label="Time" type="time" value={newTime} onChange={(e) => setNewTime(e.target.value)} />
+          </div>
+          <div className="flex gap-2 justify-end">
+            <Button variant="ghost" size="sm" onClick={() => setNewOpen(false)}>Cancel</Button>
+            <Button variant="primary" size="sm" type="submit">Save</Button>
+          </div>
+        </form>
+      )}
+
       <div className="bg-[#fff] border border-[#e2e8f0] rounded-xl overflow-hidden">
-        <DataTable
+        <DataTable<HCRadiologyOrder>
           caption="Radiology worklist"
           columns={[
             { key: 'name', header: 'Investigation', render: (r: HCRadiologyOrder) => <div className="font-medium">{r.investigationName}</div> },
             { key: 'modality', header: 'Modality', render: (r: HCRadiologyOrder) => r.modality },
             { key: 'patient', header: 'Patient', render: (r: HCRadiologyOrder) => patients.find((p) => p.id === r.patientId)?.fullName ?? r.patientId },
             { key: 'scheduled', header: 'Scheduled', render: (r: HCRadiologyOrder) => `${r.scheduledDate} ${r.scheduledTime}` },
-            { key: 'status', header: 'Status', render: (r: HCRadiologyOrder) => <StatusBadge tone="info" label={r.status.replace(/_/g, ' ')} compact /> },
+            { key: 'status', header: 'Status', render: (r: HCRadiologyOrder) => <StatusBadge tone="info" label={r.status.replace(/_/g, ' ')} /> },
             { key: 'action', header: '', render: (r: HCRadiologyOrder) => (
-              <Button variant="outline" size="sm" onClick={() => setSelectedId(r.id)}>Open</Button>
+              <Button variant="secondary" size="sm" onClick={() => setSelectedId(r.id)}>Open</Button>
             )},
           ]}
           rows={radiologyOrders}
-          rowKey={(r: HCRadiologyOrder) => r.id}
-          emptyTitle="No radiology orders."
+          getRowKey={(r: HCRadiologyOrder) => r.id}
+          emptyMessage="No radiology orders."
         />
       </div>
-
-      <Dialog open={newOpen} onClose={() => setNewOpen(false)} title="Book imaging study (demonstration)">
-        <form onSubmit={handleCreate} className="space-y-3">
-          <SelectField
-            label="Patient"
-            value={newPatientId}
-            onChange={(e) => setNewPatientId(e.target.value)}
-            required
-            options={[
-              { value: '', label: 'Select patient…' },
-              ...patients.map((p) => ({ value: p.id, label: `${p.fullName} · ${p.uhid}` })),
-            ]}
-          />
-          <SelectField
-            label="Investigation"
-            value={newTestId}
-            onChange={(e) => setNewTestId(e.target.value)}
-            options={[
-              { value: '', label: 'Select investigation…' },
-              ...radTests.map((t) => ({ value: t.id, label: `${t.name} · ₹${t.price}` })),
-            ]}
-          />
-          <div className="grid grid-cols-2 gap-3">
-            <TextField label="Date" type="date" value={newDate} onChange={(e) => setNewDate(e.target.value)} required />
-            <TextField label="Time" type="time" value={newTime} onChange={(e) => setNewTime(e.target.value)} required />
-          </div>
-          <div className="mt-4 flex justify-end gap-2">
-            <Button variant="ghost" size="sm" onClick={() => setNewOpen(false)}>Cancel</Button>
-            <Button variant="primary" size="sm" type="submit">Book study</Button>
-          </div>
-        </form>
-      </Dialog>
 
       {active && (
         <div className="mt-4 bg-[#fff] border border-[#e2e8f0] rounded-xl p-4">
@@ -144,7 +129,7 @@ export function RadiologyIS() {
         </div>
       )}
 
-      <DemoBanner compact message={DEMO_WATERMARK_TEXT} />
+      <DemoBanner compact message={HC_DEMO_WATERMARK} />
     </div>
   );
 }
