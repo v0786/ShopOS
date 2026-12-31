@@ -62,6 +62,15 @@ This contract defines the one canonical PostgreSQL schema for the shared backend
 | `subscription_credit_notes` | E15 | `organization_id` | n/a | E15 |
 | `integration_adapters` | E18 | `organization_id` | n/a | E18 |
 | `integration_events` | E18 | `organization_id` | n/a | E18 |
+| `platform_sales_leads` | P12/CRM | `organization_id` | `store_id` (nullable) | P12 |
+| `platform_upgrade_requests` | P12/CRM | `organization_id` | `store_id` (nullable) | P12 |
+| `platform_visits` | P12/CRM | `organization_id` | `store_id` | P12 |
+| `platform_proposals` | P12/CRM | `organization_id` | `store_id` (nullable) | P12 |
+| `platform_commission_ledger` | P12/Commission | `organization_id` | `store_id` (nullable) | P12 |
+| `platform_staff` *(reserved, migration 20270110000003)* | P12 | platform-level | n/a | P12 |
+| `platform_grants` *(reserved, migration 20270110000003)* | P12 | platform-level | n/a | P12 |
+| `platform_territories` *(reserved, migration 20270110000003)* | P12 | platform-level | n/a | P12 |
+| `platform_staff_territory_assignments` *(reserved, migration 20270110000003)* | P12 | platform-level | n/a | P12 |
 
 ## 3. Composite FK scope
 
