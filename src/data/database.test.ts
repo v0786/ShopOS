@@ -21,7 +21,7 @@ describe('ShopOS Database, Multi-Tenancy Security, and Workspace Configuration',
   let db: Transaction
   type Workspace = { payload: { organization_id: string, store_id: string } }
 
-  beforeAll(async () => { cluster = await createTestDb() }, 60_000)
+  beforeAll(async () => { cluster = await createTestDb() })
   afterAll(async () => { await cluster?.close() })
 
   // A fresh transaction for every test keeps writes isolated without recompiling

@@ -20,7 +20,7 @@ describe('Q03 — Financial/inventory correctness suite (stock, sales and refund
   let cluster: PGlite
   let db: Transaction
 
-  beforeAll(async () => { cluster = await createTestDb() }, 60_000)
+  beforeAll(async () => { cluster = await createTestDb() })
   afterAll(async () => { await cluster?.close() })
 
   aroundEach(async run => {

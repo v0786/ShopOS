@@ -30,7 +30,7 @@ const STAR_STORE_CTR = '22000000-0000-0000-0000-000000000001'
 describe('Phase 0 Shared Backend — EQA, Q02 Security & Q03 Financial Correctness', () => {
   let cluster: PGlite
   let db: Transaction
-  beforeAll(async () => { cluster = await createTestDb() }, 60_000)
+  beforeAll(async () => { cluster = await createTestDb() })
   afterAll(async () => { await cluster?.close() })
 
   aroundEach(async run => {

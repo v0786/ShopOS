@@ -68,7 +68,7 @@ describe('S04 — Cashfree sandbox subscription checkout and verification', () =
     }
   }
 
-  beforeAll(async () => { cluster = await createTestDb() }, 60_000)
+  beforeAll(async () => { cluster = await createTestDb() })
   afterAll(async () => { await cluster?.close() })
 
   aroundEach(async run => {

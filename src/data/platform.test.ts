@@ -11,7 +11,7 @@ const star = '20000000-0000-0000-0000-000000000001'
 describe('SA04 platform authority, diagnostics and lifecycle', () => {
   let cluster: PGlite
   let tx: Transaction
-  beforeAll(async () => { cluster = await createTestDb() }, 60_000)
+  beforeAll(async () => { cluster = await createTestDb() })
   afterAll(async () => { await cluster?.close() })
   aroundEach(async run => {
     await cluster.transaction(async db => {

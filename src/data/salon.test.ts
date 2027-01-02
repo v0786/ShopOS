@@ -38,7 +38,7 @@ describe('P11 L01 — Salon scheduling via E12 (services, staff, collision-safe 
   let cluster: PGlite
   let db: Transaction
 
-  beforeAll(async () => { cluster = await createTestDb() }, 60_000)
+  beforeAll(async () => { cluster = await createTestDb() })
   afterAll(async () => { await cluster?.close() })
 
   aroundEach(async run => {

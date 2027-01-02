@@ -27,7 +27,7 @@ describe('P09 R01 — restaurant menu & ingredient receipt adapter', () => {
   let cluster: PGlite
   let db: Transaction
 
-  beforeAll(async () => { cluster = await createTestDb() }, 60_000)
+  beforeAll(async () => { cluster = await createTestDb() })
   afterAll(async () => { await cluster?.close() })
 
   aroundEach(async run => {
