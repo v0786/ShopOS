@@ -81,7 +81,7 @@
 
 ### P0 · Grocery POS, Cash, Idempotency, Returns & Refunds
 
-- [ ] **P0 · Grocery stock** Align `src/industries/grocery/pos.service.ts` with the actual `store_inventory` schema (remove `reserved_quantity`).
+- [x] **P0 · Grocery stock** Align `src/industries/grocery/pos.service.ts` with the actual `store_inventory` schema (remove `reserved_quantity`).
   - **Problem**: `getProductStock` (`src/industries/grocery/pos.service.ts:91-110`) selects `'quantity_on_hand, reserved_quantity'` from `store_inventory`, which fails against PostgreSQL because `store_inventory` has `quantity_on_hand` (and no `reserved_quantity` column — reservations live on `inventory_units`).
   - **Solution**:
     1. Query `store_inventory` for `quantity_on_hand` only (and check active `inventory_units` with `status = 'reserved'` if unit-level reservation applies, or compute `onHand = Number(data?.quantity_on_hand ?? 0)` and `available = onHand`).

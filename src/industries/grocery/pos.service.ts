@@ -91,7 +91,7 @@ export async function getProductStock(
 
   const { data, error } = await supabase
     .from('store_inventory')
-    .select('quantity_on_hand, reserved_quantity')
+    .select('quantity_on_hand')
     .eq('organization_id', organizationId)
     .eq('store_id', storeId)
     .eq('product_id', productId)
@@ -102,12 +102,23 @@ export async function getProductStock(
   }
 
   const onHand = data?.quantity_on_hand ? Number(data.quantity_on_hand) : 0
-  const reserved = data?.reserved_quantity ? Number(data.reserved_quantity) : 0
+
+  // Reservations live on inventory_units (status/reserved), not store_inventory.
+  // available = onHand quantity minus any units reserved for a pending sale.
+  const { data: units } = await supabase
+    .from('inventory_units')
+    .select('reserved')
+    .eq('organization_id', organizationId)
+    .eq('store_id', storeId)
+    .eq('product_id', productId)
+    .eq('status', 'in_stock')
+
+  const reserved = units?.filter((u: any) => u.reserved).length ?? 0
 
   return {
     onHand,
     reserved,
-    available: onHand - reserved,
+    available: Math.max(0, onHand - reserved),
   }
 }
 
