@@ -12,6 +12,7 @@ export interface TabsProps {
   items: readonly TabItem[]
   activeId: string
   onChange: (id: string) => void
+  variant?: string
 }
 
 export function Tabs({ ariaLabel, items, activeId, onChange }: TabsProps) {

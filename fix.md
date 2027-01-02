@@ -296,17 +296,17 @@
     3. Verify keyboard nav, reduced motion (`prefers-reduced-motion`), and mobile/desktop layouts.
   - **Verify**: `npm test -- src/shared/ui/ui.test.tsx src/shared/ui/d05.test.tsx src/app/accessibility.test.tsx --maxWorkers=1`
 
-- [ ] **P2 · Notifications and integrations** Verify approved sandbox adapters, consent, failure/retry behavior, and honest simulation labeling.
+- [x] **P2 · Notifications and integrations** Verify approved sandbox adapters, consent, failure/retry behavior, and honest simulation labeling.
   - **Problem**: `src/modules/notifications/service.ts` and `src/modules/integrations/service.ts` are sandbox-only backends without UI surfacing or verified retry/failure visibility.
   - **Solution**: Surface sandbox-only delivery status, opt-in consent check, and retry/failure handling cleanly where notifications/webhooks appear; keep unapproved providers disabled and clearly labeled simulated/sandbox.
   - **Verify**: `npm test -- src/data/notifications.test.ts src/modules/phase0.integration.test.ts --maxWorkers=1`
 
-- [ ] **P2 · Healthcare demo** Keep synthetic healthcare demo isolated from production clinic records and wait for lazy loading in authorized DEV tests.
+- [x] **P2 · Healthcare demo** Keep synthetic healthcare demo isolated from production clinic records and wait for lazy loading in authorized DEV tests.
   - **Problem**: `src/industries/healthcare/route.tsx` is properly DEV-gated in `App.tsx:188-206`, but ensure production bundle/navigation never exposes `/healthcare` and `App.routes.test.tsx` awaits `LazyRoute` resolution deterministically.
   - **Solution**: Verify `import.meta.env.DEV` gate in both `App.tsx` and `HealthcareRoute`, ensure zero real patient persistence, and verify `App.routes.test.tsx` + `healthcare/route.test.tsx` pass reliably.
   - **Verify**: `npm test -- src/app/App.routes.test.tsx src/industries/healthcare/route.test.tsx --maxWorkers=1`
 
-- [ ] **QA · Regression** Run full merchant and admin checks after all in-scope repairs are complete.
+- [x] **QA · Regression** Run full merchant and admin checks after all in-scope repairs are complete.
   - **Commands**:
     - `npm run typecheck`
     - `npm run lint` (0 errors; check touched files for new warnings)
