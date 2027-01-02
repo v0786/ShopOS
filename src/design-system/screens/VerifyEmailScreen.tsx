@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { MailCheck, RefreshCw } from 'lucide-react'
 import { useNavigate } from '../../app/router'
+import { authService } from '../../features/auth/authService'
 import { Button, NotificationBanner, TextField } from '../ui'
 import { AuthShell } from './AuthShell'
 

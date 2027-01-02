@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { render, screen, cleanup, waitFor } from '@testing-library/react'
+import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react'
 
 const authMocks = vi.hoisted(() => ({
   getSession: vi.fn(),
@@ -97,6 +97,16 @@ describe('App route smoke/guard wiring (U01.01)', () => {
     await screen.findByRole('heading', { name: 'Create account' })
     expect(screen.getByPlaceholderText('e.g. Priya Kulkarni')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Create account' })).toBeInTheDocument()
+  })
+
+  it('resends the verification email through the auth service without signing in', async () => {
+    setPath('/verify-email')
+    render(<App />)
+    fireEvent.change(await screen.findByRole('textbox'), { target: { value: 'owner@example.com' } })
+    fireEvent.click(screen.getByRole('button', { name: /Resend verification email/i }))
+    expect(await screen.findByText(/Verification email sent to owner@example.com/)).toBeVisible()
+    expect(authMocks.resendEmailVerification).toHaveBeenCalledWith('owner@example.com')
+    expect(authMocks.signIn).not.toHaveBeenCalled()
   })
 
   it('does not grant a session or workspace access from /login?email_verified=1 alone', async () => {
