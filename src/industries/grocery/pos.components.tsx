@@ -326,7 +326,7 @@ export function GroceryPos() {
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [view, canCompleteSale, handleCompleteSale, handleNewSale])
+  }, [view, hasCart, canCompleteSale, handleCompleteSale, handleNewSale])
 
   if (!organization || !store) {
     return (

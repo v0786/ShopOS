@@ -179,6 +179,8 @@ export const TRANSLATIONS = {
     'terms.renewal': 'Annual renewal',
     'terms.hardware': 'Hardware charges',
     'terms.body': 'By subscribing you agree to the annual plan, the applicable GST, and the privacy, refund, renewal and hardware disclosures. Renewal is manual; access becomes read-only after expiry unless renewed.',
+    'terms.currentVersion': 'Current disclosure version:',
+    'terms.loading': 'Loading disclosure…',
     'consent.label': 'I have read and accept the terms, privacy, refund, renewal and hardware disclosures.',
     'consent.required': 'You must accept the terms to proceed.',
     'checkout.button': 'Subscribe and provision workspace',

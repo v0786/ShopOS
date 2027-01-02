@@ -171,12 +171,100 @@ describe('S08 — merchant disclosures and mandatory consent', () => {
     })
   })
 
+  describe('get_merchant_consent_state tenant guard', () => {
+    async function publishDisclosure() {
+      const rows = await asUser<{ publish_merchant_disclosure: string }>(PLATFORM_ADMIN, `
+        SELECT public.publish_merchant_disclosure(
+          $1::text, $2::integer, $3::text, $4::text, $5::text, $6::text, $7::text
+        ) AS publish_merchant_disclosure
+      `, ['essential', 1, 'sha256:guard1', 'https://terms.example',
+        'https://privacy.example', 'https://refund.example', 'https://renewal.example'])
+      return rows[0].publish_merchant_disclosure
+    }
+
+    it('outsider org owner cannot read another tenant consent state (42501)', async () => {
+      const disclosureId = await publishDisclosure()
+      await asUser(APEX_OWNER, `
+        SELECT public.record_merchant_consent($1::uuid, $2::uuid, $3::text)
+      `, [APEX_ORG, disclosureId, 'sha256:accept1'])
+      await expect(asUser<any>(TENANT_B_OWNER, `
+        SELECT * FROM public.get_merchant_consent_state($1::uuid)
+      `, [APEX_ORG])).rejects.toMatchObject({ code: '42501' })
+    })
+
+    it('deactivated user cannot read consent state (42501)', async () => {
+      const disclosureId = await publishDisclosure()
+      await asUser(APEX_OWNER, `
+        SELECT public.record_merchant_consent($1::uuid, $2::uuid, $3::text)
+      `, [APEX_ORG, disclosureId, 'sha256:accept1'])
+      await expect(asUser<any>('00000000-0000-0000-0000-000000000005', `
+        SELECT * FROM public.get_merchant_consent_state($1::uuid)
+      `, [APEX_ORG])).rejects.toMatchObject({ code: '42501' })
+    })
+
+    it('active owner can read own org consent state', async () => {
+      const disclosureId = await publishDisclosure()
+      await asUser(APEX_OWNER, `
+        SELECT public.record_merchant_consent($1::uuid, $2::uuid, $3::text)
+      `, [APEX_ORG, disclosureId, 'sha256:accept1'])
+      const rows = await asUser<any>(APEX_OWNER, `
+        SELECT * FROM public.get_merchant_consent_state($1::uuid)
+      `, [APEX_ORG])
+      expect(rows.length).toBe(1)
+      expect(rows[0].disclosure_id).toBe(disclosureId)
+    })
+
+    it('platform admin can read any org consent state', async () => {
+      const disclosureId = await publishDisclosure()
+      await asUser(APEX_OWNER, `
+        SELECT public.record_merchant_consent($1::uuid, $2::uuid, $3::text)
+      `, [APEX_ORG, disclosureId, 'sha256:accept1'])
+      const rows = await asUser<any>(PLATFORM_ADMIN, `
+        SELECT * FROM public.get_merchant_consent_state($1::uuid)
+      `, [APEX_ORG])
+      expect(rows.length).toBe(1)
+    })
+  })
+
   describe('no consent on record for fresh organization', () => {
     it('get_merchant_consent_state returns empty when no acceptance recorded', async () => {
       const rows = await asUser<any>(TENANT_B_OWNER, `
         SELECT * FROM public.get_merchant_consent_state($1::uuid)
       `, [TENANT_B_ORG])
       expect(rows.length).toBe(0)
+    })
+  })
+
+  describe('checkout consent enforcement', () => {
+    async function publishEssentialDisclosure() {
+      const rows = await asUser<{ publish_merchant_disclosure: string }>(PLATFORM_ADMIN, `
+        SELECT public.publish_merchant_disclosure(
+          $1::text, $2::integer, $3::text, $4::text, $5::text, $6::text, $7::text
+        ) AS publish_merchant_disclosure
+      `, ['essential', 1, 'sha256:chk1', 'https://terms.example',
+        'https://privacy.example', 'https://refund.example', 'https://renewal.example'])
+      return rows[0].publish_merchant_disclosure
+    }
+
+    it('denies checkout when no consent on record but disclosures published', async () => {
+      await publishEssentialDisclosure()
+      await expect(asUser<any>(APEX_OWNER, `
+        SELECT public.create_subscription_checkout_order($1::uuid, $2::text, $3::integer, $4::uuid)
+      `, [APEX_ORG, 'essential', 1, '00000000-0000-0000-0000-000000000001']))
+        .rejects.toMatchObject({ code: '42501' })
+    })
+
+    it('allows checkout when current consent on record', async () => {
+      const disclosureId = await publishEssentialDisclosure()
+      await asUser(APEX_OWNER, `
+        SELECT public.record_merchant_consent($1::uuid, $2::uuid, $3::text)
+      `, [APEX_ORG, disclosureId, 'sha256:chk2'])
+      const rows = await asUser<any>(APEX_OWNER, `
+        SELECT public.create_subscription_checkout_order($1::uuid, $2::text, $3::integer, $4::uuid)
+          AS create_subscription_checkout_order
+      `, [APEX_ORG, 'essential', 1, '00000000-0000-0000-0000-000000000002'])
+      expect(rows.length).toBe(1)
+      expect(rows[0].create_subscription_checkout_order.status).toBe('pending')
     })
   })
 })

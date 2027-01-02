@@ -39,7 +39,7 @@ beforeAll(async () => {
   )
   rpc.mockImplementation(async (name: string, args: Record<string, unknown> = {}) => {
     const keys = Object.keys(args)
-    if (!['is_platform_admin', 'list_workspaces', 'provision_workspace', 'workspace_dashboard', 'create_subscription_checkout_order'].includes(name)
+    if (!['is_platform_admin', 'list_workspaces', 'provision_workspace', 'workspace_dashboard', 'get_published_subscription_plans', 'get_current_merchant_disclosure', 'record_merchant_consent', 'create_subscription_checkout_order'].includes(name)
       || keys.some(key => !/^p_[a-z_]+$/.test(key))) throw new Error('Unexpected RPC')
     const params = keys.map((key, i) => key + ' => $' + (i + 1)).join(', ')
     const [row] = await queryAsUser(db, userId, 'select public.' + name + '(' + params + ') as data', Object.values(args))

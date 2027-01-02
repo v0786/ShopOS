@@ -13,13 +13,35 @@ const payments = [
   ['cash', 'Cash'], ['upi', 'UPI'], ['card', 'Card'], ['credit', 'Credit'], ['bank_transfer', 'Bank transfer'],
 ]
 
-// Annual plans (pre-GST, ₹). Matches S07 subscription plan versions.
-const PLANS = [
-  { id: 'essential', label: 'Essential', price: 1499, description: 'Complete safe day-one business operation.' },
-  { id: 'advance', label: 'Advance', price: 2599, description: 'Automation, analytics, advanced organisation and growth tooling.' },
-  { id: 'enterprise_annual', label: 'Enterprise', price: 4999, description: 'Multi-branch central management, consolidated reporting, advanced approvals and forecasting.' },
+interface PublishedPlan {
+  plan_id: string
+  name: string
+  description: string
+  version: number
+  annual_base_amount: number
+  gst_rate: number
+  billing_interval: string
+}
+
+// Hardcoded fallback plans (pre-GST, ₹) used until published plans load from Supabase.
+// Matches S07 subscription plan versions: Essential ₹1,499 / Advance ₹2,599 / Enterprise ₹4,999.
+const FALLBACK_PLANS: PublishedPlan[] = [
+  { plan_id: 'essential', name: 'Essential', description: 'Complete safe day-one business operation.', version: 1, annual_base_amount: 1499, gst_rate: 18, billing_interval: 'annual' },
+  { plan_id: 'advance', name: 'Advance', description: 'Automation, analytics, advanced organisation and growth tooling.', version: 1, annual_base_amount: 2599, gst_rate: 18, billing_interval: 'annual' },
+  { plan_id: 'enterprise_annual', name: 'Enterprise', description: 'Multi-branch central management, consolidated reporting, advanced approvals and forecasting.', version: 1, annual_base_amount: 4999, gst_rate: 18, billing_interval: 'annual' },
 ]
-const GST_RATE = 18
+
+function rupeesToPaise(rupees: number) {
+  return Math.round(rupees * 100)
+}
+
+function gstPaise(basePaise: number, gstRate: number) {
+  return Math.round((basePaise * gstRate) / 100)
+}
+
+function formatInr(paise: number) {
+  return (paise / 100).toLocaleString('en-IN')
+}
 
 function toggle(values: string[], id: string) {
   return values.includes(id) ? values.filter(value => value !== id) : [...values, id]
@@ -41,13 +63,68 @@ export function OnboardingRoute({ locale }: { locale: Locale }) {
   const [taxEnabled, setTaxEnabled] = useState(false)
   const [priceTaxMode, setPriceTaxMode] = useState<'inclusive' | 'exclusive'>('inclusive')
   const [selectedPlan, setSelectedPlan] = useState<string>('essential')
+  const [selectedPlanVersion, setSelectedPlanVersion] = useState<number>(1)
+  const [plans, setPlans] = useState<PublishedPlan[]>(FALLBACK_PLANS)
   const [consentGiven, setConsentGiven] = useState(false)
+  const [disclosure, setDisclosure] = useState<{ disclosure_id: string; disclosure_hash: string; terms_url?: string; privacy_url?: string; refund_url?: string; renewal_url?: string } | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [provisionedOrgId, setProvisionedOrgId] = useState<string | null>(null)
+  const [checkoutIdempotencyKey, setCheckoutIdempotencyKey] = useState<string | null>(null)
   const navigate = useNavigate()
   const workspace = useWorkspace()
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => { heading.current?.focus() }, [step])
+
+  // Load published plans from Supabase for plan/terms review.
+  useEffect(() => {
+    let cancelled = false
+    async function loadPlans() {
+      try {
+        const { data, error } = await supabase.rpc('get_published_subscription_plans')
+        if (error) throw error
+        const rows = (data as any) ?? []
+        if (!cancelled && Array.isArray(rows) && rows.length > 0) {
+          setPlans(rows as PublishedPlan[])
+        }
+      } catch {
+        // Keep fallback plans on error.
+      }
+    }
+    loadPlans()
+    return () => { cancelled = true }
+  }, [])
+
+  // Load the current disclosure for the selected plan/version whenever it changes.
+  // Resets consent when the disclosure changes so the merchant re-accepts.
+  useEffect(() => {
+    let cancelled = false
+    async function loadDisclosure() {
+      try {
+        const { data, error } = await supabase.rpc('get_current_merchant_disclosure', {
+          p_plan_id: selectedPlan,
+          p_plan_version: selectedPlanVersion,
+        })
+        if (error) throw error
+        const rows = (data as any) ?? []
+        if (!cancelled) {
+          setDisclosure(Array.isArray(rows) && rows.length > 0 ? rows[0] : null)
+          setConsentGiven(false)
+          setProvisionedOrgId(null)
+          setCheckoutIdempotencyKey(null)
+        }
+      } catch {
+        if (!cancelled) {
+          setDisclosure(null)
+          setConsentGiven(false)
+          setProvisionedOrgId(null)
+          setCheckoutIdempotencyKey(null)
+        }
+      }
+    }
+    loadDisclosure()
+    return () => { cancelled = true }
+  }, [selectedPlan, selectedPlanVersion])
 
   const preset = INDUSTRIES.find(i => i.id === industry)
   const modules = resolveModules(selected, industry)
@@ -79,19 +156,46 @@ export function OnboardingRoute({ locale }: { locale: Locale }) {
     }
     setLoading(true)
     try {
-      const id = await provisionWorkspace(input)
-      workspace.refresh(id)
+      // Reuse a previously provisioned org if we're retrying after a failed checkout.
+      let id = provisionedOrgId
+      if (!id) {
+        const provisioned = await provisionWorkspace(input)
+        workspace.refresh(provisioned)
+        setProvisionedOrgId(provisioned)
+        id = provisioned
+      }
+      // Record merchant consent for the current disclosure before checkout.
+      if (disclosure) {
+        const { data: consentData, error: consentError } = await supabase.rpc('record_merchant_consent', {
+          p_organization_id: id,
+          p_disclosure_id: disclosure.disclosure_id,
+          p_acceptance_hash: disclosure.disclosure_hash,
+        }) as { data: string; error: any }
+        if (consentError) throw consentError
+        if (!consentData) throw new Error('Merchant consent was not recorded')
+      }
+      // Stable idempotency key scoped per org + plan + version, preserved across retries.
+      let idempotencyKey = checkoutIdempotencyKey
+      if (!idempotencyKey) {
+        idempotencyKey = crypto.randomUUID()
+        setCheckoutIdempotencyKey(idempotencyKey)
+      }
       // Create a pending subscription checkout order for the selected annual plan.
       // Amounts are derived server-side by the trusted RPC; no client money input.
-      await supabase.rpc('create_subscription_checkout_order', {
-        p_organization_id: id,
-        p_plan_id: selectedPlan,
-        p_plan_version: 1,
-        p_idempotency_key: crypto.randomUUID(),
-      })
+      const { data: checkoutData, error: checkoutError } = await supabase.rpc(
+        'create_subscription_checkout_order',
+        {
+          p_organization_id: id,
+          p_plan_id: selectedPlan,
+          p_plan_version: selectedPlanVersion,
+          p_idempotency_key: idempotencyKey,
+        },
+      ) as { data: { order_id?: string; status?: string }; error: any }
+      if (checkoutError) throw checkoutError
+      if (!checkoutData?.order_id) throw new Error('Checkout order was not created')
       navigate('/dashboard')
     } catch {
-      setError('Unable to provision this workspace. Check your details and choose a unique business slug.')
+      setError('Unable to provision this workspace or create a checkout order. Check your details and choose a unique business slug.')
       setLoading(false)
     }
   }
@@ -191,31 +295,32 @@ export function OnboardingRoute({ locale }: { locale: Locale }) {
             <h3 className="text-sm font-medium">{t(locale, 'plan.title')}</h3>
             <p className="text-xs text-[var(--udbhav-foregroundSecondary,#57534e)]">{t(locale, 'plan.subtitle')}</p>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              {PLANS.map((plan) => {
-                const gst = Math.round((plan.price * GST_RATE) / 100)
-                const total = plan.price + gst
-                const selected = selectedPlan === plan.id
+              {plans.map((plan) => {
+                const basePaise = rupeesToPaise(plan.annual_base_amount)
+                const gst = gstPaise(basePaise, plan.gst_rate)
+                const total = basePaise + gst
+                const selected = selectedPlan === plan.plan_id
                 return (
-                  <div key={plan.id} className={`rounded-xl border p-3 ${selected ? 'border-[var(--udbhav-primary,#15803d)] ring-2 ring-[var(--udbhav-primary,#15803d)]/20 bg-[var(--udbhav-primary,#15803d)]/5' : 'border-[var(--udbhav-border,#e7e5e4)] bg-[var(--udbhav-surface,#ffffff)]'}`}>
-                    <h4 className="text-sm font-semibold">{plan.label}</h4>
+                  <div key={plan.plan_id} className={`rounded-xl border p-3 ${selected ? 'border-[var(--udbhav-primary,#15803d)] ring-2 ring-[var(--udbhav-primary,#15803d)]/20 bg-[var(--udbhav-primary,#15803d)]/5' : 'border-[var(--udbhav-border,#e7e5e4)] bg-[var(--udbhav-surface,#ffffff)]'}`}>
+                    <h4 className="text-sm font-semibold">{plan.name}</h4>
                     <p className="text-xs text-[var(--udbhav-foregroundSecondary,#57534e)]">{plan.description}</p>
                     <div className="mt-2 space-y-1">
                       <div className="flex justify-between text-sm">
-                        <span>{t(locale, 'plan.priceYear', { price: plan.price.toLocaleString() })}</span>
-                        <span>₹{total.toLocaleString()}</span>
+                        <span>{t(locale, 'plan.priceYear', { price: formatInr(basePaise) })}</span>
+                        <span>₹{formatInr(total)}</span>
                       </div>
                       <div className="flex justify-between text-xs text-[var(--udbhav-foregroundSecondary,#57534e)]">
                         <span>{t(locale, 'plan.gst')}</span>
-                        <span>₹{gst}</span>
+                        <span>₹{formatInr(gst)}</span>
                       </div>
                       <div className="flex justify-between text-sm font-semibold">
                         <span>{t(locale, 'plan.total')}</span>
-                        <span>₹{total.toLocaleString()}</span>
+                        <span>₹{formatInr(total)}</span>
                       </div>
                     </div>
                     <button
                       type="button"
-                      onClick={() => setSelectedPlan(plan.id)}
+                      onClick={() => { setSelectedPlan(plan.plan_id); setSelectedPlanVersion(plan.version) }}
                       aria-pressed={selected}
                       className="w-full min-h-10 rounded border text-sm transition-opacity disabled:opacity-60"
                       disabled={selected}
@@ -231,12 +336,26 @@ export function OnboardingRoute({ locale }: { locale: Locale }) {
           <section className="border rounded-lg p-4 space-y-3">
             <h3 className="text-sm font-medium">{t(locale, 'terms.title')}</h3>
             <p className="text-sm text-[var(--udbhav-foregroundSecondary,#57534e)]">{t(locale, 'terms.body')}</p>
+            {disclosure && (
+              <div className="space-y-2 text-xs text-[var(--udbhav-foregroundSecondary,#57534e)]">
+                <p>{t(locale, 'terms.currentVersion')}</p>
+                {disclosure.terms_url && <p>Terms: {disclosure.terms_url}</p>}
+                {disclosure.privacy_url && <p>Privacy: {disclosure.privacy_url}</p>}
+                {disclosure.refund_url && <p>Refund: {disclosure.refund_url}</p>}
+                {disclosure.renewal_url && <p>Renewal: {disclosure.renewal_url}</p>}
+                <p>Hash: {disclosure.disclosure_hash}</p>
+              </div>
+            )}
+            {!disclosure && (
+              <p className="text-xs text-[var(--udbhav-foregroundSecondary,#57534e)]">{t(locale, 'terms.loading')}</p>
+            )}
             <div className="flex items-start gap-2">
               <input
                 type="checkbox"
                 id="terms-consent"
                 checked={consentGiven}
                 onChange={(e) => setConsentGiven(e.target.checked)}
+                disabled={!disclosure}
               />
               <label htmlFor="terms-consent" className="text-sm cursor-pointer">
                 {t(locale, 'consent.label')}

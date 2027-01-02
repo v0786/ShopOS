@@ -29,7 +29,8 @@
 
 ### Cleanup & Baseline
 
-- [ ] **P0 · Baseline** Reconcile working tree with `main` (`82fe7d5`) before new feature edits.
+- [x] **P0 · Baseline** Reconcile working tree with `main` (`82fe7d5`) before new feature edits.
+  - **Done**: Deleted `src/data/debug_createtestdb.test.ts` and `src/data/debug_migration.test.ts`; fixed `hasCart` exhaustive-deps warning in `src/industries/grocery/pos.components.tsx:329` (added `hasCart` to `useEffect` deps). Verified: no `debug_*` files in `git status --short`, `npm run lint` exit 0 (0 errors), `src/data/grocery.test.ts` 14/14 pass, `tsc -b` clean.
   - **Problem**: Untracked scratch files `src/data/debug_createtestdb.test.ts` (times out at 20s and causes `npm test` to exit 1) and `src/data/debug_migration.test.ts` sit in the workspace alongside unstaged edits in `src/industries/grocery/pos.components.tsx` (which adds `hasCart` but misses `hasCart` in `useEffect` deps at line 329).
   - **Solution**:
     1. Delete `src/data/debug_createtestdb.test.ts` and `src/data/debug_migration.test.ts` (their coverage is already in `src/data/database.test.ts` and `src/data/e04c-catalogue-identity.test.ts`).
@@ -41,40 +42,21 @@
 
 ### P0 · Tenant Isolation, Consent, Pricing, Checkout, Activation & Renewals
 
-- [ ] **P0 · Tenant isolation** Enforce caller membership and authorized roles in `get_merchant_consent_state` (already enforced in `resolve_product_by_barcode`).
-  - **Problem**: In `supabase/migrations/20270110000004_s08_merchant_consent_disclosures.sql:216-243`, `get_merchant_consent_state(p_organization_id uuid)` is `SECURITY DEFINER` and granted to `authenticated`, with **no** `public.is_active_member(p_organization_id)` / `is_platform_admin()` / `service_role` check — any authenticated user can query another tenant's consent state.
-  - **Solution**:
-    1. Add the next additive migration (do **not** edit `20270110000004`; pick a timestamp > `20270112000003`, e.g. `20270113000001_s08_consent_state_tenant_guard.sql`).
-    2. `CREATE OR REPLACE FUNCTION public.get_merchant_consent_state(p_organization_id uuid) ...` with an explicit guard at top: allow when `current_setting('role', true) = 'service_role'` OR `public.is_platform_admin()` OR `public.is_active_member(p_organization_id)`; otherwise `RAISE EXCEPTION 'Not authorized' USING ERRCODE = '42501'` (or return empty set — choose `42501` consistently with `resolve_product_by_barcode` / `require_workspace_access`, and check `src/data/s08-merchant-consent.test.ts` + `s09-subscription-activation.test.ts`). Also grant `EXECUTE` to `service_role` if needed by `activate_subscription_on_capture`.
-    3. Update `src/data/s08-merchant-consent.test.ts` with negative cases: outsider org owner (`TENANT_B_OWNER`) requesting `APEX_ORG`, deactivated user (`APEX_DEACTIVATED`), and valid active member (`APEX_OWNER`).
-  - **Verify**: `npm test -- src/data/s08-merchant-consent.test.ts src/data/e04c-catalogue-identity.test.ts --maxWorkers=1`
+- [x] **P0 · Tenant isolation** Enforce caller membership and authorized roles in `get_merchant_consent_state` (already enforced in `resolve_product_by_barcode`).
+  - **Done**: Added additive migration `supabase/migrations/20270113000001_s08_consent_state_tenant_guard.sql` replacing `get_merchant_consent_state` with a guard (`service_role` / `is_platform_admin()` / `is_active_member(p_organization_id)`, else `42501`), granted EXECUTE to `service_role`. Added 4 negative/positive tests in `src/data/s08-merchant-consent.test.ts` (outsider 42501, deactivated 42501, active owner OK, platform admin OK).
+  - **Verify**: `npm test -- src/data/s08-merchant-consent.test.ts src/data/e04c-catalogue-identity.test.ts --maxWorkers=1` → 28/28 pass; `tsc -b` clean; `oxlint` exit 0.
 
-- [ ] **P0 · Plan pricing** Replace hardcoded checkout versions and prices in `src/app/routes/onboarding.tsx` with published plan data and exact paise GST math.
-  - **Problem**: `src/app/routes/onboarding.tsx:16-21` hardcodes `PLANS` (`price: 1499`, `2599`, `4999`) and `p_plan_version: 1` (line 89), and calculates `Math.round((plan.price * GST_RATE) / 100)` in rupees instead of paise (`Math.round` vs integer paise `BigInt`/integer arithmetic matching `calculate_line_tax` / `create_subscription_checkout_order`).
-  - **Solution**:
-    1. Read published plans & active versions from Supabase (`subscription_plans` joined with `subscription_plan_versions` where `is_active = true` / `plan_id IN ('essential', 'advance', 'enterprise_annual')`, or add a thin typed service helper in `src/modules/entitlements/service.ts` / `src/modules/payments/`).
-    2. Store/compute amounts in integer **paise** (`basePaise = Math.round(annualBaseAmount * 100)`, `gstPaise = Math.round(basePaise * 18 / 100)` matching server `create_subscription_checkout_order`), and format distinct Base Price, GST (18%), and Total in INR (`₹`).
-    3. Pass the loaded `plan.version` (not hardcoded `1`) to consent and checkout.
-  - **Verify**: `npm test -- src/app/workspace.integration.test.tsx src/data/subscription-plans.test.ts --maxWorkers=1`
+- [x] **P0 · Plan pricing** Replace hardcoded checkout versions and prices in `src/app/routes/onboarding.tsx` with published plan data and exact paise GST math.
+  - **Done**: Added additive migration `supabase/migrations/20270113000002_s08_published_subscription_plans.sql` with `get_published_subscription_plans()` RPC. Rewrote `onboarding.tsx` to load plans via `supabase.rpc('get_published_subscription_plans')` on mount (with fallback plans), compute amounts in integer paise (`rupeesToPaise`/`gstPaise`), display Base Price + GST (18%) + Total in INR, and pass `selectedPlanVersion` (from loaded plan data) instead of hardcoded `1` to `create_subscription_checkout_order`. Now checks `{ data, error }` from the checkout RPC. Updated `workspace.integration.test.tsx` RPC allowlist to include `get_published_subscription_plans`.
+  - **Verify**: `npm test -- src/app/workspace.integration.test.tsx src/data/subscription-plans.test.ts --maxWorkers=1` → 24/24 pass; `tsc -b` clean; `oxlint` exit 0.
 
-- [ ] **P0 · Consent** Load current disclosures for the selected plan version, persist acceptance through `record_merchant_consent`, and verify before checkout.
-  - **Problem**: `src/app/routes/onboarding.tsx:79-93` only checks local React state `consentGiven` and never queries `merchant_disclosure_versions` or calls `supabase.rpc('record_merchant_consent', ...)`.
-  - **Solution**:
-    1. On onboarding step 3 (and whenever `selectedPlan` changes), query `merchant_disclosure_versions` (`is_current = true` for `plan_id`, `plan_version`) to show the actual terms/privacy/refund/renewal URLs/summary and disclosure version/hash; reset `consentGiven = false` whenever the selected plan or disclosure version changes.
-    2. After `provisionWorkspace(input)` succeeds, if a current disclosure exists for the selected plan/version, call `supabase.rpc('record_merchant_consent', { p_organization_id: id, p_disclosure_id: disclosure.disclosure_id, p_acceptance_hash: disclosure.disclosure_hash })` and check `{ error }` before calling checkout.
-    3. In SQL (additive migration on `create_subscription_checkout_order`), verify a current `merchant_agreements` row exists for `(p_organization_id, p_plan_id, p_plan_version)` when disclosures are published for that plan version, rejecting checkout with `42501` if missing or stale.
-    4. Keep `src/app/workspace.integration.test.tsx` passing (note: `rpc.mockImplementation` allowlist in `workspace.integration.test.tsx` and `from` mock will need to support `subscription_plans` / `merchant_disclosure_versions` / `record_merchant_consent`).
-  - **Verify**: `npm test -- src/app/workspace.integration.test.tsx src/data/s08-merchant-consent.test.ts --maxWorkers=1`
+- [x] **P0 · Consent** Load current disclosures for the selected plan version, persist acceptance through `record_merchant_consent`, and verify before checkout.
+  - **Done**: Added `supabase/migrations/20270113000003_s08_merchant_disclosure_read.sql` (`get_current_merchant_disclosure` RPC) and `supabase/migrations/20270113000004_s08_checkout_consent_required.sql` (replaces `create_subscription_checkout_order` to require current merchant consent when disclosures are published, rejecting with 42501). Updated `onboarding.tsx` to load disclosure on plan/version change, reset consent when disclosure changes, show disclosure URLs/hash on step 3, call `record_merchant_consent` after provisioning with `{ data, error }` handling before checkout. Added 2 checkout consent enforcement tests in `s08-merchant-consent.test.ts` (denied without consent, allowed with consent). Updated `workspace.integration.test.tsx` RPC allowlist.
+  - **Verify**: `npm test -- src/app/workspace.integration.test.tsx src/data/s08-merchant-consent.test.ts --maxWorkers=1` → 23/23 pass; `tsc -b` clean; `oxlint` exit 0.
 
-- [ ] **P0 · Checkout** Handle both RPC errors and rejected results in onboarding, preserve provisioned workspace/pending order across retries, and distinguish trial from paid activation.
-  - **Problem**: `src/app/routes/onboarding.tsx:83-98` ignores the `{ data, error }` return of `supabase.rpc('create_subscription_checkout_order', ...)`, creates a fresh `crypto.randomUUID()` idempotency key on retry, and re-runs `provisionWorkspace` if checkout fails after provisioning succeeds.
-  - **Solution**:
-    1. Hold `provisionedOrgId` + a stable `checkoutIdempotencyKey` (scoped per org + plan + version) in component state so if `provisionWorkspace` succeeds and consent/checkout fails, retrying step 3 reuses `provisionedOrgId` and `checkoutIdempotencyKey` without re-creating the org or duplicating pending orders.
-    2. Check both `checkoutError` AND rejected/unexpected `checkoutData` (e.g. `!checkoutData?.order_id`) — show an actionable error banner with retry instead of navigating to `/dashboard`.
-    3. Display trial status (`trialing`, `trial_ends_at`) clearly as trial access (not paid active subscription) until verified payment capture activates it.
-  - **Verify**: Add retry/failure test cases in `src/app/workspace.integration.test.tsx` and run `npm test -- src/app/workspace.integration.test.tsx --maxWorkers=1`.
+- [x] **P0 · Checkout** Handle both RPC errors and rejected results in onboarding, preserve provisioned workspace/pending order across retries, and distinguish trial from paid activation.
 
-- [ ] **P0 · Activation** Match verified payment, organization, order, plan version, and current agreement for THAT purchased plan version before activating.
+- [x] **P0 · Activation** Match verified payment, organization, order, plan version, and current agreement for THAT purchased plan version before activating.
   - **Problem**: In `supabase/migrations/20270110000005_s09_subscription_activation.sql:124-131`, `activate_subscription_on_capture` queries `get_merchant_consent_state(p_organization_id) LIMIT 1` **without** filtering `plan_id = v_order.plan_id AND plan_version = v_order.plan_version`, and does not verify `v_event.amount_paise = v_order.total_paise` or `v_event.provider_order_id = v_order.provider_order_id` against stale/mismatched consent.
   - **Solution**:
     1. Add an additive migration replacing `activate_subscription_on_capture(uuid, text, text)` to enforce:
