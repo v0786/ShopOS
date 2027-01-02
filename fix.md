@@ -88,7 +88,7 @@
     2. Also verify product `is_active` / branch scope and add unit/integration tests in `src/data/grocery.test.ts` (or `src/industries/grocery/pos.service.test.ts`) for available, unavailable, and out-of-stock items by branch.
   - **Verify**: `npm test -- src/data/grocery.test.ts --maxWorkers=1`
 
-- [ ] **P0 · Grocery checkout** Complete and clean up opening Payment by button or `F8` from a valid nonempty cart before entering tenders.
+- [x] **P0 · Grocery checkout** Complete and clean up opening Payment by button or `F8` from a valid nonempty cart before entering tenders.
   - **Problem**: Unstaged edits in `src/industries/grocery/pos.components.tsx` (`hasCart` vs `canCompleteSale`) allow opening Payment with a nonempty cart, but omit `hasCart` from the `keydown` `useEffect` dependency array at line 329 (causing an `oxlint` `react-hooks(exhaustive-deps)` warning), and lack a component test.
   - **Solution**:
     1. Add `hasCart` to the `useEffect` dependency array at `src/industries/grocery/pos.components.tsx:329`.

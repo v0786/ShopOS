@@ -229,14 +229,14 @@ export function GroceryPos() {
     return calculateLineTotals(lines)
   }, [cart.items])
 
-  // Handle payment
-  const handleAddTender = useCallback(() => {
-    const amount = Number(paymentAmount)
-    if (!Number.isFinite(amount) || amount <= 0) return
+  // Handle payment: add a tender with the given amount (or the current input value).
+  const handleAddTender = useCallback((amount?: number) => {
+    const amt = amount ?? Number(paymentAmount)
+    if (!Number.isFinite(amt) || amt <= 0) return
 
-    setTenders((prev) => [...prev, { method: paymentMethod, amount }])
+    setTenders((prev) => [...prev, { method: paymentMethod, amount: amt }])
     setPaymentAmount('0')
-  }, [paymentAmount, paymentMethod])
+  }, [paymentMethod, paymentAmount])
 
   const handleRemoveTender = useCallback((index: number) => {
     setTenders((prev) => prev.filter((_, i) => i !== index))
@@ -566,10 +566,7 @@ export function GroceryPos() {
                       key={amt}
                       variant="ghost"
                       size="sm"
-                      onClick={() => {
-                        setPaymentAmount(String(amt))
-                        handleAddTender()
-                      }}
+                      onClick={() => handleAddTender(amt)}
                     >
                       ₹{amt}
                     </Button>
@@ -588,7 +585,7 @@ export function GroceryPos() {
                     placeholder="Custom amount"
                     className="flex-1 px-3 py-2 rounded border border-[var(--udbhav-border,#e7e5e4)] bg-[var(--udbhav-surface,#ffffff)] text-right text-lg"
                   />
-                  <Button variant="primary" onClick={handleAddTender} disabled={!paymentAmount || Number(paymentAmount) <= 0}>
+                  <Button variant="primary" onClick={() => handleAddTender()} disabled={!paymentAmount || Number(paymentAmount) <= 0}>
                     Add
                   </Button>
                 </div>
