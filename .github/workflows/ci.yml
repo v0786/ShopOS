@@ -33,7 +33,7 @@ jobs:
         run: npm ci
 
       - name: Dependency audit (SEC-10)
-        run: npm audit --audit-level=critical || true
+        run: npm audit --audit-level=critical
 
       - name: Run tests
         run: npm test

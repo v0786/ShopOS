@@ -4,6 +4,7 @@ import { createTestDb, queryAsUser as request } from './testDb'
 
 const APEX_OWNER = '00000000-0000-0000-0000-000000000001'
 const APEX_STAFF1 = '00000000-0000-0000-0000-000000000003'
+const APEX_WEST_STAFF = '00000000-0000-0000-0000-000000000004'
 const STAR_STAFF = '00000000-0000-0000-0000-000000000008'
 
 const APEX_ORG = '10000000-0000-0000-0000-000000000001'
@@ -48,7 +49,7 @@ describe('QR Customer Ordering — schema, RLS and tenant isolation', () => {
     })
 
     it('installs RLS on all new tables', async () => {
-      const rls = await db.query(`
+      const rls = await db.query<{ relname: string; relrowsecurity: boolean }>(`
         SELECT relname, relrowsecurity
         FROM pg_class
         WHERE relname IN (
@@ -111,11 +112,17 @@ describe('QR Customer Ordering — schema, RLS and tenant isolation', () => {
       expect(rows).toEqual([])
     })
 
-    it('anon reads only active tables via RLS', async () => {
-      const rows = await request<{ id: string, table_number: string }>(db, null, `
+    it('staff at a different branch cannot read tables or tokens', async () => {
+      for (const table of ['restaurant_floors', 'restaurant_tables', 'qr_tokens']) {
+        expect(await request(db, APEX_WEST_STAFF,
+          `SELECT id FROM public.${table} WHERE store_id = $1`, [APEX_STORE_DT])).toEqual([])
+      }
+    })
+
+    it('anon cannot read restaurant tables directly (RPC-only public access)', async () => {
+      await expect(request(db, null, `
         SELECT id, table_number FROM public.restaurant_tables WHERE organization_id = $1
-      `, [APEX_ORG])
-      expect(Array.isArray(rows)).toBe(true)
+      `, [APEX_ORG])).rejects.toMatchObject({ code: '42501' })
     })
 
     it('staff cannot create tables in another org', async () => {
@@ -181,7 +188,7 @@ describe('QR Customer Ordering — schema, RLS and tenant isolation', () => {
 
       const p = await request<{ id: string }>(db, APEX_OWNER, `
         INSERT INTO public.products (organization_id, store_id, name, sku, default_selling_price, gst_rate, is_taxable, is_active, available, unit)
-        VALUES ($1, $2, 'Paneer Pizza', 'PPZ-001', 29900, 5, true, true, true, 'piece')
+        VALUES ($1, $2, 'Paneer Pizza', 'PPZ-001', 299.75, 5, true, true, true, 'piece')
         RETURNING id
       `, [APEX_ORG, APEX_STORE_DT])
       productId = p[0].id
@@ -202,6 +209,17 @@ describe('QR Customer Ordering — schema, RLS and tenant isolation', () => {
       sessionCode = s[0].session_code
     })
 
+    async function join(guestToken: string | null = null) {
+      const [guest] = await request<{ ok: boolean; guest_token: string | null }>(db, null,
+        "SELECT * FROM public.join_dining_session($1,'Guest',$2)", [sessionCode, guestToken])
+      return guest
+    }
+
+    async function expectSessionDenied() {
+      expect(await request(db, null, 'SELECT * FROM public.get_public_menu($1)', [sessionCode])).toEqual([])
+      expect(await join()).toMatchObject({ ok: false, guest_token: null })
+    }
+
     it('anon can validate a valid QR token', async () => {
       const rows = await request<{ ok: boolean, table_number: string, error: string }>(db, null, `
         SELECT * FROM public.validate_qr_token($1)
@@ -209,41 +227,121 @@ describe('QR Customer Ordering — schema, RLS and tenant isolation', () => {
       expect(rows[0].ok).toBe(true)
       expect(rows[0].table_number).toEqual('T1')
       expect(rows[0].error).toBeNull()
+      expect(rows[0]).toMatchObject({ session_code: sessionCode })
     })
 
-    it('anon validation rejects invalid token', async () => {
+    it.each(['is_active = false', 'disabled_at = now()', 'expires_at = now()'])(
+      'rejects an invalidated QR token and previously issued session code when %s', async change => {
+        await request(db, APEX_OWNER, `UPDATE public.qr_tokens SET ${change} WHERE id = $1`, [tokenId])
+        expect(await request(db, null, 'SELECT * FROM public.validate_qr_token($1)', [token])).toEqual([])
+        await expectSessionDenied()
+      })
+
+    it('does not expose a previous token’s session through a replacement code', async () => {
+      const [replacement] = await request<{token: string}>(db, APEX_OWNER, `
+        INSERT INTO public.qr_tokens (organization_id, store_id, restaurant_table_id, token, rotated_from)
+        VALUES ($1, $2, $3, gen_random_uuid()::text, $4) RETURNING token
+      `, [APEX_ORG, APEX_STORE_DT, tableId, tokenId])
+      const rows = await request(db, null, 'SELECT * FROM public.validate_qr_token($1)', [replacement.token])
+      expect(rows).toEqual([expect.objectContaining({ ok: true, session_code: null })])
+      expect(await request(db, null, 'SELECT * FROM public.validate_qr_token($1)', [token])).toEqual([])
+      await expectSessionDenied()
+    })
+
+    it('denies a session after its expiry timestamp even when status is open', async () => {
+      await request(db, APEX_OWNER, 'UPDATE public.dining_sessions SET expires_at = now() WHERE session_code = $1', [sessionCode])
+      expect(await request(db, null, 'SELECT session_code FROM public.validate_qr_token($1)', [token]))
+        .toEqual([{ session_code: null }])
+      await expectSessionDenied()
+    })
+
+    it('rejects a session whose branch does not match its token', async () => {
+      await db.query('UPDATE public.dining_sessions SET store_id = $1 WHERE session_code = $2',
+        ['12000000-0000-0000-0000-000000000002', sessionCode])
+      await expectSessionDenied()
+    })
+
+    it('blocks menu access and joins when the workspace no longer has access', async () => {
+      await db.query("UPDATE public.organization_subscriptions SET status = 'expired' WHERE organization_id = $1", [APEX_ORG])
+      expect(await request(db, null, 'SELECT * FROM public.validate_qr_token($1)', [token])).toEqual([])
+      await expectSessionDenied()
+    })
+
+    it('applies explicit QR entitlements for versioned plans', async () => {
+      const setPlan = "UPDATE public.organization_subscriptions SET plan_id = $1, plan_version = 1 WHERE organization_id = $2"
+      await db.query(setPlan, ['essential', APEX_ORG])
+      await expectSessionDenied()
+      await db.query(setPlan, ['advance', APEX_ORG])
+      expect((await join()).ok).toBe(true)
+    })
+
+    it('rejects invented guest tokens and never creates a guest with caller-chosen credentials', async () => {
+      expect(await join('unknown')).toMatchObject({ ok: false, guest_token: null })
+      for (const actor of [null, APEX_STAFF1]) {
+        await expect(request(db, actor, 'INSERT INTO public.guest_sessions DEFAULT VALUES'))
+          .rejects.toMatchObject({ code: '42501' })
+        await expect(request(db, actor, 'SELECT guest_token FROM public.guest_sessions'))
+          .rejects.toMatchObject({ code: '42501' })
+      }
+    })
+
+    it('allows resuming an active guest but rejects a full session and expired guest', async () => {
+      await request(db, APEX_OWNER, 'UPDATE public.dining_sessions SET max_guests = 1 WHERE session_code = $1', [sessionCode])
+      const guest = await join()
+      expect(guest.ok).toBe(true)
+      expect(await join(guest.guest_token)).toEqual(guest)
+      expect(await join()).toMatchObject({ ok: false, guest_token: null })
+      await db.query('UPDATE public.guest_sessions SET expires_at = now() WHERE guest_token = $1', [guest.guest_token])
+      expect(await join(guest.guest_token)).toMatchObject({ ok: false, guest_token: null })
+      expect((await join()).ok).toBe(true)
+    })
+
+    it('anon validation rejects invalid token without disclosing token existence', async () => {
       const rows = await request<{ ok: boolean, error: string }>(db, null, `
         SELECT * FROM public.validate_qr_token($1)
       `, ['invalid-token-xyz'])
-      expect(rows[0].ok).toBe(false)
-      expect(rows[0].error).toBeTruthy()
-    })
-
-    it('anon can browse the active, available public menu', async () => {
-      const rows = await request<{ id: string, name: string, default_selling_price: number }>(db, null, `
-        SELECT id, name, default_selling_price FROM public.products
-        WHERE organization_id = $1 AND store_id = $2 AND is_active = true AND available = true
-      `, [APEX_ORG, APEX_STORE_DT])
-      expect(rows.length).toBeGreaterThanOrEqual(1)
-      expect(rows.some((r) => r.id === productId)).toBe(true)
-    })
-
-    it('anon cannot browse inactive or unavailable products', async () => {
-      await request(db, APEX_OWNER, `
-        UPDATE public.products SET available = false WHERE id = $1
-      `, [productId])
-      const rows = await request<{ id: string }>(db, null, `
-        SELECT id FROM public.products WHERE id = $1
-      `, [productId])
       expect(rows).toEqual([])
     })
 
-    it('anon can fetch the public menu for an open session', async () => {
-      const rows = await request<{ product_id: string, name: string, price_paise: number, available: boolean }>(db, null, `
+    it('anon has no direct table grants on QR or tenant tables', async () => {
+      for (const table of [
+        'products', 'menu_categories', 'modifier_groups', 'qr_tokens',
+        'restaurant_tables', 'stores', 'organizations', 'dining_sessions',
+        'guest_sessions', 'sales', 'restaurant_floors', 'service_requests',
+        'service_request_types', 'restaurant_customer_orders', 'restaurant_customer_order_items',
+      ]) {
+        await expect(request(db, null, `SELECT * FROM public.${table} LIMIT 1`))
+          .rejects.toMatchObject({ code: '42501' })
+      }
+      await expect(request(db, null, `SELECT * FROM public.qr_token_lookup($1)`, [token]))
+        .rejects.toMatchObject({ code: '42501' })
+    })
+
+    it('public menu RPC returns only active, available items for the session', async () => {
+      const rows = await request<{ product_id: string, name: string, available: boolean }>(db, null, `
         SELECT * FROM public.get_public_menu($1)
       `, [sessionCode])
       expect(rows.length).toBeGreaterThanOrEqual(1)
       expect(rows.some((r) => r.product_id === productId && r.available)).toBe(true)
+    })
+
+    it('public menu RPC excludes unavailable products', async () => {
+      await request(db, APEX_OWNER, `
+        UPDATE public.products SET available = false WHERE id = $1
+      `, [productId])
+      const rows = await request<{ product_id: string }>(db, null, `
+        SELECT * FROM public.get_public_menu($1)
+      `, [sessionCode])
+      expect(rows.some((r) => r.product_id === productId)).toBe(false)
+    })
+
+    it('anon can fetch the public menu for an open session', async () => {
+      const rows = await request<{ product_id: string, name: string, price_paise: string, available: boolean }>(db, null, `
+        SELECT * FROM public.get_public_menu($1)
+      `, [sessionCode])
+      expect(rows.length).toBeGreaterThanOrEqual(1)
+      expect(rows.some((r) => r.product_id === productId && r.available)).toBe(true)
+      expect(Number(rows.find(r => r.product_id === productId)?.price_paise)).toBe(29975)
     })
 
     it('get_public_menu returns empty for a closed session', async () => {
@@ -262,6 +360,7 @@ describe('QR Customer Ordering — schema, RLS and tenant isolation', () => {
       `, [sessionCode])
       const pizza = rows.find((r) => r.product_id === productId)
       expect(pizza).toBeTruthy()
+      if (!pizza) throw new Error('Expected configured menu item in public menu')
       expect(Array.isArray(pizza.modifier_groups)).toBe(true)
       expect(pizza.modifier_groups.length).toBeGreaterThanOrEqual(1)
       expect(pizza.modifier_groups[0].name).toEqual('Size')

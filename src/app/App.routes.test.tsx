@@ -181,7 +181,8 @@ describe('App route smoke/guard wiring (U01.01)', () => {
 
     render(<App />)
     await waitFor(() => expect(screen.getByTestId('shell')).toBeInTheDocument())
-    expect(await screen.findByText(/ShopOS Healthcare \(DEV synthetic demo\)/i)).toBeInTheDocument()
+    // The authorized path loads the demo and its catalogue in a separate chunk.
+    expect(await screen.findByText(/ShopOS Healthcare \(DEV synthetic demo\)/i, {}, { timeout: 12_000 })).toBeInTheDocument()
     expect(screen.getAllByText(/DEMONSTRATION — NOT VALID FOR CLINICAL USE/i).length).toBeGreaterThan(0)
   })
 })

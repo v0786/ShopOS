@@ -1,6 +1,6 @@
 - [ ] **P0 · Baseline** Compare tracked `main` with local edits and untracked migrations. Establish which failures reproduce in each checkout and preserve other contributors’ work.
 - [x] **P0 · Merchant build** Close the JSX expression around `PLANS.map` in `src/app/routes/onboarding.tsx`. Verify onboarding, platform and accessibility suites load.
-- [ ] **P0 · Type checking** Return the PGlite result’s `.rows` from `asServiceRole` in `src/data/s09-subscription-activation.test.ts`. Resolve any remaining compiler errors on the current branch.
+- [x] **P0 · Type checking** Return the PGlite result’s `.rows` from `asServiceRole` in `src/data/s09-subscription-activation.test.ts`. Resolve any remaining compiler errors on the current branch.
 - [x] **P0 · Database setup** Check whether `20270110000006_s04c_catalogue_identity.sql` exists locally or has been applied. For the unapplied draft, replace the invalid inline expression constraint with a unique expression index. Verify normalized duplicates are rejected within a tenant and allowed across tenants.
 - [x] **P0 · Migration replay** Run `src/data/testDb.ts` against an empty, isolated PGlite database. Verify bootstrap, every migration including admin tables, and seed data load in order without editing applied history.
 - [ ] **P0 · QR permissions** Reconcile the local `20270110000001_restaurant_qr_least_privilege.sql` draft with tracked SQL. Deny anonymous tenant-table access while preserving token-bound menu, session and order operations. Make the database and QR permission tests agree.
