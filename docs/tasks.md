@@ -378,3 +378,4 @@ The public landing screen uses the grocery counter's read-only order summary wit
 ## 2027-01-02 · Corrective work · AI_CAN_COMPLETE · REVIEW
 
 - **U06** restore onboarding and exercise the consent gate. See the [verification log](implementation/PROGRESS.md#corrective-verification).
+- **S09** return typed activation query rows from the service-role fixture. See the [verification log](implementation/PROGRESS.md#corrective-verification).

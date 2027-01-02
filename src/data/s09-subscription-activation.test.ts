@@ -55,7 +55,7 @@ describe('S09 — subscription activation on verified capture', () => {
     await db.query('SAVEPOINT service_role_call')
     try {
       await db.query('SET LOCAL ROLE service_role')
-      const rows = await db.query<T>(sql, params)
+      const { rows } = await db.query<T>(sql, params)
       await db.query('RESET ROLE')
       await db.query('RELEASE SAVEPOINT service_role_call')
       return rows
@@ -165,10 +165,10 @@ describe('S09 — subscription activation on verified capture', () => {
           176882, 'captured', '{}'::jsonb)
       `, [APEX_ORG])
 
-      // Activation via trusted RPC should succeed (no throw).
-      await asServiceRole(`
-        SELECT public.activate_subscription_on_capture($1::uuid, $2::text, $3::text)
+      const [result] = await asServiceRole<{ activation: { activated: boolean } }>(`
+        SELECT public.activate_subscription_on_capture($1::uuid, $2::text, $3::text) AS activation
       `, [APEX_ORG, 'pay_2', 'evt_2'])
+      expect(result.activation.activated).toBe(true)
 
       // Verify persisted subscription row.
       const subs = await asUser<{ status: string; plan_id: string; plan_version: number; paid_through: string }>(APEX_OWNER, `
