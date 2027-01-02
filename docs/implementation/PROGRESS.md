@@ -170,3 +170,4 @@ Pinned `aada1c74bd65527010077b9a566e424f07684234`. Three real specialist reviewe
 
 - 2027-01-02 · **U06** Clean-source U06 snapshot passed all 12 workspace, platform and accessibility tests. Refusal sends no writes. Acceptance creates one pending checkout against PGlite. Persistent consent and checkout failure recovery remain open.
 - 2027-01-02 · **S09** All eight activation tests passed against isolated PGlite, including the returned activation flag and persisted state. The tracked source still has 16 unrelated TypeScript diagnostics at this checkpoint.
+- 2027-01-02 · **E04C** Reconciled the local unapplied migration with main. All 13 catalogue tests passed after full isolated bootstrap, migration and seed replay. Verified normalization, collision precedence, inactive and cross-tenant denial. No hosted changes.

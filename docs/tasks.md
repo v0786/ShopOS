@@ -379,3 +379,4 @@ The public landing screen uses the grocery counter's read-only order summary wit
 
 - **U06** restore onboarding and exercise the consent gate. See the [verification log](implementation/PROGRESS.md#corrective-verification).
 - **S09** return typed activation query rows from the service-role fixture. See the [verification log](implementation/PROGRESS.md#corrective-verification).
+- **E04C** repair barcode uniqueness and scope lookup to active members. See the [verification log](implementation/PROGRESS.md#corrective-verification).
