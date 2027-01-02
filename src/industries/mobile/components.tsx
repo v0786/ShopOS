@@ -12,6 +12,7 @@ import { StatusBadge, NotificationBanner } from '../../shared/ui/Feedback'
 import {
   ACCESSORY_TYPES,
   type MobileBatch,
+  type Tracking,
 } from './types'
 
 export interface MobileProductRow {
@@ -26,6 +27,7 @@ export interface MobileProductRow {
   warrantyMonths: number
   accessoryType: string | null
   stockQty: number
+  sellingPrice: string
   isLowStock: boolean
 }
 
@@ -45,9 +47,7 @@ export function MobileCatalogue({
       key: 'price',
       header: 'Price',
       numeric: true,
-      render: (r: MobileProductRow) => `₹${r.stockQty && r.stockQty > 0 ? r.stockQty : 0}`.length > 0
-        ? `₹${(r as any).price?.toFixed(2) ?? '0.00'}`
-        : '₹0.00',
+      render: (r: MobileProductRow) => `₹${Number(r.sellingPrice || 0).toFixed(2)}`,
     },
     {
       key: 'tracking',
@@ -110,7 +110,7 @@ export function MobileAddProduct({
     accessoryType: string | null
     sellingPrice: number
     purchasePrice: number | null
-  }) => void
+  }) => void | Promise<void>
 }) {
   const [name, setName] = useState('')
   const [sku, setSku] = useState('')
@@ -118,16 +118,19 @@ export function MobileAddProduct({
   const [brand, setBrand] = useState('')
   const [model, setModel] = useState('')
   const [variant, setVariant] = useState('')
-  const [imeiRequired, setImeiRequired] = useState(false)
-  const [serialRequired, setSerialRequired] = useState(false)
+  const [tracking, setTracking] = useState<Tracking>('none')
+  const imeiRequired = tracking === 'imei'
+  const serialRequired = tracking === 'serial'
   const [warrantyMonths, setWarrantyMonths] = useState('12')
   const [accessoryType, setAccessoryType] = useState<string | null>(null)
   const [sellingPrice, setSellingPrice] = useState('')
   const [purchasePrice, setPurchasePrice] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (saving) return
     setError(null)
     if (!name.trim()) {
       setError('Product name is required')
@@ -151,20 +154,31 @@ export function MobileAddProduct({
       setError('Valid warranty months is required')
       return
     }
-    onSave({
-      name: name.trim(),
-      sku: sku.trim() || null,
-      barcode: barcode.trim() || null,
-      brand: brand.trim(),
-      model: model.trim(),
-      variant: variant.trim(),
-      imeiRequired,
-      serialRequired,
-      warrantyMonths: wm,
-      accessoryType,
-      sellingPrice: sp,
-      purchasePrice: purchasePrice.trim() ? Number(purchasePrice) : null,
-    })
+    if (!imeiRequired && !serialRequired && !accessoryType) {
+      setError('Select IMEI/serial tracking or an accessory type')
+      return
+    }
+    setSaving(true)
+    try {
+      await onSave({
+        name: name.trim(),
+        sku: sku.trim() || null,
+        barcode: barcode.trim() || null,
+        brand: brand.trim(),
+        model: model.trim(),
+        variant: variant.trim(),
+        imeiRequired,
+        serialRequired,
+        warrantyMonths: wm,
+        accessoryType,
+        sellingPrice: sp,
+        purchasePrice: purchasePrice.trim() ? Number(purchasePrice) : null,
+      })
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to save product')
+    } finally {
+      setSaving(false)
+    }
   }
 
   const isDevice = !accessoryType
@@ -230,7 +244,10 @@ export function MobileAddProduct({
             label="Accessory Type"
             value={accessoryType ?? ''}
             options={[{ value: '', label: 'None (device)' }, ...ACCESSORY_TYPES.map((a) => ({ value: a, label: a }))]}
-            onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setAccessoryType(e.target.value || null)}
+            onChange={(e: React.ChangeEvent<HTMLSelectElement>) => {
+              setAccessoryType(e.target.value || null)
+              setTracking('none')
+            }}
             hint="Select an accessory type for non-device items"
           />
         </div>
@@ -240,7 +257,7 @@ export function MobileAddProduct({
               id="imei-required"
               type="checkbox"
               checked={imeiRequired}
-              onChange={(e) => setImeiRequired(e.currentTarget.checked)}
+              onChange={(e) => setTracking(e.currentTarget.checked ? 'imei' : 'none')}
               disabled={!isDevice}
             />
             <label htmlFor="imei-required" className="text-sm cursor-pointer" style={{ color: 'var(--udbhav-foreground,#1c1917)' }}>
@@ -254,7 +271,7 @@ export function MobileAddProduct({
               id="serial-required"
               type="checkbox"
               checked={serialRequired}
-              onChange={(e) => setSerialRequired(e.currentTarget.checked)}
+              onChange={(e) => setTracking(e.currentTarget.checked ? 'serial' : 'none')}
               disabled={!isDevice}
             />
             <label htmlFor="serial-required" className="text-sm cursor-pointer" style={{ color: 'var(--udbhav-foreground,#1c1917)' }}>
@@ -274,6 +291,8 @@ export function MobileAddProduct({
           <TextField
             label="Selling Price (₹)"
             type="number"
+            min="0.01"
+            step="0.01"
             required
             value={sellingPrice}
             onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSellingPrice(e.target.value)}
@@ -288,8 +307,8 @@ export function MobileAddProduct({
           />
         </div>
         <div className="col-span-3 flex justify-end pt-3">
-          <Button variant="primary" type="submit">
-            Save Product
+          <Button variant="primary" type="submit" disabled={saving}>
+            {saving ? 'Saving…' : 'Save Product'}
           </Button>
         </div>
       </form>
