@@ -177,7 +177,7 @@
 
 ### P1 · Account Recovery & Industry Workflows
 
-- [ ] **P1 · Account recovery** Connect Supabase recovery redirect to `ResetPasswordRoute` (`src/app/routes/reset-password.tsx`).
+- [x] **P1 · Account recovery** Connect Supabase recovery redirect to `ResetPasswordRoute` (`src/app/routes/reset-password.tsx`).
   - **Problem**: `authService.resetPassword` (`src/features/auth/authService.ts:74`) defaults `redirectTo` to `${window.location.origin}/` instead of `/reset-password`; worse, `App.tsx:121-128` only renders `<ResetPasswordRoute>` when `!session`, whereas Supabase recovery links establish an active recovery session (`PASSWORD_RECOVERY` auth event), causing `App.tsx` to skip `/reset-password` and dump the user into onboarding/dashboard before setting a new password. Also `reset-password.tsx:74` uses `href="javascript:void(0)"`.
   - **Solution**:
     1. Set `authService.resetPassword` default `redirectTo` to `${window.location.origin}/reset-password`.
@@ -281,7 +281,7 @@
     3. Generate valid PDF bytes (minimal valid PDF 1.4 header/objects or approved PDF library) in `downloadInvoicePdf`, and pass `fromDate`/`toDate` into the sales export query.
   - **Verify**: `npm test -- src/data/export.test.ts src/app/App.routes.test.tsx --maxWorkers=1`
 
-- [ ] **P2 · Languages** Connect merchant locale selector (`en`, `hi`, `mr`), persist preference, and complete missing translations.
+- [x] **P2 · Languages** Connect merchant locale selector (`en`, `hi`, `mr`), persist preference, and complete missing translations.
   - **Problem**: `src/app/App.tsx:42` hardcodes `const [locale] = useState<Locale>(DEFAULT_LOCALE)` (`'en'`) with no setter or selector UI, and `hi`/`mr` in `src/shared/i18n/translations.ts` fall back to English for ~20 `auth.*` keys.
   - **Solution**:
     1. Add `setLocale` state in `App.tsx` persisted to `localStorage.getItem('shopos.locale')` and expose a `<SelectField>` / locale switcher in `Header.tsx` (or `Sidebar.tsx`).

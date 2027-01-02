@@ -60,7 +60,7 @@ async function renderDashboard() {
   render(
     <RouterProvider>
       <WorkspaceProvider userId={session.user.id} locale="en">
-        <Shell theme="light" locale="en" session={session} toggleTheme={vi.fn()} onSignOut={vi.fn()}>
+        <Shell theme="light" locale="en" setLocale={vi.fn()} session={session} toggleTheme={vi.fn()} onSignOut={vi.fn()}>
           <DashboardRoute locale="en" />
         </Shell>
       </WorkspaceProvider>

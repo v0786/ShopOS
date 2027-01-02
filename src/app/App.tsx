@@ -40,7 +40,10 @@ export function App() {
 
 function AppRoutes() {
   const [theme, setTheme] = useState<ColorTheme>('light')
-  const [locale] = useState<Locale>(DEFAULT_LOCALE)
+  const storedLocale = (typeof localStorage !== 'undefined'
+    ? localStorage.getItem('shopos.locale')
+    : null) as Locale | null
+  const [locale, setLocale] = useState<Locale>(storedLocale ?? DEFAULT_LOCALE)
   const [ready, setReady] = useState(false)
   const [session, setSession] = useState<{ user: any; token: string } | null>(null)
   const pathname = usePathname()
@@ -128,7 +131,7 @@ function AppRoutes() {
     return <LandingScreen locale={locale} theme={theme} toggleTheme={toggleTheme} />
   }
   const shell = {
-    session, locale, theme, toggleTheme,
+    session, locale, theme, toggleTheme, setLocale,
     platformAdmin: status === 'allowed',
     onSignOut: () => void authService.signOut(),
   }

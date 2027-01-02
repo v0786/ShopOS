@@ -1,6 +1,7 @@
 // Top header bar: workspace switcher, theme toggle, user profile, sign out.
 import { useState, useRef, type Ref } from 'react'
 import { StatusBadge } from '../../shared/ui/Feedback'
+import { SelectField } from '../../shared/ui/Field'
 import { t } from '../../shared/i18n/translations'
 import type { Locale } from '../../shared/tokens'
 
@@ -13,6 +14,7 @@ export interface HeaderProps {
   toggleTheme: () => void
   onSignOut: () => void
   onMenuToggle: () => void
+  setLocale: (next: Locale) => void
 }
 
 export function Header({
@@ -24,6 +26,7 @@ export function Header({
   toggleTheme,
   onSignOut,
   onMenuToggle,
+  setLocale,
 }: HeaderProps) {
   const [userMenuOpen, setUserMenuOpen] = useState(false)
 
@@ -56,6 +59,18 @@ export function Header({
           className="min-h-9 min-w-9 rounded-md p-2 text-[var(--udbhav-foreground,#1c1917)] hover:bg-[var(--udbhav-surfaceHover,#f5f5f4)]"
         >
           {theme === 'light' ? '🌙' : '☀️'}
+          <SelectField
+            label={t(locale, 'common.selectLanguage')}
+            options={[
+              { value: 'en', label: 'English' },
+              { value: 'hi', label: 'हिन्दी' },
+              { value: 'mr', label: 'मराठी' },
+            ]}
+            value={locale}
+            onChange={(event: React.ChangeEvent<HTMLSelectElement>) => setLocale(event.target.value as Locale)}
+            aria-label={t(locale, 'common.selectLanguage')}
+            className="w-32 min-h-9 text-xs"
+          />
         </button>
         <div
           className="relative min-w-0"

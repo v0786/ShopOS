@@ -9,6 +9,7 @@ import { type Locale } from '../../shared/tokens'
 export interface ShellProps {
   session: { user: any; token: string } | null
   locale: Locale
+  setLocale: (next: Locale) => void
   theme: 'light' | 'dark'
   toggleTheme: () => void
   onSignOut: () => void
@@ -16,7 +17,7 @@ export interface ShellProps {
   children: ReactNode
 }
 
-export function Shell({ session, locale, theme, toggleTheme, onSignOut, platformAdmin, children }: ShellProps) {
+export function Shell({ session, locale, setLocale, theme, toggleTheme, onSignOut, platformAdmin, children }: ShellProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
 
   const menuRef = useRef<HTMLButtonElement>(null)
@@ -47,6 +48,7 @@ export function Shell({ session, locale, theme, toggleTheme, onSignOut, platform
         menuRef={menuRef}
         menuOpen={sidebarOpen}
         locale={locale}
+        setLocale={setLocale}
         userName={userName}
         theme={theme}
         toggleTheme={toggleTheme}
