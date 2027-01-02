@@ -21,7 +21,7 @@
 - [ ] **P0 · QR totals** Validate required modifiers, option ownership, selection limits and quantities on the server. Include modifier prices in order and sale totals. Verify the cart, confirmation and invoice agree in rupees and paise.
 - [ ] **P0 · QR cart** Scope saved drafts to the restaurant, branch and dining session. Prevent stale items carrying into another table and keep a stable retry key until the order outcome is known.
 - [ ] **P1 · Account recovery** Connect the merchant recovery redirect to a new-password form using the existing auth service. Test valid, expired and reused recovery links and subsequent login.
-- [ ] **P1 · QR menu** Wire category filtering and All Categories. Block incomplete customizations and update the displayed total when quantity changes.
+- [x] **P1 · QR menu** Wire category filtering and All Categories. Block incomplete customizations and update the displayed total when quantity changes.
 - [ ] **P1 · Restaurant staff** Connect menu selection to authorized order creation and stock receipt posting to the shared inventory workflow. Verify branch-scoped results after reload.
 - [ ] **P1 · Clinic doctors** Populate the resource selector from available branch doctor resources. Support registering the first doctor and reject duplicate or out-of-branch assignments.
 - [ ] **P1 · Clinic visits** Resolve patient and doctor names in visit listings using scoped relationships. Verify unassigned doctors and missing records render safely.

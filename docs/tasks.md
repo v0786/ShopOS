@@ -382,3 +382,4 @@ The public landing screen uses the grocery counter's read-only order summary wit
 - **E04C** repair barcode uniqueness and scope lookup to active members. See the [verification log](implementation/PROGRESS.md#corrective-verification).
 - **U01.01** restore email verification resend through the auth service. See the [verification log](implementation/PROGRESS.md#corrective-verification).
 - **M01** display the stored device price and keep tracking choices exclusive. See the [verification log](implementation/PROGRESS.md#corrective-verification).
+- **R06** restore the shared dish dialog and validate customized menu items. See the [verification log](implementation/PROGRESS.md#corrective-verification).

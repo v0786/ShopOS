@@ -42,6 +42,23 @@ interface MenuItem {
   }>
 }
 
+type ModifierGroup = MenuItem['modifier_groups'][number]
+type MenuOption = ModifierGroup['options'][number]
+type PublicOption = Omit<MenuOption, 'priceDelta' | 'isDefault'> &
+  Partial<Pick<MenuOption, 'priceDelta' | 'isDefault'>> &
+  { price_delta?: number; is_default?: boolean }
+
+function normalizeGroup(group: Omit<ModifierGroup, 'options'> & { options: PublicOption[] }): ModifierGroup {
+  return {
+    ...group,
+    options: group.options.map(option => ({
+      ...option,
+      priceDelta: Number(option.price_delta ?? option.priceDelta ?? 0),
+      isDefault: option.is_default ?? option.isDefault ?? false,
+    })),
+  }
+}
+
 interface QrTokenContext {
   qrToken: string
   tableNumber: string
@@ -60,8 +77,8 @@ interface CustomerMenuRouteProps {
 
 export function CustomerMenuRoute({ locale, qrToken }: CustomerMenuRouteProps) {
   const [context, setContext] = useState<QrTokenContext | null>(null)
+  const [category, setCategory] = useState<string | null>(null)
   const [menu, setMenu] = useState<MenuItem[]>([])
-  const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [view, setView] = useState<'validating' | 'menu' | 'error'>('validating')
   // Customization sheet state
@@ -81,8 +98,9 @@ export function CustomerMenuRoute({ locale, qrToken }: CustomerMenuRouteProps) {
   const [orderError, setOrderError] = useState<string | null>(null)
 
   const validateAndLoad = useCallback(async () => {
-    setLoading(true)
     setError(null)
+    setCategory(null)
+    setView('validating')
     try {
       // 1. Validate the QR token (public, no auth).
       const { data, error: rpcError } = await supabase.rpc('validate_qr_token', {
@@ -103,22 +121,17 @@ export function CustomerMenuRoute({ locale, qrToken }: CustomerMenuRouteProps) {
       const sessionCode = row.session_code ?? null
 
       // 2. Join the dining session to scope this guest (public, no auth).
-      let guestToken: string | null = null
-      if (sessionCode) {
-        const { data: joinData, error: joinError } = await supabase.rpc('join_dining_session', {
-          p_session_code: sessionCode,
-          p_display_name: 'Guest',
-        })
-        if (joinError) {
-          setError(joinError.message)
-          setView('error')
-          return
-        }
-        const joinRow = (joinData ?? [])[0]
-        if (joinRow?.ok) {
-          guestToken = joinRow.guest_token ?? null
-        }
+      if (!sessionCode) throw new Error('This table has no open dining session.')
+      const { data: joinData, error: joinError } = await supabase.rpc('join_dining_session', {
+        p_session_code: sessionCode,
+        p_display_name: 'Guest',
+      })
+      if (joinError) throw new Error(joinError.message)
+      const joinRow = joinData?.[0]
+      if (!joinRow?.ok || !joinRow.guest_token) {
+        throw new Error(joinRow?.error || 'Unable to join this dining session.')
       }
+      const guestToken = joinRow.guest_token
 
       setContext({
         qrToken,
@@ -132,35 +145,31 @@ export function CustomerMenuRoute({ locale, qrToken }: CustomerMenuRouteProps) {
       })
 
       // 3. Fetch the server-authoritative menu for this session.
-      if (sessionCode) {
-        const { data: menuData, error: menuError } = await supabase.rpc('get_public_menu', {
-          p_session_code: sessionCode,
-        })
-        if (menuError) {
-          setError(menuError.message)
-          setView('error')
-          return
-        }
-        setMenu(
-          (menuData ?? []).map((m: any) => ({
-            product_id: m.product_id,
-            name: m.name,
-            description: m.description,
-            category: m.category,
-            price_paise: Number(m.price_paise ?? 0),
-            available: Boolean(m.available),
-            prep_time_minutes: Number(m.prep_time_minutes ?? 0),
-            modifier_groups: Array.isArray(m.modifier_groups) ? m.modifier_groups : [],
-          })),
-        )
+      const { data: menuData, error: menuError } = await supabase.rpc('get_public_menu', {
+        p_session_code: sessionCode,
+      })
+      if (menuError) {
+        setError(menuError.message)
+        setView('error')
+        return
       }
+      setMenu(
+        (menuData ?? []).map((m: any) => ({
+          product_id: m.product_id,
+          name: m.name,
+          description: m.description,
+          category: m.category,
+          price_paise: Number(m.price_paise ?? 0),
+          available: Boolean(m.available),
+          prep_time_minutes: Number(m.prep_time_minutes ?? 0),
+          modifier_groups: Array.isArray(m.modifier_groups) ? m.modifier_groups.map(normalizeGroup) : [],
+        })),
+      )
 
       setView('menu')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load menu')
       setView('error')
-    } finally {
-      setLoading(false)
     }
   }, [qrToken])
 
@@ -206,28 +215,12 @@ export function CustomerMenuRoute({ locale, qrToken }: CustomerMenuRouteProps) {
     setModifierSelections(next)
   }
 
-  const isModifierSelected = (groupId: string, optionId: string) =>
-    (modifierSelections[groupId] ?? []).includes(optionId)
-
-  const modifiersPrice = () => {
-    if (!customizing) return 0
-    return customizing.modifier_groups.reduce((sum, g) => {
-      return (
-        sum +
-        (modifierSelections[g.id] ?? []).reduce(
-          (oSum, oid) => oSum + (g.options.find((o) => o.id === oid)?.priceDelta ?? 0),
-          0,
-        )
-      )
-    }, 0)
-  }
-
   const addCustomizedToCart = () => {
     if (!customizing) return
     cartStore.add({
       productId: customizing.product_id,
       name: customizing.name,
-      pricePaise: customizing.price_paise + modifiersPrice(),
+      pricePaise: customizing.price_paise + modifiersPriceFor(customizing, modifierSelections),
       quantity: customizeQty,
       modifierSelections,
     })
@@ -315,7 +308,7 @@ export function CustomerMenuRoute({ locale, qrToken }: CustomerMenuRouteProps) {
     )
   }
 
-  const categories = Array.from(new Set(menu.map((m) => m.category).filter(Boolean)))
+  const categories = Array.from(new Set(menu.map((m) => m.category).filter((name): name is string => !!name)))
 
   return (
     <div className="min-h-screen bg-[var(--udbhav-backgroundSecondary,#fafafa)]">
@@ -335,14 +328,16 @@ export function CustomerMenuRoute({ locale, qrToken }: CustomerMenuRouteProps) {
         {categories.length > 0 ? (
           <div className="flex gap-2 overflow-x-auto pb-2 mb-4 scrollbar-hide">
             <Button
-              variant="primary"
+              variant={category === null ? 'primary' : 'ghost'}
               size="sm"
-              onClick={() => {}}
+              aria-pressed={category === null}
+              onClick={() => setCategory(null)}
             >
               {t(locale, 'menu.allCategories')}
             </Button>
             {categories.map((cat) => (
-              <Button key={cat} variant="ghost" size="sm" onClick={() => {}}>
+              <Button key={cat} variant={category === cat ? 'primary' : 'ghost'} size="sm"
+                aria-pressed={category === cat} onClick={() => setCategory(cat)}>
                 {cat}
               </Button>
             ))}
@@ -353,7 +348,7 @@ export function CustomerMenuRoute({ locale, qrToken }: CustomerMenuRouteProps) {
           {menu.length === 0 ? (
             <StatePanel kind="empty" title={t(locale, 'state.empty')} description={t(locale, 'menu.caption')} />
           ) : (
-            menu.map((item) => (
+            menu.filter(item => category === null || item.category === category).map((item) => (
               <DishCard
                 key={item.product_id}
                 item={item}
@@ -367,25 +362,24 @@ export function CustomerMenuRoute({ locale, qrToken }: CustomerMenuRouteProps) {
         </div>
 
         <CartBar locale={locale} onCheckout={submitOrder} />
-        {(customizing && (
-          <Dialog open={Boolean(customizing)} onOpenChange={closeCustomize}>
-            <Dialog.Trigger asChild>
-              <button />
-            </Dialog.Trigger>
-            <Dialog.Content className="p-0 max-w-[calc(100vw-2rem)]">
-              <DishDetailsDialog
-                item={customizing}
-                locale={locale}
-                selections={modifierSelections}
-                qty={customizeQty}
-                onToggle={toggleModifier}
-                onChangeQty={setCustomizeQty}
-                onAdd={addCustomizedToCart}
-                onClose={closeCustomize}
-              />
-            </Dialog.Content>
+        {customizing && (
+          <Dialog
+            open
+            title={customizing.name}
+            description={customizing.description || undefined}
+            onClose={closeCustomize}
+          >
+            <DishDetailsDialog
+              item={customizing}
+              locale={locale}
+              selections={modifierSelections}
+              qty={customizeQty}
+              onToggle={toggleModifier}
+              onChangeQty={setCustomizeQty}
+              onAdd={addCustomizedToCart}
+            />
           </Dialog>
-        ))}
+        )}
         {orderView === 'confirmed' && orderResult && (
           <div className="mt-6 rounded-xl border border-[var(--udbhav-border,#e7e5e4)] bg-[var(--udbhav-surface,#ffffff)] p-4 shadow-lg">
             <div className="flex items-center gap-2 mb-2">
@@ -408,7 +402,7 @@ export function CustomerMenuRoute({ locale, qrToken }: CustomerMenuRouteProps) {
             <p className="text-xs text-[var(--udbhav-foregroundTertiary,#78716c)] mb-3">
               Payment: {orderResult.paymentMethod} · Kitchen: {orderResult.kitchenStatus}
             </p>
-            <Button variant="outline" size="sm" onClick={() => setOrderView('idle')}>
+            <Button variant="secondary" size="sm" onClick={() => setOrderView('idle')}>
               Order more
             </Button>
           </div>
@@ -531,7 +525,6 @@ function DishDetailsDialog({
   onToggle,
   onChangeQty,
   onAdd,
-  onClose,
 }: {
   item: MenuItem
   locale: Locale
@@ -540,25 +533,14 @@ function DishDetailsDialog({
   onToggle: (groupId: string, optionId: string) => void
   onChangeQty: (v: number) => void
   onAdd: () => void
-  onClose: () => void
 }) {
-  const formatPrice = (paise: number) => `₹${(paise / 100).toFixed(2)}`
-  const totalPaise = item.price_paise + modifiersPriceFor(item, selections)
+  const totalPaise = qty * (item.price_paise + modifiersPriceFor(item, selections))
+  const valid = item.modifier_groups.every(group => {
+    const count = selections[group.id]?.length ?? 0
+    return count >= Math.max(group.minSelection, group.required ? 1 : 0) && count <= group.maxSelection
+  })
   return (
-    <div className="bg-[var(--udbhav-surface,#ffffff)] p-4">
-      <div className="flex items-center justify-between mb-3">
-        <h3 className="text-base font-semibold" style={{ color: 'var(--udbhav-foreground,#1c1917)' }}>
-          {item.name}
-        </h3>
-        <Button variant="ghost" size="sm" onClick={onClose}>
-          {t(locale, 'common.close')}
-        </Button>
-      </div>
-      {item.description && (
-        <p className="text-xs text-[var(--udbhav-foregroundTertiary,#78716c)] mb-3 line-clamp-2">
-          {item.description}
-        </p>
-      )}
+    <div className="p-4">
       {item.modifier_groups.length > 0 ? (
         <>
           <p className="text-xs font-medium mb-2" style={{ color: 'var(--udbhav-foreground,#1c1917)' }}>
@@ -577,12 +559,13 @@ function DishDetailsDialog({
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   {group.options.map((opt) => {
-                    const selected = isModifierSelectedFor(item.id, group.id, opt.id, selections)
+                    const selected = isModifierSelectedFor(group.id, opt.id, selections)
                     return (
                       <Button
                         key={opt.id}
                         variant={selected ? 'primary' : 'ghost'}
                         size="sm"
+                        aria-pressed={selected}
                         disabled={!opt.available}
                         onClick={() => onToggle(group.id, opt.id)}
                         className={selected ? 'ring-2 ring-[var(--udbhav-primary,#15803d)]' : ''}
@@ -613,7 +596,7 @@ function DishDetailsDialog({
           variant="primary"
           size="sm"
           onClick={onAdd}
-          disabled={!item.available}
+          disabled={!item.available || !valid}
         >
           {t(locale, 'menu.addToOrder')}
         </Button>
@@ -648,7 +631,6 @@ function modifiersPriceFor(
 }
 
 function isModifierSelectedFor(
-  _itemId: string,
   groupId: string,
   optionId: string,
   selections: Record<string, string[]>,
