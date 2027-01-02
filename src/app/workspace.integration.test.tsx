@@ -39,13 +39,13 @@ beforeAll(async () => {
   )
   rpc.mockImplementation(async (name: string, args: Record<string, unknown> = {}) => {
     const keys = Object.keys(args)
-    if (!['is_platform_admin', 'list_workspaces', 'provision_workspace', 'workspace_dashboard'].includes(name)
+    if (!['is_platform_admin', 'list_workspaces', 'provision_workspace', 'workspace_dashboard', 'create_subscription_checkout_order'].includes(name)
       || keys.some(key => !/^p_[a-z_]+$/.test(key))) throw new Error('Unexpected RPC')
     const params = keys.map((key, i) => key + ' => $' + (i + 1)).join(', ')
     const [row] = await queryAsUser(db, userId, 'select public.' + name + '(' + params + ') as data', Object.values(args))
     return row
   })
-}, 60_000)
+})
 
 afterEach(() => {
   cleanup()
@@ -82,6 +82,11 @@ it('provisions one grocery business with module dependencies and shows its serve
   fill(/Branch name/, 'Riverside')
   click('Continue')
   click('Provision workspace')
+  expect(screen.getByRole('alert')).toHaveTextContent(/accept the terms/i)
+  expect(rpc).not.toHaveBeenCalledWith('provision_workspace', expect.anything())
+  expect(rpc).not.toHaveBeenCalledWith('create_subscription_checkout_order', expect.anything())
+  fireEvent.click(screen.getByRole('checkbox', { name: /I have read and accept/i }))
+  click('Provision workspace')
   expect(await screen.findByRole('heading', { name: 'Dashboard' }, { timeout: 8000 })).toBeVisible()
 
   const { rows } = await db.query<{id: string, ends: string, duration: boolean}>(`
@@ -91,6 +96,11 @@ it('provisions one grocery business with module dependencies and shows its serve
     where o.created_by = $1 and s.status = 'trialing'`, [newOwner])
   expect(rows).toHaveLength(1)
   expect(rows[0].duration).toBe(true)
+  const orders = await db.query(
+    'SELECT plan_id, status FROM public.subscription_checkout_orders WHERE organization_id = $1',
+    [rows[0].id],
+  )
+  expect(orders.rows).toEqual([{ plan_id: 'essential', status: 'pending' }])
   expect(screen.getByText(/Trial ends/)).toHaveTextContent(formatDateTimeIST(rows[0].ends))
   expect(await screen.findByText('Active products')).toBeVisible()
   expect(screen.getByText('River Foods · Grocery & Kirana')).toBeVisible()
@@ -210,6 +220,7 @@ it('validates onboarding dependencies, GST/phone/payment rules, and duplicate sl
   fireEvent.click(screen.getByRole('checkbox', { name: 'Cash' }))
   click('Continue')
   expect(screen.getByRole('heading', { name: 'Review & provision' })).toBeVisible()
+  fireEvent.click(screen.getByRole('checkbox', { name: /I have read and accept/i }))
   click('Provision workspace')
   expect(await screen.findByRole('alert')).toHaveTextContent(/Unable to provision this workspace/)
   expect(screen.getByRole('heading', { name: 'Review & provision' })).toBeVisible()

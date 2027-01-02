@@ -1,5 +1,5 @@
 - [ ] **P0 · Baseline** Compare tracked `main` with local edits and untracked migrations. Establish which failures reproduce in each checkout and preserve other contributors’ work.
-- [ ] **P0 · Merchant build** Close the JSX expression around `PLANS.map` in `src/app/routes/onboarding.tsx`. Verify onboarding, platform and accessibility suites load.
+- [x] **P0 · Merchant build** Close the JSX expression around `PLANS.map` in `src/app/routes/onboarding.tsx`. Verify onboarding, platform and accessibility suites load.
 - [ ] **P0 · Type checking** Return the PGlite result’s `.rows` from `asServiceRole` in `src/data/s09-subscription-activation.test.ts`. Resolve any remaining compiler errors on the current branch.
 - [ ] **P0 · Database setup** Check whether `20270110000006_s04c_catalogue_identity.sql` exists locally or has been applied. For the unapplied draft, replace the invalid inline expression constraint with a unique expression index. Verify normalized duplicates are rejected within a tenant and allowed across tenants.
 - [ ] **P0 · Migration replay** Run `src/data/testDb.ts` against an empty, isolated PGlite database. Verify bootstrap, every migration including admin tables, and seed data load in order without editing applied history.
@@ -39,5 +39,5 @@
 - [ ] **P2 · Shared UI** Migrate overlapping public, auth and healthcare components to `src/shared/ui`. Align `StatCard` with shared tokens and verify accessibility, mobile layouts and reduced motion.
 - [ ] **P2 · Notifications and integrations** Verify approved provider adapters, consent, delivery failures and retry behavior in the sandbox. Keep unapproved providers disabled and label simulated delivery accurately.
 - [ ] **P2 · Healthcare demo** Keep synthetic healthcare data isolated from production clinic records. Verify the demo is unavailable in production and wait for lazy loading in the authorized development test.
-- [ ] **QA · Onboarding** Update the workspace integration tests to explicitly accept terms for successful provisioning and duplicate-slug checks. Add a separate refusal case that verifies no checkout occurs.
+- [x] **QA · Onboarding** Update the workspace integration tests to explicitly accept terms for successful provisioning and duplicate-slug checks. Add a separate refusal case that verifies no checkout occurs.
 - [ ] **QA · Regression** Run `npm run typecheck`, `npm run lint`, `npm test`, `npm run build` and the admin typecheck, tests and build. Resolve in-scope failures, investigate skipped suites and record any remaining blockers with reproducible evidence.

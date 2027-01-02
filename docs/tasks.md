@@ -374,3 +374,7 @@ Planned ownership: BE / FE / Security. QA is independent.
 ### 2026-12-30 · U01 / D04 public landing follow-up · AI_CAN_COMPLETE · REVIEW
 
 The public landing screen uses the grocery counter's read-only order summary with a sample basket. The separate invoice preview uses the same items and totals. All six industry cards have photos. The offline preview now opens at the top. Independent Chromium checks passed at 320, 360, 768 and 1440 CSS pixels. The two landing tests passed. See [verification and remaining baseline failures](implementation/PROGRESS.md#landing-screen-verification). Existing parent statuses and release gates are unchanged.
+
+## 2027-01-02 · Corrective work · AI_CAN_COMPLETE · REVIEW
+
+- **U06** restore onboarding and exercise the consent gate. See the [verification log](implementation/PROGRESS.md#corrective-verification).

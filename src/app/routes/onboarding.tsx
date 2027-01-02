@@ -224,7 +224,7 @@ export function OnboardingRoute({ locale }: { locale: Locale }) {
                     </button>
                   </div>
                 )
-              })
+              })}
             </div>
           </section>
 

@@ -165,3 +165,7 @@ Pinned `aada1c74bd65527010077b9a566e424f07684234`. Three real specialist reviewe
 
 - `npm test -- src/design-system/screens/LandingScreen.test.tsx --maxWorkers=1` passed both tests. Independent Chromium 134 checks of the offline HTML covered initial scroll, all six image decodes, the ₹1,365.00 sample, mobile price wrapping, stock and repair tabs, dark mode and disabled registration. No external requests or page errors occurred.
 - `npm run lint` exited 0 with warnings. Standalone Vite bundling passed. `npm run typecheck` and `npm run build` encountered the existing 14 restaurant QR diagnostics in the menu route and QR test. The Q02 anonymous tenant access assertion also failed in local PGlite. See [baseline](../engineering/BASELINE.md). No hosted verification or release.
+
+## Corrective verification
+
+- 2027-01-02 · **U06** Clean-source U06 snapshot passed all 12 workspace, platform and accessibility tests. Refusal sends no writes. Acceptance creates one pending checkout against PGlite. Persistent consent and checkout failure recovery remain open.
