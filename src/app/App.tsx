@@ -14,6 +14,7 @@ import { SignInScreen } from '../design-system/screens/SignInScreen'
 import { CreateAccountScreen } from '../design-system/screens/CreateAccountScreen'
 import { ForgotPasswordScreen } from '../design-system/screens/ForgotPasswordScreen'
 import { VerifyEmailScreen } from '../design-system/screens/VerifyEmailScreen'
+import { ResetPasswordRoute } from './routes/reset-password'
 import { EmailVerifiedScreen } from '../design-system/screens/EmailVerifiedScreen'
 import { DashboardRoute } from './routes/dashboard'
 import { OnboardingRoute } from './routes/onboarding'
@@ -122,6 +123,7 @@ function AppRoutes() {
     if (pathname === '/register') return <CreateAccountScreen locale={locale} />
     if (pathname === '/forgot-password') return <ForgotPasswordScreen locale={locale} />
     if (pathname === '/verify-email') return <VerifyEmailScreen />
+    if (pathname === '/reset-password') return <ResetPasswordRoute locale={locale} />
     if (emailVerified) return <EmailVerifiedScreen />
     return <LandingScreen locale={locale} theme={theme} toggleTheme={toggleTheme} />
   }
