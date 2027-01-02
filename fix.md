@@ -66,7 +66,7 @@
     2. Add tests in `src/data/s09-subscription-activation.test.ts` for: missing consent, superseded/stale disclosure after new disclosure published, consent for wrong plan/version, amount mismatch, and cross-tenant event replay.
   - **Verify**: `npm test -- src/data/s09-subscription-activation.test.ts --maxWorkers=1`
 
-- [ ] **P0 · Renewals** Distinguish a new paid renewal event from replay of a prior event and handle early and expired renewals.
+- [x] **P0 · Renewals** Distinguish a new paid renewal event from replay of a prior event and handle early and expired renewals.
   - **Problem**: `activate_subscription_on_capture` (`20270110000005_s09_subscription_activation.sql:134-152`) skips activation (`activated: false`) whenever `organization_subscriptions` is already `active` with `plan_id = v_order.plan_id`, `plan_version = v_order.plan_version`, and `paid_through > now()` — so a valid early renewal payment never extends `paid_through`! Conversely, it doesn't record which `(provider_payment_id, event_id)` was already applied to `organization_subscriptions`.
   - **Solution**:
     1. Track applied activation/renewal events (e.g., additive table `subscription_activation_events` keyed by `(organization_id, event_id)` / `provider_payment_id` with unique constraint, or `last_activation_event_id` + ledger).
