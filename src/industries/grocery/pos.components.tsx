@@ -244,7 +244,8 @@ export function GroceryPos() {
 
   const tenderTotal = useMemo(() => tenders.reduce((sum, t) => sum + t.amount, 0), [tenders])
   const changeDue = Math.max(0, tenderTotal - cartTotals.grandTotal)
-  const canCompleteSale = cart.items.length > 0 && tenderTotal >= cartTotals.grandTotal - 0.01 // allow small rounding
+  const hasCart = cart.items.length > 0
+  const canCompleteSale = tenderTotal >= cartTotals.grandTotal - 0.01 // allow small rounding
 
   const handleCompleteSale = useCallback(async () => {
     if (!organization || !store || cart.items.length === 0) return
@@ -311,8 +312,8 @@ export function GroceryPos() {
           break
         case 'F8':
           e.preventDefault()
-          if (view === 'cart' && canCompleteSale) {
-            setView('payment')
+          if (view === 'cart') {
+            if (hasCart) setView('payment')
           } else if (view === 'payment' && canCompleteSale) {
             handleCompleteSale()
           }
@@ -354,7 +355,7 @@ export function GroceryPos() {
           <Button variant="secondary" size="sm" onClick={() => setView('cart')}>
             Cart (F2)
           </Button>
-          {view === 'cart' && canCompleteSale && (
+          {view === 'cart' && hasCart && (
             <Button variant="primary" size="sm" onClick={() => setView('payment')}>
               Payment (F8)
             </Button>
@@ -526,7 +527,7 @@ export function GroceryPos() {
                   className="mt-3"
                   size="lg"
                   onClick={() => setView('payment')}
-                  disabled={!canCompleteSale}
+                  disabled={!hasCart}
                 >
                   Proceed to Payment (F8) — ₹{cartTotals.grandTotal.toFixed(2)}
                 </Button>
