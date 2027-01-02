@@ -1,6 +1,6 @@
 import { CheckCircle2 } from 'lucide-react'
 import { useNavigate } from '../../app/router'
-import { Button } from '../ui'
+import { Button } from '../../shared/ui'
 import { AuthShell } from './AuthShell'
 
 /**

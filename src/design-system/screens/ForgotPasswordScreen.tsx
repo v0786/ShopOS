@@ -3,7 +3,7 @@ import { useNavigate } from '../../app/router'
 import { authService } from '../../features/auth/authService'
 import { t } from '../../shared/i18n/translations'
 import { type Locale } from '../../shared/tokens'
-import { Button, NotificationBanner, TextField } from '../ui'
+import { Button, NotificationBanner, TextField } from '../../shared/ui'
 import { AuthShell } from './AuthShell'
 
 export function ForgotPasswordScreen({ locale }: { locale: Locale }) {

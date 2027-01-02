@@ -1,7 +1,7 @@
 import { forwardRef, type ButtonHTMLAttributes, type CSSProperties } from 'react'
 
-export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost'
-export type ButtonSize = 'sm' | 'md' | 'lg'
+export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost' | 'outline'
+export type ButtonSize = 'sm' | 'md' | 'lg' | 'counter'
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant
@@ -9,6 +9,8 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   loading?: boolean
   loadingText?: string
   fullWidth?: boolean
+  leftIcon?: React.ReactNode
+  rightIcon?: React.ReactNode
 }
 
 const VARIANT_STYLES: Record<ButtonVariant, CSSProperties> = {
@@ -32,12 +34,18 @@ const VARIANT_STYLES: Record<ButtonVariant, CSSProperties> = {
     color: 'var(--udbhav-foreground, #1c1917)',
     border: '1px solid transparent',
   },
+  outline: {
+    backgroundColor: 'transparent',
+    color: 'var(--udbhav-foreground, #1c1917)',
+    border: '1px solid var(--udbhav-border, #e7e5e4)',
+  },
 }
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
   sm: 'min-h-11 px-3 text-xs gap-1.5',
   md: 'min-h-11 px-4 text-sm gap-2', // >= 44px touch target
   lg: 'min-h-12 px-5 text-base gap-2.5',
+  counter: 'min-h-48 px-5 text-sm font-semibold gap-2',
 }
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
@@ -47,6 +55,8 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     loading = false,
     loadingText,
     fullWidth = false,
+    leftIcon,
+    rightIcon,
     disabled,
     type = 'button',
     className = '',
@@ -84,7 +94,9 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
           className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent"
         />
       )}
+      {!loading && leftIcon && <span className="shrink-0 inline-flex">{leftIcon}</span>}
       <span aria-live={loading ? 'polite' : undefined}>{loading && loadingText ? loadingText : children}</span>
+      {!loading && rightIcon && <span className="shrink-0 inline-flex">{rightIcon}</span>}
     </button>
   )
 })

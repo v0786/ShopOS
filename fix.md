@@ -288,7 +288,7 @@
     2. Fill missing `hi` and `mr` translations in `src/shared/i18n/translations.ts` and test switching locales + fallback behavior in `src/shared/patterns/patterns.test.tsx` / `App.routes.test.tsx`.
   - **Verify**: `npm test -- src/shared/patterns/patterns.test.tsx src/app/App.routes.test.tsx --maxWorkers=1`
 
-- [ ] **P2 · Shared UI** Consolidate `src/design-system/ui/` consumers onto `src/shared/ui/` and align `src/components/StatCard.tsx` with `--udbhav-*` tokens.
+- [x] **P2 · Shared UI** Consolidate `src/design-system/ui/` consumers onto `src/shared/ui/` and align `src/components/StatCard.tsx` with `--udbhav-*` tokens.
   - **Problem**: `src/design-system/ui/` (`--udbhav-ds-*`) duplicates `src/shared/ui/` (`--udbhav-*`) and is still imported by `src/design-system/screens/*` and `src/industries/healthcare/*`; `src/components/StatCard.tsx:28-33` uses hardcoded `stone-*` and hex colors instead of `--udbhav-*` tokens.
   - **Solution**:
     1. Migrate `src/design-system/screens/*` and `src/industries/healthcare/*` imports from `../ui` to `src/shared/ui` (adding any missing prop compatibility like `helperText`/`fullWidth` cleanly to `src/shared/ui` without breaking existing tests), then remove redundant `src/design-system/ui/` duplicates.

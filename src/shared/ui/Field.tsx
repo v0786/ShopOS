@@ -4,12 +4,13 @@ export interface TextFieldProps extends InputHTMLAttributes<HTMLInputElement> {
   label: string
   hint?: string
   error?: string
+  helperText?: string
+  rightAdornment?: React.ReactNode
   numeric?: boolean
 }
 
 export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function TextField(
-  { label, hint, error, id, numeric = false, className = '', required, style, ...rest },
-  ref,
+  { label, hint, helperText, error, id, numeric = false, className = '', required, style, rightAdornment, ...rest }, ref,
 ) {
   const generatedId = useId()
   const inputId = id ?? generatedId
@@ -61,6 +62,12 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
           {hint}
         </p>
       ) : null}
+      {helperText && (
+        <p id={`${inputId}-helper`} className="text-xs" style={{ color: 'var(--udbhav-foregroundSecondary, #57534e)' }}>{helperText}</p>
+      )}
+      {rightAdornment && (
+        <span className="inline-flex items-center justify-center min-h-[36px] min-w-[36px] text-[var(--udbhav-foregroundSecondary,#57534e)]">{rightAdornment}</span>
+      )}
     </div>
   )
 })

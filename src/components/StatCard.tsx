@@ -86,10 +86,10 @@ export function StatCard({
     <div
       {...interactiveProps}
       className={[
-        'rounded-md border border-stone-200 dark:border-stone-700 border-l-[3px] p-4 shadow-sm transition-all duration-150',
+        'rounded-md border border-[var(--udbhav-border)] dark:border-[var(--udbhav-borderFocus)] border-l-[3px] p-4 shadow-sm transition-all duration-150',
         styles.border,
         styles.bg,
-        interactive ? 'cursor-pointer hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#15803d]' : '',
+        interactive ? 'cursor-pointer hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[var(--udbhav-primary)]' : '',
         isActive ? 'scale-[0.98] ring-1 ring-[var(--udbhav-primary,#15803d)]' : '',
         className,
       ].filter(Boolean).join(' ')}
@@ -97,14 +97,14 @@ export function StatCard({
       data-tone={tone}
     >
       <div className="flex flex-col gap-2">
-        <span className="text-sm font-medium uppercase tracking-[0.01em] text-stone-600 dark:text-stone-300">
+        <span className="text-sm font-medium uppercase tracking-[0.01em] text-[var(--udbhav-foregroundSecondary)] dark:text-[var(--udbhav-foregroundTertiary)]">
           {label}
         </span>
         <div className={`text-3xl font-bold leading-tight ${styles.value}`}>
           {formatValue(value)}
         </div>
         {description ? (
-          <span className="text-xs leading-5 text-stone-600 dark:text-stone-400">
+          <span className="text-xs leading-5 text-[var(--udbhav-foregroundSecondary)] dark:text-[var(--udbhav-foregroundTertiary)]">
             {description}
           </span>
         ) : null}

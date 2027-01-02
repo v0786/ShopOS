@@ -1,5 +1,5 @@
 import { useNavigate } from '../../app/router'
-import { BrandMark } from '../ui'
+import { BrandMark } from '../../shared/ui'
 
 export interface AuthShellProps {
   title: string

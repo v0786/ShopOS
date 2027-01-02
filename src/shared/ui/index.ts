@@ -1,3 +1,4 @@
+export { BrandMark, type BrandMarkProps } from './BrandMark'
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from './Button'
 export {
   TextField,

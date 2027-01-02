@@ -4,7 +4,7 @@ export interface TabItem {
   id: string
   label: string
   disabled?: boolean
-  content: ReactNode
+  content?: ReactNode
 }
 
 export interface TabsProps {

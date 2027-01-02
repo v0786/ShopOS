@@ -54,6 +54,7 @@ export interface NotificationBannerProps {
   tone: StatusTone
   title: string
   message?: string
+  description?: string
   onDismiss?: () => void
   className?: string
 }
@@ -63,10 +64,12 @@ export function NotificationBanner({
   tone,
   title,
   message,
+  description,
   onDismiss,
   className,
 }: NotificationBannerProps) {
   const t = TONE_MAP[tone]
+  const shownText = description ?? message
   return (
     <div
       role={tone === 'error' ? 'alert' : 'status'}
@@ -84,9 +87,9 @@ export function NotificationBanner({
         </span>
         <div>
           <p className="font-semibold">{title}</p>
-          {message && (
+          {shownText && (
             <p className="mt-0.5 text-xs" style={{ color: 'var(--udbhav-foregroundSecondary, #57534e)' }}>
-              {message}
+              {shownText}
             </p>
           )}
         </div>
